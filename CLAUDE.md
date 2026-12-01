@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Current state
+
+This is a minimal NeoForge 1.21.1 mod scaffold (Java 21) named `Create: RC`. The only Java source is the entry point `src/main/java/com/radaeli/create_rc/neoforge/CreateRcMod.java`. There is no gameplay code, no test source set, and no lint or format configuration. The folder is not currently a git repository.
+
+The intended gameplay is specified in `docs/creaet-rc-prd.md` (PRD, Portuguese) and `docs/PLANO-IMPLEMENTACAO.md` (phased plan). The plan starts with discovery proofs of concept before any RCU, pairing, or session code is written. Treat those documents as the source of requirements, and keep PRDs and plans in the repo rather than publishing them to `mod-docs`.
+
+## Commands
+
+Windows is the primary environment; use `gradlew.bat`, or `./gradlew` on other platforms.
+
+- Build: `.\gradlew.bat build`. Output is `build/libs/create_rc-<version>-neoforge.jar` plus a sources jar.
+- Run client: `.\gradlew.bat runClient` (game directory `runs/client`).
+- Run dedicated server: `.\gradlew.bat runServer` (game directory `runs/server`, `--nogui`).
+- Tests: none configured. There is no `src/test` and no test dependency, so `gradlew test` has nothing to run and single-test execution does not exist yet.
+- Lint: none configured.
+- Override the version for a build: `-Pmod_version=X.Y.Z` (the release workflow does this).
+
+CI runs `./gradlew build --no-daemon --no-parallel --console=plain`. Match those flags when reproducing CI locally. The VS Code tasks also set `GRADLE_USER_HOME` to `.gradle-create_rc`.
+
+## Project identity
+
+`gradle.properties` holds the identity: `mod_id`, `mod_name`, `mod_version`, `mod_group_id`, plus the pinned `minecraft_version` (1.21.1), `neoforge_version` (21.1.236), and `java_version` (21). `processResources` expands these values into `META-INF/neoforge.mods.toml` and `pack.mcmeta`. The archive name is `${mod_id}-neoforge`.
+
+If `mod_id` changes, these must change together: the `MOD_ID` constant and entry class package, `rootProject.name` in `settings.gradle`, and the labels in `.vscode/tasks.json`.
+
+## Release pipeline
+
+Commit messages on `main` drive releases, so they must follow Conventional Commits.
+
+- `.github/workflows/auto-tag.yml` runs on every push to `main`. It reads the latest `v*` tag and bumps it from the commits since that tag: `feat:` gives minor, `fix:` or `perf:` gives patch, and `!` or `BREAKING CHANGE:` gives major. While the major version is 0, a breaking change bumps minor instead. Other commit types create no tag. If no tag exists yet, the first tag is `v` plus `mod_version` from `gradle.properties`.
+- Pushing a `v*` tag triggers `release-on-tag.yml`, which builds with `-Pmod_version` and publishes the JAR to a GitHub Release.
+- `gradle.properties` `mod_version` is not updated by the pipeline. It only seeds the first tag.
+- `pr-checks.yml` runs the full build for pull requests targeting `main`.
+
+## Architecture
+
+- `CreateRcMod` is the only entry point. It is annotated `@Mod(MOD_ID)`, and the `neoforge` subpackage marks this as loader-specific code. The README says to keep this the only source file until the project identity has been replaced.
+- `build.gradle` applies the ModDevGradle plugin (`net.neoforged.moddev` 2.0.144). The `neoForge` block declares the `client` and `server` run configurations and maps the main source set to `mod_id`. The Java toolchain is pinned to `java_version`.
+- `settings.gradle` resolves plugins from the Gradle plugin portal and `maven.neoforged.net`.
+- Planned design, not yet implemented: an RCU block with a persistent UUID, a server-authoritative index for identity, permissions, sessions, and chunk loading, and `PilotSessionManager` and `FpvSessionManager` classes. The plan also requires the mod to run for a single loader (NeoForge) and a single Minecraft version.
+- Create, Sable, and Create Aeronautics are required dependencies, and Tweaked Controllers, Curios, and FTB Chunks are optional. None is declared in `build.gradle` yet. Adding them is phase 0 of the plan, and their versions must be verified first. Optional integrations must be absent-safe: keep their class references off the mandatory load path so the mod starts without them.
+- The plan says not to create the packages the PRD proposes ahead of need.

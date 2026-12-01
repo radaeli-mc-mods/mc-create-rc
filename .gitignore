@@ -1,0 +1,23 @@
+/.gradle/
+/.gradle-create_rc/
+/build/
+/build-ponder/
+/build-ponder-server/
+/run/
+/run-gametests/
+/run-ponder/
+/run-ponder-server/
+/logs/
+/crash-reports/
+/.idea/
+/repo/
+*.log
+libs/*.jar
+!libs/.gitkeep
+reference/*.jar
+# Local renders of third-party assets used as visual reference
+reference/visual/
+# Local copies of Create textures for Blockbench previews (All Rights Reserved; never commit)
+reference/create-textures/
+reference/minecraft-textures/
+/tools/media-kit/.cache/
