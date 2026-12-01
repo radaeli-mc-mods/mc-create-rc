@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-This is a minimal NeoForge 1.21.1 mod scaffold (Java 21) named `Create: RC`. The only Java source is the entry point `src/main/java/com/radaeli/create_rc/neoforge/CreateRcMod.java`. There is no gameplay code, no test source set, and no lint or format configuration. The folder is not currently a git repository.
+This is a minimal NeoForge 1.21.1 mod scaffold (Java 21) named `Create: RC`. The only Java source is the entry point `src/main/java/com/radaeli/create_rc/neoforge/CreateRcMod.java`. There is no gameplay code and no lint or format configuration. Phase 0 proofs of concept live in a separate `src/poc` source set (never packaged in the mod JAR); status and findings are in `docs/DISCOVERY-TECNICO.md` and `docs/ARQUITETURA.md`. Dependencies are pinned in `gradle/pinned-artifacts.properties` (`.\gradlew.bat verifyPinnedDependencies`).
 
 The intended gameplay is specified in `docs/creaet-rc-prd.md` (PRD, Portuguese) and `docs/PLANO-IMPLEMENTACAO.md` (phased plan). The plan starts with discovery proofs of concept before any RCU, pairing, or session code is written. Treat those documents as the source of requirements, and keep PRDs and plans in the repo rather than publishing them to `mod-docs`.
 
@@ -15,7 +15,7 @@ Windows is the primary environment; use `gradlew.bat`, or `./gradlew` on other p
 - Build: `.\gradlew.bat build`. Output is `build/libs/create_rc-<version>-neoforge.jar` plus a sources jar.
 - Run client: `.\gradlew.bat runClient` (game directory `runs/client`).
 - Run dedicated server: `.\gradlew.bat runServer` (game directory `runs/server`, `--nogui`).
-- Tests: none configured. There is no `src/test` and no test dependency, so `gradlew test` has nothing to run and single-test execution does not exist yet.
+- POC GameTests: `.\gradlew.bat runPocGameTest [-Pintegrations=tweaked]` (server-side POCs 01, 02, 06; world in `runs/poc-gametest` is wiped each run). There is no `src/test`.
 - Lint: none configured.
 - Override the version for a build: `-Pmod_version=X.Y.Z` (the release workflow does this).
 

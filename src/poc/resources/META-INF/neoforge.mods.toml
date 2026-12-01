@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="create_rc_poc"
+version="0.0.0"
+displayName="Create: RC - Phase 0 proofs of concept"
+description='''Development-only experiments. Never shipped.'''
+
+[[mixins]]
+config="create_rc_poc.mixins.json"
+
+[[dependencies.create_rc_poc]]
+modId="create_rc"
+type="required"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.create_rc_poc]]
+modId="create"
+type="required"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.create_rc_poc]]
+modId="sable"
+type="required"
+ordering="AFTER"
+side="BOTH"

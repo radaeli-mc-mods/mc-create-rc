@@ -14,27 +14,157 @@ java {
     withSourcesJar()
 }
 
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter { includeGroup 'maven.modrinth' }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CurseMaven'
+                url = 'https://cursemaven.com'
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup 'curse.maven' }
+    }
+}
+
+// Phase 0 proofs of concept. A separate source set and mod id so that nothing
+// experimental can reach the production JAR.
+sourceSets {
+    poc {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    pocCompileOnly.extendsFrom compileOnly
+    pocRuntimeClasspath.extendsFrom localRuntime
+}
+
+// ---------------------------------------------------------------------------
+// Pinned mod dependencies. Coordinates and checksums live in
+// gradle/pinned-artifacts.properties. None of them is bundled in our JAR.
+// ---------------------------------------------------------------------------
+def pins = new Properties()
+file('gradle/pinned-artifacts.properties').withInputStream { pins.load(it) }
+
+def pinned = { String name ->
+    def coordinates = pins.getProperty("${name}.coordinates")
+    if (coordinates == null) throw new GradleException("No pinned coordinates for '${name}'")
+    def configuration = configurations.detachedConfiguration(dependencies.create(coordinates))
+    configuration.transitive = false
+    configuration
+}
+
+def requiredMods = ['create', 'sable', 'aeronautics']
+def optionalMods = [
+        tweaked  : ['tweaked'],
+        curios   : ['curios'],
+        ftbchunks: ['architectury', 'ftblibrary', 'ftbteams', 'ftbchunks'],
+        sodium   : ['sodium'],
+        iris     : ['sodium', 'iris']
+]
+
+// -Pintegrations=curios,tweaked  or  -Pintegrations=all  (default: none at runtime)
+def requestedIntegrations = providers.gradleProperty('integrations').getOrElse('')
+        .split(',').collect { it.trim() }.findAll { it }
+if (requestedIntegrations == ['all']) requestedIntegrations = optionalMods.keySet().toList()
+requestedIntegrations.each {
+    if (!optionalMods.containsKey(it)) {
+        throw new GradleException("Unknown integration '${it}'. Known: ${optionalMods.keySet().join(', ')}, all")
+    }
+}
+def runtimeOptional = requestedIntegrations.collectMany { optionalMods[it] }.unique()
+
+// NeoForge loads nested (JarJar) libraries at runtime; javac needs them extracted.
+def extractNestedJars = requiredMods.collect { name ->
+    def archive = pinned(name)
+    def destination = layout.buildDirectory.dir("mod-dependencies/${name}")
+    def task = tasks.register("extract${name.capitalize()}NestedJars", Sync) {
+        from { archive.collect { zipTree(it).matching { include 'META-INF/jarjar/*.jar' } } }
+        eachFile { details -> details.path = details.name }
+        includeEmptyDirs = false
+        into destination
+    }
+    dependencies {
+        compileOnly files(archive)
+        localRuntime files(archive)
+        compileOnly files(destination.map { it.asFileTree.matching { include '*.jar' } }).builtBy(task)
+    }
+    task
+}
+
+dependencies {
+    // Optional integrations: always compile-visible to the POC source set only,
+    // never to main, so a mandatory class cannot reference them by accident.
+    pocCompileOnly files(pinned('tweaked'))
+    pocCompileOnly files(pinned('curios'))
+    runtimeOptional.each { localRuntime files(pinned(it)) }
+}
+
 neoForge {
     version = neoforge_version
 
-    runs {
-        client {
-            client()
-            gameDirectory = project.file('runs/client')
-        }
-        server {
-            server()
-            gameDirectory = project.file('runs/server')
-            programArgument '--nogui'
-        }
-    }
+    addModdingDependenciesTo sourceSets.poc
 
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
         }
+        "${mod_id}_poc" {
+            sourceSet sourceSets.poc
+        }
+    }
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('runs/client')
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        server {
+            server()
+            gameDirectory = project.file('runs/server')
+            programArgument '--nogui'
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        // Server-side POCs, headless, dedicated distribution. No EULA prompt.
+        pocGameTest {
+            type = 'gameTestServer'
+            gameDirectory = project.file('runs/poc-gametest')
+            sourceSet = sourceSets.poc
+            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_poc")]
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}_poc"
+        }
+        // Client-side POCs. Opens a window, runs the scenario and exits.
+        pocClient {
+            client()
+            gameDirectory = project.file('runs/poc-client')
+            sourceSet = sourceSets.poc
+            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_poc")]
+            programArguments.addAll('--width', '1280', '--height', '720')
+            systemProperty 'create_rc.poc.scenario', providers.gradleProperty('pocScenario').getOrElse('all')
+        }
     }
 }
+
+// A failed GameTest run leaves forced chunks and sublevels behind: always start clean.
+def cleanPocGameTestWorld = tasks.register('cleanPocGameTestWorld', Delete) {
+    delete 'runs/poc-gametest/world'
+}
+tasks.matching { it.name == 'runPocGameTest' }.configureEach { dependsOn cleanPocGameTestWorld }
 
 processResources {
     def properties = [
@@ -46,7 +176,10 @@ processResources {
         mod_license: mod_license,
         minecraft_version: minecraft_version,
         neoforge_version: neoforge_version,
-        neoforge_loader_version_range: neoforge_loader_version_range
+        neoforge_loader_version_range: neoforge_loader_version_range,
+        create_version_range: create_version_range,
+        sable_version_range: sable_version_range,
+        aeronautics_version_range: aeronautics_version_range
     ]
     inputs.properties(properties)
     filesMatching('META-INF/neoforge.mods.toml') {
@@ -60,4 +193,30 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = java_version as int
+}
+
+tasks.register('verifyPinnedDependencies') {
+    group = 'verification'
+    description = 'Compares every pinned mod artifact against its recorded SHA-1.'
+    def artifacts = pins.stringPropertyNames()
+            .findAll { it.endsWith('.coordinates') }
+            .collectEntries { key ->
+                def name = key - '.coordinates'
+                [(name): [files: pinned(name), sha1: pins.getProperty("${name}.sha1")]]
+            }
+    doLast {
+        artifacts.each { name, artifact ->
+            def actual = java.security.MessageDigest.getInstance('SHA-1')
+                    .digest(artifact.files.singleFile.bytes).encodeHex().toString()
+            if (actual != artifact.sha1) {
+                throw new GradleException("Pinned artifact '${name}' has SHA-1 ${actual}, expected ${artifact.sha1}")
+            }
+            logger.lifecycle("ok ${name} ${actual}")
+        }
+    }
+}
+
+// Keeps the proofs of concept compiling in CI without shipping them.
+tasks.named('check') {
+    dependsOn tasks.named('compilePocJava'), tasks.named('verifyPinnedDependencies')
 }
