@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="create_rc_gametest"
+version="0.0.0"
+displayName="Create: RC - GameTests"
+description='''Development-only GameTests for the RCU identity. Never shipped.'''
+
+[[dependencies.create_rc_gametest]]
+modId="create_rc"
+type="required"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.create_rc_gametest]]
+modId="create"
+type="required"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.create_rc_gametest]]
+modId="sable"
+type="required"
+ordering="AFTER"
+side="BOTH"

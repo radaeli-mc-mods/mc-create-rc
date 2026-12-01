@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-This is a minimal NeoForge 1.21.1 mod scaffold (Java 21) named `Create: RC`. The only Java source is the entry point `src/main/java/com/radaeli/create_rc/neoforge/CreateRcMod.java`. There is no gameplay code and no lint or format configuration. Phase 0 proofs of concept live in a separate `src/poc` source set (never packaged in the mod JAR); status and findings are in `docs/DISCOVERY-TECNICO.md` and `docs/ARQUITETURA.md`. Dependencies are pinned in `gradle/pinned-artifacts.properties` (`.\gradlew.bat verifyPinnedDependencies`).
+This is a NeoForge 1.21.1 mod (Java 21) named `Create: RC`. Phase 1 (RCU registration, persistent identity, and the server index) is implemented and awaits in-game validation; see `docs/VALIDACAO-FASE-1.md`. Its code lives in `src/main/java/com/radaeli/create_rc/registry` and `src/main/java/com/radaeli/create_rc/rcu`. There is no lint or format configuration. Phase 0 proofs of concept live in a separate `src/poc` source set (never packaged in the mod JAR); status and findings are in `docs/DISCOVERY-TECNICO.md` and `docs/ARQUITETURA.md`. Dependencies are pinned in `gradle/pinned-artifacts.properties` (`.\gradlew.bat verifyPinnedDependencies`).
 
 The intended gameplay is specified in `docs/creaet-rc-prd.md` (PRD, Portuguese) and `docs/PLANO-IMPLEMENTACAO.md` (phased plan). The plan starts with discovery proofs of concept before any RCU, pairing, or session code is written. Treat those documents as the source of requirements, and keep PRDs and plans in the repo rather than publishing them to `mod-docs`.
 
@@ -15,7 +15,9 @@ Windows is the primary environment; use `gradlew.bat`, or `./gradlew` on other p
 - Build: `.\gradlew.bat build`. Output is `build/libs/create_rc-<version>-neoforge.jar` plus a sources jar.
 - Run client: `.\gradlew.bat runClient` (game directory `runs/client`).
 - Run dedicated server: `.\gradlew.bat runServer` (game directory `runs/server`, `--nogui`).
-- POC GameTests: `.\gradlew.bat runPocGameTest [-Pintegrations=tweaked]` (server-side POCs 01, 02, 06; world in `runs/poc-gametest` is wiped each run). There is no `src/test`.
+- POC GameTests: `.\gradlew.bat runPocGameTest [-Pintegrations=tweaked]` (server-side POCs 01, 02, 06; world in `runs/poc-gametest` is wiped each run).
+- RCU GameTests: `.\gradlew.bat runGameTest` (`src/gametest`; world in `runs/gametest` is wiped each run). Each test has its own batch, because `RcuScene` keeps shared static state that one test's cleanup would clear for the others.
+- Unit tests: `.\gradlew.bat test` (`src/test`; plain JUnit with no Minecraft classes).
 - Lint: none configured.
 - Override the version for a build: `-Pmod_version=X.Y.Z` (the release workflow does this).
 
@@ -41,6 +43,6 @@ Commit messages on `main` drive releases, so they must follow Conventional Commi
 - `CreateRcMod` is the only entry point. It is annotated `@Mod(MOD_ID)`, and the `neoforge` subpackage marks this as loader-specific code. The README says to keep this the only source file until the project identity has been replaced.
 - `build.gradle` applies the ModDevGradle plugin (`net.neoforged.moddev` 2.0.144). The `neoForge` block declares the `client` and `server` run configurations and maps the main source set to `mod_id`. The Java toolchain is pinned to `java_version`.
 - `settings.gradle` resolves plugins from the Gradle plugin portal and `maven.neoforged.net`.
-- Planned design, not yet implemented: an RCU block with a persistent UUID, a server-authoritative index for identity, permissions, sessions, and chunk loading, and `PilotSessionManager` and `FpvSessionManager` classes. The plan also requires the mod to run for a single loader (NeoForge) and a single Minecraft version.
-- Create, Sable, and Create Aeronautics are required dependencies, and Tweaked Controllers, Curios, and FTB Chunks are optional. None is declared in `build.gradle` yet. Adding them is phase 0 of the plan, and their versions must be verified first. Optional integrations must be absent-safe: keep their class references off the mandatory load path so the mod starts without them.
+- Implemented in phase 1: the RCU block with a persistent UUID, and the server-authoritative index (`RcuRegistry`, `RcuIndex`, `RcuSavedData`). Still planned, not implemented: permissions, sessions, and chunk loading, plus the `PilotSessionManager` and `FpvSessionManager` classes. The plan also requires the mod to run for a single loader (NeoForge) and a single Minecraft version.
+- Create, Sable, and Create Aeronautics are required dependencies, and Tweaked Controllers, Curios, and FTB Chunks are optional. Their exact artifacts are pinned in `gradle/pinned-artifacts.properties`. `build.gradle` adds the required ones at compile and run time, and the optional ones only when `-Pintegrations=...` is given. Optional integrations must be absent-safe: keep their class references off the mandatory load path so the mod starts without them.
 - The plan says not to create the packages the PRD proposes ahead of need.

@@ -1,0 +1,85 @@
+package com.radaeli.create_rc.rcu;
+
+import com.radaeli.create_rc.registry.ModContent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.UUID;
+
+/**
+ * Stores the RCU identity, owner and access mode on the block itself, so they travel with the block
+ * through assembly, disassembly and copies. The server index is kept in agreement with this data by
+ * {@link RcuRegistry}.
+ */
+public final class RemoteControlUnitBlockEntity extends BlockEntity {
+    private static final String TAG_ID = "RcuId";
+    private static final String TAG_OWNER = "Owner";
+    private static final String TAG_ACCESS_MODE = "AccessMode";
+
+    /** {@code null} until the server assigns an identity. */
+    private UUID rcuId;
+    private UUID owner;
+    private AccessMode accessMode = AccessMode.PUBLIC;
+
+    public RemoteControlUnitBlockEntity(BlockPos pos, BlockState state) {
+        super(ModContent.REMOTE_CONTROL_UNIT_ENTITY.get(), pos, state);
+    }
+
+    public UUID rcuId() {
+        return rcuId;
+    }
+
+    public void setRcuId(UUID id) {
+        this.rcuId = id;
+        setChanged();
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public void setOwner(UUID owner) {
+        this.owner = owner;
+        setChanged();
+    }
+
+    public AccessMode accessMode() {
+        return accessMode;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel serverLevel) {
+            // The NBT of a block moved by Sable is applied after the block is placed, so the check
+            // is deferred to the end of the tick instead of reading the identity here.
+            RcuRegistry.scheduleCheck(serverLevel, worldPosition);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        rcuId = tag.hasUUID(TAG_ID) ? tag.getUUID(TAG_ID) : null;
+        owner = tag.hasUUID(TAG_OWNER) ? tag.getUUID(TAG_OWNER) : null;
+        if (tag.contains(TAG_ACCESS_MODE)) {
+            accessMode = AccessMode.fromSerializedName(tag.getString(TAG_ACCESS_MODE));
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (rcuId != null) {
+            tag.putUUID(TAG_ID, rcuId);
+        }
+        if (owner != null) {
+            tag.putUUID(TAG_OWNER, owner);
+        }
+        tag.putString(TAG_ACCESS_MODE, accessMode.name());
+    }
+}

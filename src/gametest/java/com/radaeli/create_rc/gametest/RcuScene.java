@@ -1,0 +1,156 @@
+package com.radaeli.create_rc.gametest;
+
+import com.mojang.authlib.GameProfile;
+import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuIndex;
+import com.radaeli.create_rc.rcu.RcuLocation;
+import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
+import dev.ryanhcode.sable.api.SubLevelAssemblyHelper.AssemblyTransform;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
+import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Fixtures shared by the RCU GameTests. Each test works in its own area of the test world. */
+final class RcuScene {
+    static final BlockState UNIT_STATE = ModContent.REMOTE_CONTROL_UNIT.get().defaultBlockState();
+
+    private static final List<ForcedChunk> FORCED = new ArrayList<>();
+    private static final List<HeldSublevel> HELD = new ArrayList<>();
+
+    private record ForcedChunk(ServerLevel level, ChunkPos chunk) {
+    }
+
+    private record HeldSublevel(ServerSubLevelContainer container, ServerSubLevel subLevel) {
+    }
+
+    /** A sublevel built around an RCU, with the RCU's position before and after assembly. */
+    record Vehicle(UUID sublevelId, BlockPos worldUnit, BlockPos plotUnit) {
+    }
+
+    private RcuScene() {
+    }
+
+    static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new GameTestAssertException(message);
+        }
+    }
+
+    /** Vanilla forced chunks keep the fixture loaded for the whole test. */
+    static void force(ServerLevel level, BlockPos center, int radius) {
+        ChunkPos origin = new ChunkPos(center);
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                ChunkPos chunk = new ChunkPos(origin.x + x, origin.z + z);
+                level.setChunkForced(chunk.x, chunk.z, true);
+                level.getChunk(chunk.x, chunk.z);
+                FORCED.add(new ForcedChunk(level, chunk));
+            }
+        }
+    }
+
+    static void releaseAll() {
+        FORCED.forEach(forced -> forced.level().setChunkForced(forced.chunk().x, forced.chunk().z, false));
+        FORCED.clear();
+        HELD.forEach(held -> held.container().removeForceLoadTicket(held.subLevel(),
+                SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE));
+        HELD.clear();
+    }
+
+    static ServerPlayer placer(ServerLevel level) {
+        return FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "rcu-tester"));
+    }
+
+    /** Places an RCU the way a player would: block state, then {@code setPlacedBy}. */
+    static RemoteControlUnitBlockEntity placeUnit(ServerLevel level, BlockPos pos, @Nullable Player placer) {
+        level.setBlock(pos, UNIT_STATE, 3);
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof RemoteControlUnitBlock block) {
+            block.setPlacedBy(level, pos, state, placer, ItemStack.EMPTY);
+        }
+        return unit(level, pos);
+    }
+
+    static RemoteControlUnitBlockEntity unit(ServerLevel level, BlockPos pos) {
+        check(level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity, "no RCU block entity at " + pos);
+        return (RemoteControlUnitBlockEntity) level.getBlockEntity(pos);
+    }
+
+    @Nullable
+    static UUID unitId(ServerLevel level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit ? unit.rcuId() : null;
+    }
+
+    @Nullable
+    static RcuEntry entry(ServerLevel level, UUID id) {
+        return RcuRegistry.indexOf(level.getServer()).find(id).orElse(null);
+    }
+
+    static RcuIndex index(ServerLevel level) {
+        return RcuRegistry.indexOf(level.getServer());
+    }
+
+    static RcuLocation location(ServerLevel level, BlockPos pos) {
+        return new RcuLocation(level.dimension().location().toString(), pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /** Runs Sable's move for one block; a thrown error fails this test instead of stopping the server. */
+    static void move(ServerLevel level, AssemblyTransform transform, BlockPos source) {
+        try {
+            SubLevelAssemblyHelper.moveBlocks(level, transform, List.of(source));
+        } catch (RuntimeException error) {
+            throw new GameTestAssertException("Sable move failed: " + error);
+        }
+    }
+
+    /**
+     * Builds a 3x3 stone platform centred on {@code origin}, assembles it with the RCU already placed
+     * on top, through the same Sable call that Create and the sublevel commands use. The RCU must be
+     * registered before this runs; otherwise the move would find an identity that was never assigned.
+     */
+    static Vehicle assemble(ServerLevel level, BlockPos origin) {
+        Set<BlockPos> blocks = new HashSet<>();
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                BlockPos floor = origin.offset(x, 0, z);
+                level.setBlock(floor, Blocks.STONE.defaultBlockState(), 3);
+                blocks.add(floor);
+            }
+        }
+        BlockPos worldUnit = origin.above();
+        blocks.add(worldUnit);
+        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, origin, blocks,
+                new BoundingBox3i(origin.getX() - 1, origin.getY(), origin.getZ() - 1,
+                        origin.getX() + 1, origin.getY() + 1, origin.getZ() + 1));
+        // Holds the sublevel loaded for the test, the same force-load ticket the POC uses between steps.
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        container.addForceLoadTicket(subLevel, SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE);
+        HELD.add(new HeldSublevel(container, subLevel));
+        BlockPos plotOffset = subLevel.getPlot().getCenterBlock().subtract(origin);
+        return new Vehicle(subLevel.getUniqueId(), worldUnit, worldUnit.offset(plotOffset));
+    }
+}

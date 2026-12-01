@@ -1,0 +1,12 @@
+{
+  "block.create_rc.remote_control_unit": "Remote Control Unit",
+  "command.create_rc.rcu.list.count": "%s RCU(s) in the index:",
+  "command.create_rc.rcu.list.truncated": "... and %s more; use /create_rc rcu info <id>",
+  "command.create_rc.rcu.invalid_id": "Invalid RCU id: %s",
+  "command.create_rc.rcu.not_found": "No RCU with id %s in the index",
+  "command.create_rc.rcu.no_block": "No loaded RCU block at %s",
+  "command.create_rc.rcu.at": "Block identity: %s | index identity: %s | %s",
+  "command.create_rc.rcu.consistent": "consistent",
+  "command.create_rc.rcu.inconsistent": "INCONSISTENT",
+  "command.create_rc.rcu.entry": "%1$s @ %2$s (%3$s, %4$s, %5$s) sublevel=%6$s owner=%7$s mode=%8$s"
+}

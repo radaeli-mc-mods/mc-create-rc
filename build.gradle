@@ -44,6 +44,11 @@ sourceSets {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }
+    // Development-only GameTests for the production code. Never packaged in the mod JAR.
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
 }
 
 configurations {
@@ -51,6 +56,8 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
     pocCompileOnly.extendsFrom compileOnly
     pocRuntimeClasspath.extendsFrom localRuntime
+    gametestCompileOnly.extendsFrom compileOnly
+    gametestRuntimeClasspath.extendsFrom localRuntime
 }
 
 // ---------------------------------------------------------------------------
@@ -118,6 +125,7 @@ neoForge {
     version = neoforge_version
 
     addModdingDependenciesTo sourceSets.poc
+    addModdingDependenciesTo sourceSets.gametest
 
     mods {
         "${mod_id}" {
@@ -125,6 +133,9 @@ neoForge {
         }
         "${mod_id}_poc" {
             sourceSet sourceSets.poc
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
         }
     }
 
@@ -148,6 +159,14 @@ neoForge {
             loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_poc")]
             systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}_poc"
         }
+        // RCU identity GameTests, headless, dedicated distribution. No EULA prompt.
+        gameTest {
+            type = 'gameTestServer'
+            gameDirectory = project.file('runs/gametest')
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_gametest")]
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}_gametest"
+        }
         // Client-side POCs. Opens a window, runs the scenario and exits.
         pocClient {
             client()
@@ -165,6 +184,11 @@ def cleanPocGameTestWorld = tasks.register('cleanPocGameTestWorld', Delete) {
     delete 'runs/poc-gametest/world'
 }
 tasks.matching { it.name == 'runPocGameTest' }.configureEach { dependsOn cleanPocGameTestWorld }
+
+def cleanGameTestWorld = tasks.register('cleanGameTestWorld', Delete) {
+    delete 'runs/gametest/world'
+}
+tasks.matching { it.name == 'runGameTest' }.configureEach { dependsOn cleanGameTestWorld }
 
 processResources {
     def properties = [
@@ -218,5 +242,16 @@ tasks.register('verifyPinnedDependencies') {
 
 // Keeps the proofs of concept compiling in CI without shipping them.
 tasks.named('check') {
-    dependsOn tasks.named('compilePocJava'), tasks.named('verifyPinnedDependencies')
+    dependsOn tasks.named('compilePocJava'), tasks.named('compileGametestJava'), tasks.named('verifyPinnedDependencies')
+}
+
+// Plain unit tests for the rules that do not need a running game (src/test). Nothing here
+// touches Minecraft classes, so the test runtime carries no mod dependencies.
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+test {
+    useJUnitPlatform()
 }

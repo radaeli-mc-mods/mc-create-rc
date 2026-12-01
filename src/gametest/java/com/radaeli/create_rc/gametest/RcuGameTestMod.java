@@ -1,0 +1,15 @@
+package com.radaeli.create_rc.gametest;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+
+/** Development-only entry point that registers the RCU GameTests. Never shipped in the mod JAR. */
+@Mod(RcuGameTestMod.MOD_ID)
+public final class RcuGameTestMod {
+    public static final String MOD_ID = "create_rc_gametest";
+
+    public RcuGameTestMod(IEventBus modBus) {
+        modBus.addListener((RegisterGameTestsEvent event) -> event.register(RcuIdentityTests.class));
+    }
+}

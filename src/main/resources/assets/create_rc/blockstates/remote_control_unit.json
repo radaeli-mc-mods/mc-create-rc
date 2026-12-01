@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "create_rc:block/remote_control_unit"
+    }
+  }
+}

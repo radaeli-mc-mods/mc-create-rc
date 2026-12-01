@@ -39,3 +39,30 @@ Ambiente: Windows 11, Java 21, NeoForge 21.1.236, GameTest server ritmado a 20 T
 3. Investigar proteção do FTB Chunks e slot Curios (apenas leitura nesta fase).
 4. Smoke de servidor dedicado: `runServer` exige aceitar o EULA; não foi aceito em nome do usuário.
 5. Matriz de integrações `curios`, `ftbchunks`, `all` rodando o jogo (hoje só resolve/compila).
+
+## Fase 1 — identidade e índice do RCU
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-1.md`). Decisões propostas, registradas para revisão:
+
+| ID | Decisão | Base |
+|---|---|---|
+| F1-01 | A identidade fica no block entity (NBT `RcuId`, `Owner`, `AccessMode`) e o índice do servidor é um cache persistente em `data/create_rc_rcu_index.dat`. Sessões e tickets não são gravados. | PRD §4.4, §8.8 |
+| F1-02 | Identidade é atribuída no fim do tick em que o bloco é carregado (`ServerTickEvent.Post`), nunca dentro de `onLoad`. O Sable aplica o NBT de um bloco movido depois de colocá-lo. | `SubLevelAssemblyHelper.moveBlocks`: `setBlockState` antes de `loadWithComponents` |
+| F1-03 | Movimento de bloco (montagem/desmontagem) é reportado por `BlockSubLevelAssemblyListener`: `beforeMove` marca a origem, `afterMove` atualiza a localização no índice. Remoção de bloco na origem durante o movimento não destrói a identidade. | `moveBlocks`: `beforeMove` → `setBlockState(air)` → `loadWithComponents` → `afterMove` |
+| F1-04 | Destruição = `Block.onRemove` com o bloco novo diferente, fora de movimento. A entrada é removida. Um RCU novo na mesma posição recebe identidade nova. | PRD §7.5 |
+| F1-05 | Instalação descarregada mantém identidade. Só é invalidada quando o chunk está carregado e o bloco não existe mais (varredura a cada 20 ticks). | PRD §4.4, §8.8 |
+| F1-06 | Cópia com identidade já viva no local registrado (`isRcuAt`) recebe identidade nova; o original mantém a sua. Se o original estiver descarregado, o primeiro a carregar fica com a identidade e o outro recebe nova. Limitação conhecida. | PRD §7.5 (identidade não é herdada) |
+| F1-07 | Localização é `(dimensão, x, y, z)` na coordenada em que o Sable endereça o bloco (plot para sublevel), mais `sublevelId` obtido por `Sable.HELPER.getContaining`. Instalação estática tem `sublevelId = null`. | PRD §4.4; POC 02 (último chunk conhecido) |
+| F1-08 | Desmontagem: o Sable 2.0.5 não expõe API pública de desmontagem nesta build. Os testes usam `SubLevelAssemblyHelper.moveBlocks` com transformação inversa, a mesma primitiva que a montagem usa. | Inspeção de `SubLevelAssemblyHelper` |
+| F1-09 | Leitura de diagnóstico: `/create_rc rcu list`, `info <id>`, `at <pos>`, somente leitura, nível de permissão 2. Não é API de automação. | PRD §4.2; PLANO fase 1 |
+
+### Contrato de merge (D06, proposta antes da fase 1)
+
+Proposta, a confirmar: quando dois sublevels com RCUs são unificados, o servidor escolhe um RCU sobrevivente de forma aleatória e persiste essa escolha. Os demais RCUs deixam de ser instalações válidas e suas identidades antigas passam a ser **aliases** persistidos para o sobrevivente, para que vínculos anteriores redirecionem. A fase 1 não implementa merge. O índice grava `Version = 1`; a tabela de aliases entra na fase 9 com migração dessa versão.
+
+### Limitações desta fase
+
+- Não há teste de reinício real do servidor dedicado: o `runServer` exige aceitar o EULA, que não foi aceito em nome do usuário. O round-trip de persistência é coberto por GameTest.
+- A varredura de integridade não julga blocos dentro de plots que não estão carregados. Se um bloco de sublevel for removido sem passar por `onRemove`, a entrada permanece até que o plot seja carregado e verificado.
+- Split e merge são tratados apenas como movimento, quando o Sable os realiza pelo mesmo caminho de `moveBlocks`. A validação completa é da fase 9.
+- GameTests de um mesmo lote rodam lado a lado, e `RcuScene` guarda estado estático. Cada teste tem lote próprio; a causa da falha que isso corrigiu está em `docs/VALIDACAO-FASE-1.md`.

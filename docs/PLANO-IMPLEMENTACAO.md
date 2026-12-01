@@ -93,15 +93,17 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** criar uma instalação endereçável por identidade estável, independentemente de sua posição.
 
+**Estado:** implementada — aguardando validação. Relatório: [VALIDACAO-FASE-1.md](VALIDACAO-FASE-1.md).
+
 ### Tarefas
 
-- [ ] Registrar RCU, item de bloco e block entity, com recursos provisórios e traduções.
-- [ ] Implementar UUID próprio, proprietário, modo de acesso e dados de localização necessários para resolver instalação estática ou sublevel.
-- [ ] Implementar índice persistente do servidor e reconciliação com o bloco real; diferenciar instalação temporariamente descarregada de instalação destruída.
-- [ ] Persistir referências sem depender exclusivamente de coordenadas, dimensão ou identificador temporário da estrutura.
-- [ ] Atualizar associação em assembly, disassembly e movimentação usando os contratos descobertos. Invalidar a identidade na destruição.
-- [ ] Definir tratamento de cópia de dados/blocos para impedir que dois RCUs independentes assumam indevidamente a mesma identidade.
-- [ ] Expor leitura de diagnóstico suficiente para verificar índice e localização, sem interface pública de automação adicional.
+- [x] Registrar RCU, item de bloco e block entity, com recursos provisórios e traduções.
+- [x] Implementar UUID próprio, proprietário, modo de acesso e dados de localização necessários para resolver instalação estática ou sublevel.
+- [x] Implementar índice persistente do servidor e reconciliação com o bloco real; diferenciar instalação temporariamente descarregada de instalação destruída.
+- [x] Persistir referências sem depender exclusivamente de coordenadas, dimensão ou identificador temporário da estrutura.
+- [x] Atualizar associação em assembly, disassembly e movimentação usando os contratos descobertos. Invalidar a identidade na destruição.
+- [x] Definir tratamento de cópia de dados/blocos para impedir que dois RCUs independentes assumam indevidamente a mesma identidade.
+- [x] Expor leitura de diagnóstico suficiente para verificar índice e localização, sem interface pública de automação adicional.
 
 **Verificação:** round-trip de persistência; salvar/reabrir mundo; reiniciar servidor; mover e montar/desmontar estrutura; destruir e colocar novo RCU na mesma posição.
 
