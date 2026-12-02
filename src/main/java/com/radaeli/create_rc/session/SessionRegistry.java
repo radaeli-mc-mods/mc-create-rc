@@ -7,7 +7,10 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -26,7 +29,32 @@ public final class SessionRegistry {
     private static final PilotSessionManager PILOT = new PilotSessionManager();
     private static final FpvSessionManager FPV = new FpvSessionManager();
 
+    /**
+     * The player object that last opened or reconnected each session. Only a fallback for checks made
+     * when the player is not in the server's list; closed sessions are removed from it.
+     */
+    private static final Map<UUID, ServerPlayer> HOLDERS = new HashMap<>();
+
+    static {
+        SessionManager.Listener forgetClosed = (session, previous) -> {
+            if (session.state() == SessionState.CLOSED) {
+                HOLDERS.remove(session.id());
+            }
+        };
+        PILOT.addListener(forgetClosed);
+        FPV.addListener(forgetClosed);
+    }
+
     private SessionRegistry() {
+    }
+
+    /** Records the player behind a session, for checks made outside a request from that player. */
+    public static void remember(UUID session, ServerPlayer player) {
+        HOLDERS.put(session, player);
+    }
+
+    public static Optional<ServerPlayer> holderOf(UUID session) {
+        return Optional.ofNullable(HOLDERS.get(session));
     }
 
     public static PilotSessionManager pilot() {

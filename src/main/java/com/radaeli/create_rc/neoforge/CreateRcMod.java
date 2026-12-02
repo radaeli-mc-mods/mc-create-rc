@@ -1,13 +1,18 @@
 package com.radaeli.create_rc.neoforge;
 
+import com.radaeli.create_rc.client.ClientHooks;
 import com.radaeli.create_rc.pairing.PairingHandler;
+import com.radaeli.create_rc.pilot.PilotLink;
+import com.radaeli.create_rc.pilot.PilotNetworking;
 import com.radaeli.create_rc.rcu.RcuCommands;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.session.SessionRegistry;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -24,7 +29,9 @@ public final class CreateRcMod {
     public CreateRcMod(IEventBus modBus) {
         ModContent.register(modBus);
         modBus.addListener(CreateRcMod::addToCreativeTabs);
+        modBus.addListener(PilotNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(PilotLink::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
@@ -32,6 +39,10 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(PairingHandler::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onLivingDeath);
+        PilotLink.register();
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            ClientHooks.register();
+        }
         LOGGER.info("{} initialized on NeoForge", MOD_ID);
     }
 
@@ -44,6 +55,7 @@ public final class CreateRcMod {
     private static void onServerStopping(ServerStoppingEvent event) {
         RcuRegistry.onServerStopping();
         SessionRegistry.onServerStopping(event);
+        PilotLink.onServerStopping();
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {

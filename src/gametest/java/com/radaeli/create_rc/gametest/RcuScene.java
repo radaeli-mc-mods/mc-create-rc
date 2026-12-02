@@ -2,6 +2,7 @@ package com.radaeli.create_rc.gametest;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.radaeli.create_rc.control.RemoteSignalRouter;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.registry.ModContent;
@@ -61,6 +62,10 @@ final class RcuScene {
 
     /** A sublevel built around an RCU, with the RCU's position before and after assembly. */
     record Vehicle(UUID sublevelId, BlockPos worldUnit, BlockPos plotUnit) {
+        /** Where a block that was at {@code worldPos} before the move sits in the plot now. */
+        BlockPos inPlot(BlockPos worldPos) {
+            return worldPos.offset(plotUnit.subtract(worldUnit));
+        }
     }
 
     private RcuScene() {
@@ -91,7 +96,9 @@ final class RcuScene {
         HELD.forEach(held -> held.container().removeForceLoadTicket(held.subLevel(),
                 SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE));
         HELD.clear();
+        // Closing the sessions first removes their inputs from the receivers; the router then drops anything left over.
         SessionRegistry.clear();
+        RemoteSignalRouter.INSTANCE.clear();
     }
 
     static ServerPlayer placer(ServerLevel level) {
@@ -191,6 +198,11 @@ final class RcuScene {
      * registered before this runs; otherwise the move would find an identity that was never assigned.
      */
     static Vehicle assemble(ServerLevel level, BlockPos origin) {
+        return assembleWith(level, origin, List.of());
+    }
+
+    /** Like {@link #assemble(ServerLevel, BlockPos)}, with more blocks riding in the sublevel, such as receivers. */
+    static Vehicle assembleWith(ServerLevel level, BlockPos origin, List<BlockPos> extra) {
         Set<BlockPos> blocks = new HashSet<>();
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
@@ -201,6 +213,7 @@ final class RcuScene {
         }
         BlockPos worldUnit = origin.above();
         blocks.add(worldUnit);
+        blocks.addAll(extra);
         ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, origin, blocks,
                 new BoundingBox3i(origin.getX() - 1, origin.getY(), origin.getZ() - 1,
                         origin.getX() + 1, origin.getY() + 1, origin.getZ() + 1));

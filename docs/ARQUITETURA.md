@@ -89,3 +89,32 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-2.md`). 
 - Sem cliente real: tooltip, barra de ação e comandos não foram vistos em jogo.
 - Sem seleção de câmera, sem item de óculos e sem pilotagem ou carregamento; sessões abertas expiram até as fases 3 e 4.
 - Limites de sessão e cache de nomes têm comportamento validado apenas no servidor de teste. Detalhes em `docs/VALIDACAO-FASE-2.md`.
+
+## Fase 3 — pilotagem com Linked Controller
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-3.md`). Usa o controle original do Create: nenhuma tecla nova, nenhum modelo, bloco ou textura novos (placeholders). Decisões com o mesmo formato da fase 2.
+
+| ID | Decisão | Base |
+|---|---|---|
+| F3-01 | A ativação não tem tecla própria. O cliente só lê `LinkedControllerClientHandler.MODE` e o `inLectern()` do Create, e informa ao servidor `START`, `HEARTBEAT` ou `STOP` pelo payload `create_rc:pilot_activity`, a cada 10 ticks enquanto ativo. O relatório não carrega identidade: o servidor lê o controle e o RCU da mão do jogador. O modo de lectern nunca abre sessão. | Create `LinkedControllerItem` alterna o modo no cliente; o mod só observa |
+| F3-02 | A entrada remota entra no ponto de recebimento do Create: um mixin com `@Inject` em `LinkedControllerServerHandler.receivePressed` (HEAD) registra a entrada no `RemoteSignalRouter` antes do tratamento nativo, que continua igual. Vale para o controle na mão e para o lectern. O lectern não chega a um piloto, porque o cliente envia `STOP` antes de qualquer pressionamento nele. Um mixin em `LinkedControllerInputPacket` foi descartado: ao carregar essa classe, o registro do Create falhava na inicialização ("Found unused register callbacks"). | POC 01 (`LinkedControllerServerHandlerMixin`); diagnóstico da fase 3 |
+| F3-03 | A composição acontece no ponto de entrega: `RedstoneLinkNetworkHandler.updateNetworkOf` chama `setReceivedStrength` por receptor, e o mixin troca o valor pelo máximo entre o nativo e a entrada remota, só para receptores do sublevel alvo na mesma dimensão. Nenhum transmissor virtual entra na rede, então vizinhos não recebem sinal. | POC 01: ponto único de entrega; transmissor virtual vazaria para vizinhos |
+| F3-04 | Entradas remotas são guardadas por sessão e por frequência (`RemoteInputBook`), com força 0–15 e validade de 30 ticks sem renovação. Força 0 remove na hora. Sessões não se sobrescrevem: fechar uma deixa as outras. | Create: entradas manuais expiram em 30 ticks; o cliente repete o pressionado a cada 5 |
+| F3-05 | Vivacidade: heartbeat a cada 10 ticks. Sessão ativa sem heartbeat por 60 ticks é encerrada por `TIMEOUT` e suas entradas saem no mesmo tick. Sessão interrompida pode reconectar por heartbeat dentro da janela de 100 ticks. Valores provisórios. | D08, não medidos |
+| F3-06 | Em cada tick, cada piloto ativo é revalidado no servidor. Acesso revogado fecha com `ACCESS_REVOKED`; RCU removido com `RCU_DESTROYED`; controle trocado com `ITEM_CHANGED`; controle retirado com `EQUIPMENT_REMOVED`. Destino não carregado interrompe a sessão com `DESTINATION_UNLOADED`, sem fechá-la. | Plano fase 3 (desligar ao soltar o controle) e PRD 5.x |
+| F3-07 | Ao mudar de estado, o piloto liga ou desliga o roteamento, e o RCU recalcula a saída de redstone. Quando um sublevel se divide ou une, o roteamento acompanha o novo sublevel a cada tick. | Sable: o sublevel do RCU pode mudar de id |
+| F3-08 | Saída do RCU (PRD 4.6): 15 enquanto houver ao menos uma sessão de **pilotagem ativa** do mesmo RCU, 0 caso contrário. Sessões de FPV não contam, e sessões que ainda não conectaram também não. Os vizinhos são atualizados quando o estado muda. | PRD 4.6 |
+| F3-09 | Instalação estática (RCU sem sublevel) é recusada com `STATIC_UNSUPPORTED` até a decisão D05. Nada da pilotagem é ativado para ela. | Plano, D05 aberto |
+| F3-10 | Espectador é recusado (`DENIED`). Um novo início para a mesma instalação renova a sessão existente (`ALREADY_OPEN`) em vez de abrir outra. Trocar para um controle de outra instalação encerra a sessão anterior com `ITEM_CHANGED`. | Plano fase 3 |
+| F3-11 | Create e Sable mantêm o alcance nativo: um Linked Controller segurado dentro do `linkRange` (256 por padrão) da posição projetada de uma instalação em sublevel a energiza sem piloto, e o Sable faz essa projeção antes da comparação. O roteador é aditivo e não remove esse alcance. Decisão: manter, como qualquer link do Create com Sable. Os testes que medem só o roteador põem o piloto a `PilotScene.STANDOFF` (600 blocos) da instalação, acima de 2× o `linkRange`. | Diagnóstico da fase 3 (`sable$projectComparisons`); decisão do usuário |
+
+### Limitações desta fase
+
+- Sem cliente real: o rastreador do cliente, o feedback na barra de ação e o comportamento do controle em jogo não foram vistos. Os GameTests chamam `PilotActivity` diretamente com `FakePlayer`.
+- Só Linked Controller. Tweaked Controllers e gamepad ficam para depois.
+- Instalações estáticas recusadas: depende da decisão D05.
+- FPV não existe ainda: a regra de que observadores não contam como pilotos está coberta só por `PilotOutputRule` e pela ordem de `refusalFor`.
+- Sem carregamento de chunks (fase 4).
+- Limites e timeouts são provisórios (D08).
+- **Alcance nativo de controles segurados (F3-11).** Um controle segurado perto de uma instalação em sublevel a energiza sem piloto. Não é removido, porque é o comportamento normal de Create com Sable. Em jogo, convém confirmar que um controle sem vínculo tem o mesmo efeito.
+- Modelos, blocos e texturas são placeholders.

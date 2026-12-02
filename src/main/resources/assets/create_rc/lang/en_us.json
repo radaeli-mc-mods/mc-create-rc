@@ -43,6 +43,8 @@
   "message.create_rc.session.not_paired": "The controller is not bound to this RCU",
   "message.create_rc.session.limit_reached": "Session limit reached",
   "message.create_rc.session.destination_unavailable": "The installation is unavailable right now",
+  "message.create_rc.session.static_unsupported": "Static installations cannot be piloted yet",
+  "message.create_rc.session.already_open": "This controller already has an open session",
   "tooltip.create_rc.pairing.bound": "RCU bound: %s",
   "tooltip.create_rc.pairing.unbound": "Not bound to an RCU (Shift + right-click an RCU)"
 }

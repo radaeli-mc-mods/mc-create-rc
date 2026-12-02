@@ -43,6 +43,8 @@
   "message.create_rc.session.not_paired": "O controle não está vinculado a este RCU",
   "message.create_rc.session.limit_reached": "Limite de sessões atingido",
   "message.create_rc.session.destination_unavailable": "A instalação está indisponível no momento",
+  "message.create_rc.session.static_unsupported": "Instalações estáticas ainda não podem ser pilotadas",
+  "message.create_rc.session.already_open": "Este controle já tem uma sessão aberta",
   "tooltip.create_rc.pairing.bound": "RCU vinculado: %s",
   "tooltip.create_rc.pairing.unbound": "Sem RCU vinculado (Shift + clique direito em um RCU)"
 }

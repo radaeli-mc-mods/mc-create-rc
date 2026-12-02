@@ -2,6 +2,8 @@ package com.radaeli.create_rc.session;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -104,14 +106,54 @@ class SessionManagerTest {
     }
 
     @Test
-    void anActiveSessionDoesNotTimeOut() {
+    void anActiveSessionTimesOutWhenItsClientStopsSendingHeartbeats() {
         PilotSessionManager manager = new PilotSessionManager();
         Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
         manager.advance(session.id(), SessionState.ACTIVE, 1);
 
-        manager.tick(10_000);
-
+        manager.tick(1 + SessionManager.ACTIVITY_TIMEOUT_TICKS - 1);
         assertEquals(SessionState.ACTIVE, session.state());
+
+        manager.tick(1 + SessionManager.ACTIVITY_TIMEOUT_TICKS);
+        assertEquals(CloseReason.TIMEOUT, session.closeReason().orElseThrow());
+    }
+
+    @Test
+    void aHeartbeatPushesTheActivityDeadlineForward() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+        manager.advance(session.id(), SessionState.ACTIVE, 1);
+
+        assertTrue(manager.touch(session.id(), 50));
+        manager.tick(1 + SessionManager.ACTIVITY_TIMEOUT_TICKS);
+        assertEquals(SessionState.ACTIVE, session.state(), "the heartbeat at 50 is still fresh at 61");
+
+        manager.tick(50 + SessionManager.ACTIVITY_TIMEOUT_TICKS);
+        assertEquals(CloseReason.TIMEOUT, session.closeReason().orElseThrow());
+    }
+
+    @Test
+    void aHeartbeatIsAcceptedOnlyByAnActiveSession() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+
+        assertFalse(manager.touch(session.id(), 5), "a connecting session has no heartbeat to renew");
+        assertFalse(manager.touch(UUID.randomUUID(), 5));
+        assertEquals(SessionState.CONNECTING, session.state());
+    }
+
+    @Test
+    void listenersHearEveryChangeAfterItHappened() {
+        PilotSessionManager manager = new PilotSessionManager();
+        List<String> heard = new ArrayList<>();
+        manager.addListener((session, previous) -> heard.add(previous + "->" + session.state()));
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+
+        manager.advance(session.id(), SessionState.ACTIVE, 1);
+        manager.interrupt(session.id(), InterruptCause.TRACKING_LOST, 2);
+        manager.close(session.id(), CloseReason.VOLUNTARY);
+
+        assertEquals(List.of("CONNECTING->ACTIVE", "ACTIVE->INTERRUPTED", "INTERRUPTED->CLOSED"), heard);
     }
 
     @Test

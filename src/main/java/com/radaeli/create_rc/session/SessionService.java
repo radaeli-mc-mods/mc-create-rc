@@ -17,8 +17,9 @@ import java.util.UUID;
  * player is the one on the connection, the RCU is read from the index, and the equipment is read from
  * the player's own inventory. Nothing the client says is accepted as proof of access.
  *
- * <p>No session type can be opened end to end before its phase lands. Pilot sessions wait for phase 3,
- * FPV for phase 6, and unloaded destinations for phase 4. Until then the outcome says so.
+ * <p>This class only validates and opens sessions. Pilot sessions are started by {@code PilotActivity}
+ * (phase 3), which makes them active once they are opened. FPV waits for phase 6, and destinations that are
+ * not loaded are refused until phase 4 adds loading.
  */
 public final class SessionService {
 
@@ -33,7 +34,11 @@ public final class SessionService {
         UNSUPPORTED_EQUIPMENT("message.create_rc.session.unsupported_equipment"),
         NOT_PAIRED("message.create_rc.session.not_paired"),
         LIMIT_REACHED("message.create_rc.session.limit_reached"),
-        DESTINATION_UNAVAILABLE("message.create_rc.session.destination_unavailable");
+        DESTINATION_UNAVAILABLE("message.create_rc.session.destination_unavailable"),
+        /** The installation has no sublevel. Static installations wait for the decision in D05. */
+        STATIC_UNSUPPORTED("message.create_rc.session.static_unsupported"),
+        /** The player already has a session on this installation; nothing was opened. */
+        ALREADY_OPEN("message.create_rc.session.already_open");
 
         private final String translationKey;
 
@@ -65,7 +70,7 @@ public final class SessionService {
         if (!intent.playerId().equals(player.getUUID())) {
             return new Result(Outcome.DENIED, null);
         }
-        Outcome refusal = authorise(server, player, intent);
+        Outcome refusal = refusalFor(server, player, intent);
         if (refusal != null) {
             return new Result(refusal, null);
         }
@@ -76,6 +81,7 @@ public final class SessionService {
             return new Result(Outcome.DESTINATION_UNAVAILABLE, null);
         }
         Session session = SessionRegistry.managerFor(intent.kind()).open(intent, server.getTickCount());
+        SessionRegistry.remember(session.id(), player);
         return new Result(Outcome.OPENED, session.id());
     }
 
@@ -96,8 +102,9 @@ public final class SessionService {
         if (session.state() != SessionState.INTERRUPTED) {
             return new Result(Outcome.NOT_INTERRUPTED, null);
         }
+        SessionRegistry.remember(sessionId, player);
         SessionManager manager = SessionRegistry.managerFor(session.intent().kind());
-        Outcome refusal = authorise(server, player, session.intent());
+        Outcome refusal = refusalFor(server, player, session.intent());
         if (refusal != null) {
             manager.close(sessionId, closeReasonFor(refusal));
             return new Result(refusal, null);
@@ -112,12 +119,12 @@ public final class SessionService {
     }
 
     /**
-     * Checks that refuse a session for good. A refusal closes an existing session, so these are the checks
-     * whose failure means the intent is no longer valid. A destination that is only not loaded yet is not
-     * one of them.
+     * Checks that refuse a session for good, or {@code null} when the intent is still valid. A refusal closes
+     * an existing session, so these are the checks whose failure means the intent is no longer valid. A
+     * destination that is only not loaded yet is not one of them. Used again on every tick for open pilots.
      */
     @Nullable
-    private static Outcome authorise(MinecraftServer server, ServerPlayer player, UseIntent intent) {
+    public static Outcome refusalFor(MinecraftServer server, ServerPlayer player, UseIntent intent) {
         Optional<RcuEntry> found = PermissionService.entry(server, intent.rcuId());
         if (found.isEmpty()) {
             return Outcome.UNKNOWN_RCU;

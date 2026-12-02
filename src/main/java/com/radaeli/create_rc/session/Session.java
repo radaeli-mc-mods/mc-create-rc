@@ -17,6 +17,7 @@ public final class Session {
     private final UseIntent intent;
     private SessionState state = SessionState.CONNECTING;
     private long stateSince;
+    private long lastActivity;
     @Nullable
     private InterruptCause interruptCause;
     @Nullable
@@ -26,6 +27,7 @@ public final class Session {
         this.id = Objects.requireNonNull(id, "id");
         this.intent = Objects.requireNonNull(intent, "intent");
         this.stateSince = now;
+        this.lastActivity = now;
     }
 
     public UUID id() {
@@ -45,6 +47,11 @@ public final class Session {
         return stateSince;
     }
 
+    /** The last tick at which the client proved it was still using the session (entering ACTIVE or a heartbeat). */
+    public long lastActivity() {
+        return lastActivity;
+    }
+
     public Optional<InterruptCause> interruptCause() {
         return Optional.ofNullable(interruptCause);
     }
@@ -59,10 +66,17 @@ public final class Session {
         }
         state = next;
         stateSince = now;
+        if (next == SessionState.ACTIVE) {
+            lastActivity = now;
+        }
         if (next != SessionState.INTERRUPTED) {
             interruptCause = null;
         }
         return true;
+    }
+
+    void touched(long now) {
+        lastActivity = now;
     }
 
     void interruptedBy(InterruptCause cause) {

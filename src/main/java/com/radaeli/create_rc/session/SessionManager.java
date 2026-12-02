@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.session;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,9 @@ import java.util.function.Predicate;
  * the request belongs to {@link SessionService}. What it guarantees is the state machine, timeouts,
  * and that closing is idempotent and final.
  *
+ * <p>Listeners are told about every state change, after it happened. Game code uses them to route
+ * inputs and to update redstone; the manager itself stays free of game types.
+ *
  * <p>Not thread-safe. The server thread is the only caller.
  */
 public abstract class SessionManager {
@@ -20,9 +24,21 @@ public abstract class SessionManager {
     public static final int CONNECT_TIMEOUT_TICKS = 200;
     /** How long an interrupted session may wait for a reconnection. Provisional (D08); PRD 14.3. */
     public static final int RECONNECT_WINDOW_TICKS = 100;
+    /**
+     * How long an active session may go without a heartbeat before it is closed. Provisional (D08), so a
+     * client that freezes without disconnecting does not keep a pilot session, and its redstone, alive.
+     */
+    public static final int ACTIVITY_TIMEOUT_TICKS = 60;
+
+    /** Receives every state change, closing included. {@code previous} is the state before the change. */
+    @FunctionalInterface
+    public interface Listener {
+        void stateChanged(Session session, SessionState previous);
+    }
 
     private final SessionKind kind;
     private final Map<UUID, Session> sessions = new LinkedHashMap<>();
+    private final List<Listener> listeners = new ArrayList<>();
 
     protected SessionManager(SessionKind kind) {
         this.kind = Objects.requireNonNull(kind, "kind");
@@ -30,6 +46,10 @@ public abstract class SessionManager {
 
     public final SessionKind kind() {
         return kind;
+    }
+
+    public final void addListener(Listener listener) {
+        listeners.add(Objects.requireNonNull(listener, "listener"));
     }
 
     /** Creates a session in CONNECTING. The caller has already validated the intent. */
@@ -59,6 +79,11 @@ public abstract class SessionManager {
         return (int) sessions.values().stream().filter(s -> s.intent().playerId().equals(playerId)).count();
     }
 
+    /** Whether any open session satisfies {@code predicate}. Reads the live map, without copying it. */
+    public final boolean anyMatch(Predicate<Session> predicate) {
+        return sessions.values().stream().anyMatch(predicate);
+    }
+
     /**
      * Moves an open session to {@code next}. Returns {@code false} when the session is unknown or already
      * closed, which is how a late response is ignored. Closing goes through {@link #close}, never here.
@@ -68,16 +93,29 @@ public abstract class SessionManager {
             return false;
         }
         Session session = sessions.get(id);
-        return session != null && session.moveTo(next, now);
+        if (session == null) {
+            return false;
+        }
+        SessionState previous = session.state();
+        if (!session.moveTo(next, now)) {
+            return false;
+        }
+        notifyChanged(session, previous);
+        return true;
     }
 
     /** A transient problem. Only an active or loading session can be interrupted. */
     public final boolean interrupt(UUID id, InterruptCause cause, long now) {
         Session session = sessions.get(id);
-        if (session == null || !session.moveTo(SessionState.INTERRUPTED, now)) {
+        if (session == null) {
+            return false;
+        }
+        SessionState previous = session.state();
+        if (!session.moveTo(SessionState.INTERRUPTED, now)) {
             return false;
         }
         session.interruptedBy(cause);
+        notifyChanged(session, previous);
         return true;
     }
 
@@ -90,7 +128,25 @@ public abstract class SessionManager {
         if (now - session.stateSince() > RECONNECT_WINDOW_TICKS) {
             return false;
         }
-        return session.moveTo(SessionState.RECONNECTING, now);
+        SessionState previous = session.state();
+        if (!session.moveTo(SessionState.RECONNECTING, now)) {
+            return false;
+        }
+        notifyChanged(session, previous);
+        return true;
+    }
+
+    /**
+     * Records that the client is still using an active session. Returns {@code false} when the session is
+     * unknown or not active; a heartbeat for anything else changes nothing.
+     */
+    public final boolean touch(UUID id, long now) {
+        Session session = sessions.get(id);
+        if (session == null || session.state() != SessionState.ACTIVE) {
+            return false;
+        }
+        session.touched(now);
+        return true;
     }
 
     /**
@@ -102,7 +158,9 @@ public abstract class SessionManager {
         if (session == null) {
             return false;
         }
+        SessionState previous = session.state();
         session.closedBecause(reason);
+        notifyChanged(session, previous);
         return true;
     }
 
@@ -113,7 +171,10 @@ public abstract class SessionManager {
         return matching.size();
     }
 
-    /** Closes sessions that have waited too long in a connecting state, or in an interruption. */
+    /**
+     * Closes sessions that have waited too long: connecting states and interruptions wait for their
+     * destination, and active sessions wait for their next heartbeat.
+     */
     public final void tick(long now) {
         List<UUID> expired = sessions.values().stream()
                 .filter(session -> isExpired(session, now))
@@ -123,11 +184,20 @@ public abstract class SessionManager {
     }
 
     static boolean isExpired(Session session, long now) {
-        long waited = now - session.stateSince();
         SessionState state = session.state();
         if (state.isConnecting()) {
-            return waited >= CONNECT_TIMEOUT_TICKS;
+            return now - session.stateSince() >= CONNECT_TIMEOUT_TICKS;
         }
-        return state == SessionState.INTERRUPTED && waited >= RECONNECT_WINDOW_TICKS;
+        if (state == SessionState.INTERRUPTED) {
+            return now - session.stateSince() >= RECONNECT_WINDOW_TICKS;
+        }
+        return state == SessionState.ACTIVE && now - session.lastActivity() >= ACTIVITY_TIMEOUT_TICKS;
+    }
+
+    private void notifyChanged(Session session, SessionState previous) {
+        // Copied, so a listener that adds another listener cannot break this loop.
+        for (Listener listener : List.copyOf(listeners)) {
+            listener.stateChanged(session, previous);
+        }
     }
 }

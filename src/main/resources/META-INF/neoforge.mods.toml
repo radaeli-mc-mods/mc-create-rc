@@ -9,6 +9,11 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
+# Mixins into Create's Linked Controller and Redstone Link network. Create is a required dependency,
+# so the targets always exist. Optional integrations are never referenced from these mixins.
+[[mixins]]
+config="create_rc.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

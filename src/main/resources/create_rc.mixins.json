@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.radaeli.create_rc.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LinkedControllerServerHandlerMixin",
+    "RedstoneLinkNetworkHandlerMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

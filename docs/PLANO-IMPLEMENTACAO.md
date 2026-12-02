@@ -136,12 +136,12 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 ### Tarefas
 
-- [ ] Implementar o adaptador Create e o roteador remoto com os pontos de extensão aprovados na POC 01.
+- [x] Implementar o adaptador Create e o roteador remoto com os pontos de extensão aprovados na POC 01.
 - [ ] Iniciar/encerrar pilotagem pelo ciclo original do controller; nenhuma tecla extra de ativação.
-- [ ] Resolver o RCU e restringir a extensão aos receptores do seu sublevel e dimensão. Resolver o caso estático conforme D05 antes de habilitá-lo.
+- [x] Resolver o RCU e restringir a extensão aos receptores do seu sublevel e dimensão. Resolver o caso estático conforme D05 antes de habilitá-lo.
 - [ ] Reutilizar frequências e inputs existentes; preservar alcance e efeitos locais nativos, inclusive para controllers sem vínculo.
 - [ ] Identificar a contribuição de cada sessão e compor sinais segundo o mod de origem, incluindo uso simultâneo de controles físicos e remotos.
-- [ ] Implementar timeout, remoção imediata de inputs após detecção de encerramento e invalidação por troca de item, morte, logout, acesso revogado ou RCU destruído.
+- [x] Implementar timeout, remoção imediata de inputs após detecção de encerramento e invalidação por troca de item, morte, logout, acesso revogado ou RCU destruído.
 - [ ] Implementar saída de redstone 0/15 baseada em pelo menos uma pilotagem ativa; observadores FPV nunca contam como pilotos.
 
 **Verificação:** dois sublevels e links no ambiente com frequências iguais; origem e destino em dimensões distintas; dois pilotos; controle físico simultâneo; queda de uma sessão mantendo a contribuição das demais.
