@@ -66,3 +66,26 @@ Proposta, a confirmar: quando dois sublevels com RCUs são unificados, o servido
 - A varredura de integridade não julga blocos dentro de plots que não estão carregados. Se um bloco de sublevel for removido sem passar por `onRemove`, a entrada permanece até que o plot seja carregado e verificado.
 - Split e merge são tratados apenas como movimento, quando o Sable os realiza pelo mesmo caminho de `moveBlocks`. A validação completa é da fase 9.
 - GameTests de um mesmo lote rodam lado a lado, e `RcuScene` guarda estado estático. Cada teste tem lote próprio; a causa da falha que isso corrigiu está em `docs/VALIDACAO-FASE-1.md`.
+
+## Fase 2 — pairing, permissões e sessões
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-2.md`). Os identificadores D01–D10 da seção de decisões do plano são distintos dos D01–D08 do registro de POCs acima; onde houver ambiguidade, usa-se "plano D0x".
+
+| ID | Decisão | Base |
+|---|---|---|
+| F2-01 | Shift + botão direito no RCU é reivindicado nos dois lados, com `PlayerInteractEvent.RightClickBlock` e `setUseBlock`/`setUseItem` em `FALSE`, para que o Create não abra o menu do controller. Só o servidor grava o vínculo; o cliente apenas suprime a ação padrão. | Create `LinkedControllerItem.onItemUseFirst`; lados do evento devem tratar a mesma coisa para evitar dessincronia |
+| F2-02 | O vínculo é o componente de item `create_rc:rcu_binding` (`RcuBinding`, um UUID), persistente e sincronizado. `PairingRules` decide entre criar, substituir, manter ou recusar. Só `CREATED` e `REPLACED` gravam, e os demais componentes do item não são tocados. | Plano fase 2: um único UUID de RCU por item |
+| F2-03 | Plano D07: interface por comandos, `/create_rc rcu access <pos> show\|mode public\|private\|shared\|allow <nome>\|revoke <nome>`, com alcance de 6 blocos. Podem configurar o dono do RCU ou um operador (nível 2); o operador configura qualquer RCU, inclusive um sem dono registrado. A tela fica para a fase 11, junto de D10. Escolha redirecionável. | Plano D07, D10 |
+| F2-04 | Lista de autorizados: gravada no block entity (`AllowedPlayers`) e espelhada na entrada do índice, que é a fonte para checagens offline. Máximo de 32 (`MAX_ALLOWED_PLAYERS`). Toda mudança passa por `RcuRegistry.applyAccess` e, no mesmo passo, fecha as sessões que o jogador deixou de poder usar (`PermissionService.reevaluate`). | Plano D03: sem controle de carregamento por RCU; revogação imediata |
+| F2-05 | A autorização é avaliada para o jogador que faz o pedido, no momento do pedido. A presença do dono não importa. | Plano D01 |
+| F2-06 | Sessões: `SessionState` com transições explícitas (`canMoveTo`); `CLOSED` é terminal. `close` é idempotente e registra o motivo (`CloseReason`). Sessões não são persistidas, então um reinício não restaura nenhuma. Interrupção (`InterruptCause`) abre uma janela de reconexão de 100 ticks; depois dela não há reconexão. | Plano fase 2 (estados, identificadores e cancelamento idempotente); plano fase 9 |
+| F2-07 | Ordem de validação do pedido de sessão: jogador da conexão igual ao da intenção → RCU indexado → permissão → autorização externa (`level.mayInteract` por padrão, substituível por integrações) → equipamento (FPV recusado até a fase 6; pilotagem exige controller com vínculo ao RCU na mão) → limite → destino pronto. Uma recusa na reconexão encerra a sessão com o motivo correspondente: RCU destruído, acesso revogado ou equipamento removido. | Plano fase 2: validação no servidor |
+| F2-08 | Timeout de 200 ticks para sessão que não conecta (`CONNECTING`, `LOADING`, `RECONNECTING`). Nada avança a sessão antes das fases 3 e 4, então as sessões abertas hoje expiram. | Plano fases 3 e 4 |
+| F2-09 | Limites de sessão provisórios: 4 por jogador e por tipo, e 32 no servidor (D08, não medido). Não são os limites de carregamento da seção "Parâmetros que dependem de profiling" (2 sublevels por jogador e 16 globais). Os dois conjuntos precisam ser reconciliados antes da fase 4. | Plano D08 |
+| F2-10 | Nomes para `allow`, `revoke` e `show` vêm do cache de perfis do servidor. Sem cache (servidor de GameTest), os nomes caem para o UUID curto e `allow`/`revoke` recusam o nome. | Inspeção: `MinecraftServer.getProfileCache()` é nulo no GameTest |
+
+### Limitações desta fase
+
+- Sem cliente real: tooltip, barra de ação e comandos não foram vistos em jogo.
+- Sem seleção de câmera, sem item de óculos e sem pilotagem ou carregamento; sessões abertas expiram até as fases 3 e 4.
+- Limites de sessão e cache de nomes têm comportamento validado apenas no servidor de teste. Detalhes em `docs/VALIDACAO-FASE-2.md`.

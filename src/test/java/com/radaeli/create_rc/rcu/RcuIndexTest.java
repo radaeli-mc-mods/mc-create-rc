@@ -3,6 +3,7 @@ package com.radaeli.create_rc.rcu;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -103,6 +104,6 @@ class RcuIndexTest {
     }
 
     private static RcuEntry entry(UUID id, RcuLocation location, UUID sublevel) {
-        return new RcuEntry(id, null, AccessMode.PUBLIC, location, sublevel);
+        return new RcuEntry(id, null, AccessMode.PUBLIC, Set.of(), location, sublevel);
     }
 }

@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Persists the RCU index in the overworld's data storage ({@code data/create_rc_rcu_index.dat}).
- * Only identities, owners, access modes and last known locations are stored. Sessions and chunk
+ * Only identities, owners, access settings and last known locations are stored. Sessions and chunk
  * tickets are never written.
  */
 public final class RcuSavedData extends SavedData {
@@ -19,12 +19,14 @@ public final class RcuSavedData extends SavedData {
     public static final SavedData.Factory<RcuSavedData> FACTORY =
             new SavedData.Factory<>(RcuSavedData::new, RcuSavedData::load);
 
-    private static final int VERSION = 1;
+    /** Version 2 added the shared list. Version 1 files load with an empty list. */
+    private static final int VERSION = 2;
     private static final String TAG_VERSION = "Version";
     private static final String TAG_ENTRIES = "Entries";
     private static final String KEY_ID = "Id";
     private static final String KEY_OWNER = "Owner";
     private static final String KEY_ACCESS_MODE = "AccessMode";
+    private static final String KEY_ALLOWED = "AllowedPlayers";
     private static final String KEY_DIMENSION = "Dimension";
     private static final String KEY_X = "X";
     private static final String KEY_Y = "Y";
@@ -72,6 +74,7 @@ public final class RcuSavedData extends SavedData {
             tag.putUUID(KEY_OWNER, entry.owner());
         }
         tag.putString(KEY_ACCESS_MODE, entry.accessMode().name());
+        tag.put(KEY_ALLOWED, UuidLists.write(entry.allowedPlayers()));
         tag.putString(KEY_DIMENSION, entry.location().dimension());
         tag.putInt(KEY_X, entry.location().x());
         tag.putInt(KEY_Y, entry.location().y());
@@ -91,6 +94,7 @@ public final class RcuSavedData extends SavedData {
         RcuLocation location = new RcuLocation(tag.getString(KEY_DIMENSION),
                 tag.getInt(KEY_X), tag.getInt(KEY_Y), tag.getInt(KEY_Z));
         return Optional.of(new RcuEntry(tag.getUUID(KEY_ID), owner,
-                AccessMode.fromSerializedName(tag.getString(KEY_ACCESS_MODE)), location, sublevel));
+                AccessMode.fromSerializedName(tag.getString(KEY_ACCESS_MODE)),
+                UuidLists.read(tag.getList(KEY_ALLOWED, Tag.TAG_STRING)), location, sublevel));
     }
 }

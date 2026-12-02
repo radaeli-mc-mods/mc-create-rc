@@ -113,16 +113,18 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** garantir que somente ações válidas e autorizadas possam criar vínculos e intenções de uso.
 
+**Estado:** implementada — aguardando validação. Relatório: [VALIDACAO-FASE-2.md](VALIDACAO-FASE-2.md).
+
 ### Tarefas
 
-- [ ] Implementar Shift + botão direito no RCU para controllers suportados e contrato de vínculo dos óculos, sem alterar frequências. O item dos óculos será entregue na fase 6.
-- [ ] Persistir um único UUID de RCU por item; substituir o vínculo anterior explicitamente e preservar os demais dados do item.
-- [ ] Implementar Public, Private e Shared, proprietário, lista de autorizados e a interface decidida em D07.
-- [ ] Validar no servidor pairing, configuração, abertura, reconexão, seleção de câmera e revogação. Preparar chamadas ainda sem recurso implementado para as fases correspondentes.
-- [ ] Definir contratos de `PilotSessionManager`, `FpvSessionManager` e autorização externa; manter referências a classes opcionais fora do carregamento obrigatório.
-- [ ] Introduzir estados de sessão, identificadores e cancelamento idempotente, com separação entre vínculo persistente, intenção de uso e sessão temporária.
-- [ ] Validar payloads: remetente, item/equipamento, interação legítima com o RCU, existência do destino, valores e autorização. Não aceitar localização ou identidade do cliente como prova de acesso.
-- [ ] Adicionar feedback de vínculo criado/substituído, acesso negado, destino inexistente/indisponível e limite atingido; tooltip sem prometer disponibilidade de destino descarregado.
+- [x] Implementar Shift + botão direito no RCU para controllers suportados e contrato de vínculo dos óculos, sem alterar frequências. Feito para controllers; o item dos óculos será entregue na fase 6.
+- [x] Persistir um único UUID de RCU por item; substituir o vínculo anterior explicitamente e preservar os demais dados do item.
+- [x] Implementar Public, Private e Shared, proprietário, lista de autorizados e a interface decidida em D07 (comandos; tela na fase 11, ver ARQUITETURA F2-03).
+- [ ] Validar no servidor pairing, configuração, abertura, reconexão, seleção de câmera e revogação. Preparar chamadas ainda sem recurso implementado para as fases correspondentes. **Pendente:** seleção de câmera (fases 5 e 7); o restante está coberto por GameTests.
+- [x] Definir contratos de `PilotSessionManager`, `FpvSessionManager` e autorização externa; manter referências a classes opcionais fora do carregamento obrigatório.
+- [x] Introduzir estados de sessão, identificadores e cancelamento idempotente, com separação entre vínculo persistente, intenção de uso e sessão temporária.
+- [x] Validar payloads: remetente, item/equipamento, interação legítima com o RCU, existência do destino, valores e autorização. Não aceitar localização ou identidade do cliente como prova de acesso. Não há payload de rede próprio nesta fase: a validação está nos comandos e nos eventos do servidor.
+- [x] Adicionar feedback de vínculo criado/substituído, acesso negado, destino inexistente/indisponível e limite atingido; tooltip sem prometer disponibilidade de destino descarregado. Textos validados apenas com `FakePlayer`; ver VALIDACAO-FASE-2.
 
 **Verificação:** permissões por modo; jogador sem acesso; pedidos inválidos; revogação; troca de vínculo; inventário, logout e reinício.
 

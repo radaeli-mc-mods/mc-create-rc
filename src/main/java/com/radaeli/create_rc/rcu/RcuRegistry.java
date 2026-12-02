@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.rcu;
 
+import com.radaeli.create_rc.session.CloseReason;
+import com.radaeli.create_rc.session.SessionRegistry;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -101,7 +103,40 @@ public final class RcuRegistry {
         }
         index.remove(id.get());
         markDirty(level.getServer());
+        SessionRegistry.closeAllForRcu(id.get(), CloseReason.RCU_DESTROYED);
         LOGGER.info("RCU {} destroyed at {}; identity invalidated", id.get(), describe(location));
+    }
+
+    /**
+     * Whether the installation can be used right now: its chunk is loaded and the block there still
+     * carries the identity recorded in the index. Unloaded or missing installations are not ready.
+     */
+    public static boolean isReady(MinecraftServer server, RcuEntry entry) {
+        ServerLevel level = levelOf(server, entry.location());
+        if (level == null) {
+            return false;
+        }
+        return level.isLoaded(posOf(entry.location()))
+                && isRcuAt(server, entry.location(), entry.id());
+    }
+
+    /** The server level of an indexed installation, or {@code null} if that dimension is not known. */
+    @Nullable
+    public static ServerLevel levelOf(MinecraftServer server, RcuEntry entry) {
+        return levelOf(server, entry.location());
+    }
+
+    /** Writes new access settings to the block and to the index. */
+    public static void applyAccess(MinecraftServer server, RemoteControlUnitBlockEntity unit,
+                                   AccessMode mode, Set<UUID> allowed) {
+        unit.setAccess(mode, allowed);
+        RcuIndex index = indexOf(server);
+        UUID id = unit.rcuId();
+        if (id != null) {
+            index.find(id).ifPresent(entry -> index.put(entry.withAccess(mode, allowed)));
+            markDirty(server);
+        }
+        LOGGER.info("RCU {} access set to {} with {} shared player(s)", id, mode, allowed.size());
     }
 
     static void beginMove(ServerLevel from, BlockPos fromPos) {
@@ -122,7 +157,8 @@ public final class RcuRegistry {
         RcuIndex index = indexOf(to.getServer());
         RcuEntry entry = index.find(unit.rcuId())
                 .map(existing -> existing.withLocation(destination, sublevel))
-                .orElseGet(() -> new RcuEntry(unit.rcuId(), unit.owner(), unit.accessMode(), destination, sublevel));
+                .orElseGet(() -> new RcuEntry(unit.rcuId(), unit.owner(), unit.accessMode(),
+                        unit.allowedPlayers(), destination, sublevel));
         put(to.getServer(), index, entry, "moved");
     }
 
@@ -143,7 +179,8 @@ public final class RcuRegistry {
             case ASSIGN_NEW_ID -> mint(server, index, unit, here, sublevel, "placed");
             case REPLACE_COPIED_ID -> mint(server, index, unit, here, sublevel, "copied");
             case REGISTER -> put(server, index,
-                    new RcuEntry(blockId, unit.owner(), unit.accessMode(), here, sublevel), "registered");
+                    new RcuEntry(blockId, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel),
+                    "registered");
             case CONFIRM -> {
                 RcuEntry entry = existing.get();
                 if (!Objects.equals(entry.sublevelId(), sublevel)) {
@@ -176,6 +213,7 @@ public final class RcuRegistry {
             }
             index.remove(entry.id());
             markDirty(server);
+            SessionRegistry.closeAllForRcu(entry.id(), CloseReason.RCU_DESTROYED);
             LOGGER.info("RCU {} is not present at {} although the chunk is loaded; identity invalidated",
                     entry.id(), describe(entry.location()));
         }
@@ -185,7 +223,8 @@ public final class RcuRegistry {
                              RcuLocation here, @Nullable UUID sublevel, String reason) {
         UUID id = UUID.randomUUID();
         unit.setRcuId(id);
-        put(server, index, new RcuEntry(id, unit.owner(), unit.accessMode(), here, sublevel), reason);
+        put(server, index, new RcuEntry(id, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel),
+                reason);
     }
 
     private static void put(MinecraftServer server, RcuIndex index, RcuEntry entry, String reason) {
@@ -236,6 +275,11 @@ public final class RcuRegistry {
 
     static BlockPos posOf(RcuLocation location) {
         return new BlockPos(location.x(), location.y(), location.z());
+    }
+
+    /** Where the block of an indexed installation was last seen. */
+    public static BlockPos blockPosOf(RcuEntry entry) {
+        return posOf(entry.location());
     }
 
     static String describe(RcuLocation location) {

@@ -10,6 +10,11 @@ public final class RcuGameTestMod {
     public static final String MOD_ID = "create_rc_gametest";
 
     public RcuGameTestMod(IEventBus modBus) {
-        modBus.addListener((RegisterGameTestsEvent event) -> event.register(RcuIdentityTests.class));
+        modBus.addListener((RegisterGameTestsEvent event) -> {
+            event.register(RcuIdentityTests.class);
+            event.register(RcuPairingTests.class);
+            event.register(RcuAccessCommandTests.class);
+            event.register(RcuSessionTests.class);
+        });
     }
 }

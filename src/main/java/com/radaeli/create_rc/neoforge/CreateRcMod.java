@@ -1,8 +1,10 @@
 package com.radaeli.create_rc.neoforge;
 
+import com.radaeli.create_rc.pairing.PairingHandler;
 import com.radaeli.create_rc.rcu.RcuCommands;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.session.SessionRegistry;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -23,8 +25,13 @@ public final class CreateRcMod {
         ModContent.register(modBus);
         modBus.addListener(CreateRcMod::addToCreativeTabs);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(PairingHandler::onItemTooltip);
+        NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(SessionRegistry::onLivingDeath);
         LOGGER.info("{} initialized on NeoForge", MOD_ID);
     }
 
@@ -36,6 +43,7 @@ public final class CreateRcMod {
 
     private static void onServerStopping(ServerStoppingEvent event) {
         RcuRegistry.onServerStopping();
+        SessionRegistry.onServerStopping(event);
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {

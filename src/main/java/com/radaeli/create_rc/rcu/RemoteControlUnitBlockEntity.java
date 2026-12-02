@@ -4,26 +4,32 @@ import com.radaeli.create_rc.registry.ModContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Stores the RCU identity, owner and access mode on the block itself, so they travel with the block
- * through assembly, disassembly and copies. The server index is kept in agreement with this data by
- * {@link RcuRegistry}.
+ * Stores the RCU identity, owner and access settings on the block itself, so they travel with the
+ * block through assembly, disassembly and copies. The server index is kept in agreement with this
+ * data by {@link RcuRegistry}.
  */
 public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private static final String TAG_ID = "RcuId";
     private static final String TAG_OWNER = "Owner";
     private static final String TAG_ACCESS_MODE = "AccessMode";
+    private static final String TAG_ALLOWED = "AllowedPlayers";
 
     /** {@code null} until the server assigns an identity. */
     private UUID rcuId;
     private UUID owner;
     private AccessMode accessMode = AccessMode.PUBLIC;
+    private Set<UUID> allowedPlayers = new LinkedHashSet<>();
 
     public RemoteControlUnitBlockEntity(BlockPos pos, BlockState state) {
         super(ModContent.REMOTE_CONTROL_UNIT_ENTITY.get(), pos, state);
@@ -51,6 +57,18 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         return accessMode;
     }
 
+    /** Players added to the shared list. Read-only: change it through {@link #setAccess}. */
+    public Set<UUID> allowedPlayers() {
+        return Collections.unmodifiableSet(allowedPlayers);
+    }
+
+    /** Replaces the access settings. The caller is responsible for the index and for authorisation. */
+    public void setAccess(AccessMode mode, Set<UUID> allowed) {
+        this.accessMode = mode;
+        this.allowedPlayers = new LinkedHashSet<>(allowed);
+        setChanged();
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
@@ -69,6 +87,7 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         if (tag.contains(TAG_ACCESS_MODE)) {
             accessMode = AccessMode.fromSerializedName(tag.getString(TAG_ACCESS_MODE));
         }
+        allowedPlayers = UuidLists.read(tag.getList(TAG_ALLOWED, Tag.TAG_STRING));
     }
 
     @Override
@@ -81,5 +100,6 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
             tag.putUUID(TAG_OWNER, owner);
         }
         tag.putString(TAG_ACCESS_MODE, accessMode.name());
+        tag.put(TAG_ALLOWED, UuidLists.write(allowedPlayers));
     }
 }

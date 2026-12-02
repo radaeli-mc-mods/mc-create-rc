@@ -1,7 +1,9 @@
 package com.radaeli.create_rc.registry;
 
+import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -22,6 +24,8 @@ public final class ModContent {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
 
     public static final DeferredBlock<RemoteControlUnitBlock> REMOTE_CONTROL_UNIT = BLOCKS.register(
             "remote_control_unit",
@@ -39,6 +43,12 @@ public final class ModContent {
             () -> BlockEntityType.Builder.of(RemoteControlUnitBlockEntity::new, REMOTE_CONTROL_UNIT.get())
                     .build(null));
 
+    /** The RCU bound to a controller. Saved with the item and synchronised so the tooltip can show it. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<RcuBinding>> RCU_BINDING =
+            DATA_COMPONENTS.registerComponentType("rcu_binding", builder -> builder
+                    .persistent(RcuBinding.CODEC)
+                    .networkSynchronized(RcuBinding.STREAM_CODEC));
+
     private ModContent() {
     }
 
@@ -46,5 +56,6 @@ public final class ModContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITY_TYPES.register(modBus);
+        DATA_COMPONENTS.register(modBus);
     }
 }

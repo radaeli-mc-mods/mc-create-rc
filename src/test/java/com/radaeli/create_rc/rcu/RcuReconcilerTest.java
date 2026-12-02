@@ -3,6 +3,7 @@ package com.radaeli.create_rc.rcu;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,7 +66,7 @@ class RcuReconcilerTest {
         RcuReconciler.Action action = RcuReconciler.decide(original.id(), index.find(original.id()), THERE, true);
         assertEquals(RcuReconciler.Action.REPLACE_COPIED_ID, action);
         UUID copyId = UUID.randomUUID();
-        index.put(new RcuEntry(copyId, null, AccessMode.PUBLIC, THERE, null));
+        index.put(new RcuEntry(copyId, null, AccessMode.PUBLIC, Set.of(), THERE, null));
 
         assertEquals(original.id(), index.idAt(HERE).orElseThrow());
         assertEquals(copyId, index.idAt(THERE).orElseThrow());
@@ -89,6 +90,6 @@ class RcuReconcilerTest {
     }
 
     private static RcuEntry entry(RcuLocation location) {
-        return new RcuEntry(UUID.randomUUID(), UUID.randomUUID(), AccessMode.PRIVATE, location, null);
+        return new RcuEntry(UUID.randomUUID(), UUID.randomUUID(), AccessMode.PRIVATE, Set.of(), location, null);
     }
 }

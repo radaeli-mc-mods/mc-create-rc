@@ -1,0 +1,61 @@
+package com.radaeli.create_rc.pairing;
+
+import com.radaeli.create_rc.registry.ModContent;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.UUID;
+
+/**
+ * Shift + right-click on an RCU with a pairable item in hand. This runs on both sides, and the choice
+ * of block and item must agree on both, so the interaction is claimed on both sides. Only the server
+ * changes anything.
+ */
+public final class PairingHandler {
+    private PairingHandler() {
+    }
+
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        InteractionHand hand = event.getHand();
+        if (!player.isShiftKeyDown() || !PairableItems.isPairable(player.getItemInHand(hand))) {
+            return;
+        }
+        Level level = event.getLevel();
+        BlockPos pos = event.getPos();
+        if (!level.getBlockState(pos).is(ModContent.REMOTE_CONTROL_UNIT.get())) {
+            return;
+        }
+        // Create's own handler would open the controller's menu for this click, and the block would also
+        // react. Neither may happen when the click is a pairing.
+        event.setUseBlock(TriState.FALSE);
+        event.setUseItem(TriState.FALSE);
+        if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+            PairingService.pair(serverPlayer, serverLevel, pos, hand);
+        }
+    }
+
+    /** The binding status, without any promise that the installation is loaded or available. */
+    public static void onItemTooltip(ItemTooltipEvent event) {
+        ItemStack stack = event.getItemStack();
+        if (!PairableItems.isPairable(stack)) {
+            return;
+        }
+        UUID bound = PairableItems.boundRcu(stack);
+        Component line = bound == null
+                ? Component.translatable("tooltip.create_rc.pairing.unbound").withStyle(ChatFormatting.GRAY)
+                : Component.translatable("tooltip.create_rc.pairing.bound", PairingService.shortId(bound))
+                        .withStyle(ChatFormatting.AQUA);
+        event.getToolTip().add(line);
+    }
+}

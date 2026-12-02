@@ -3,6 +3,7 @@ package com.radaeli.create_rc.rcu;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.radaeli.create_rc.permissions.AccessCommands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -21,8 +22,8 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 /**
- * Read-only diagnostics for the RCU index: {@code /create_rc rcu list}, {@code /create_rc rcu info <id>}
- * and {@code /create_rc rcu at <pos>}. They are not an automation API and change nothing.
+ * {@code /create_rc rcu list|info|at} are read-only diagnostics for operators. They are not an automation
+ * API and change nothing. {@code /create_rc rcu access} is the owner's settings, and checks its own rights.
  */
 public final class RcuCommands {
     private static final int MAX_LISTED = 20;
@@ -32,13 +33,17 @@ public final class RcuCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("create_rc")
-                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(literal("rcu")
-                        .then(literal("list").executes(RcuCommands::list))
-                        .then(literal("info")
+                        .then(literal("list").requires(RcuCommands::isOperator).executes(RcuCommands::list))
+                        .then(literal("info").requires(RcuCommands::isOperator)
                                 .then(argument("id", StringArgumentType.word()).executes(RcuCommands::info)))
-                        .then(literal("at")
-                                .then(argument("pos", BlockPosArgument.blockPos()).executes(RcuCommands::at)))));
+                        .then(literal("at").requires(RcuCommands::isOperator)
+                                .then(argument("pos", BlockPosArgument.blockPos()).executes(RcuCommands::at)))
+                        .then(AccessCommands.build())));
+    }
+
+    private static boolean isOperator(CommandSourceStack source) {
+        return source.hasPermission(Commands.LEVEL_GAMEMASTERS);
     }
 
     private static int list(CommandContext<CommandSourceStack> context) {
@@ -103,6 +108,7 @@ public final class RcuCommands {
                 location.dimension(), location.x(), location.y(), location.z(),
                 entry.sublevelId() == null ? "-" : entry.sublevelId().toString(),
                 entry.owner() == null ? "-" : entry.owner().toString(),
-                entry.accessMode().name());
+                entry.accessMode().name(),
+                entry.allowedPlayers().size());
     }
 }

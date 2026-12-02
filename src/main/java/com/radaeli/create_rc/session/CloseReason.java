@@ -1,0 +1,22 @@
+package com.radaeli.create_rc.session;
+
+/**
+ * Why a session ended. Closing is final: none of these reasons leads to an automatic reconnection (PRD 14.3).
+ */
+public enum CloseReason {
+    /** The player deactivated the session. */
+    VOLUNTARY,
+    /** The controller or goggles were removed from the player. */
+    EQUIPMENT_REMOVED,
+    /** The player changed the held item. */
+    ITEM_CHANGED,
+    DEATH,
+    LOGOUT,
+    /** The RCU was destroyed, or its identity was invalidated. */
+    RCU_DESTROYED,
+    /** The player is no longer authorised to use the RCU. */
+    ACCESS_REVOKED,
+    /** Connection, loading or reconnection did not complete in time. */
+    TIMEOUT,
+    SERVER_STOPPING
+}

@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.radaeli.create_rc.gametest.RcuScene.check;
@@ -140,8 +141,9 @@ public final class RcuIdentityTests {
         UUID bareId = UUID.randomUUID();
         RcuSavedData standalone = new RcuSavedData();
         standalone.index().put(new RcuEntry(fullId, UUID.randomUUID(), AccessMode.SHARED,
+                Set.of(UUID.randomUUID(), UUID.randomUUID()),
                 new RcuLocation(Level.NETHER.location().toString(), 5, 70, -9), UUID.randomUUID()));
-        standalone.index().put(new RcuEntry(bareId, null, AccessMode.PUBLIC,
+        standalone.index().put(new RcuEntry(bareId, null, AccessMode.PUBLIC, Set.of(),
                 new RcuLocation(Level.OVERWORLD.location().toString(), 0, 0, 0), null));
 
         helper.startSequence()
