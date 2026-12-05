@@ -5,9 +5,19 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LinkedControllerServerHandlerMixin",
-    "RedstoneLinkNetworkHandlerMixin"
+    "RedstoneLinkNetworkHandlerMixin",
+    "ChunkHolderMixin",
+    "ChunkMapAccessor",
+    "PlayerListMixin",
+    "TrackedEntityAccessor",
+    "TrackedEntityMixin"
   ],
-  "client": [],
+  "client": [
+    "client.CameraMixin",
+    "client.ClientPacketListenerAccessor",
+    "client.GameRendererMixin",
+    "client.MinecraftAccessor"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

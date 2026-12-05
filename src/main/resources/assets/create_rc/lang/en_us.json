@@ -53,5 +53,20 @@
   "message.create_rc.session.static_unsupported": "Static installations cannot be piloted yet",
   "message.create_rc.session.already_open": "This controller already has an open session",
   "tooltip.create_rc.pairing.bound": "RCU bound: %s",
-  "tooltip.create_rc.pairing.unbound": "Not bound to an RCU (Shift + right-click an RCU)"
+  "tooltip.create_rc.pairing.unbound": "Not bound to an RCU (Shift + right-click an RCU)",
+  "message.create_rc.session.no_camera": "The installation has no FPV camera.",
+  "command.create_rc.fpv.stopped": "FPV view stopped.",
+  "command.create_rc.fpv.totals": "FPV: %s session(s), %s streamed view(s), %s known camera(s)",
+  "command.create_rc.fpv.entry": "%s %s camera %s: %s chunk(s), %s sublevel(s), %s entit(ies)",
+  "block.create_rc.fpv_camera": "FPV Camera",
+  "message.create_rc.camera.linked": "Camera linked to RCU %s",
+  "message.create_rc.camera.unlinked": "Camera link removed",
+  "message.create_rc.camera.not_linked": "This camera is not linked to an RCU",
+  "message.create_rc.camera.unbound_item": "This item is not paired with an RCU",
+  "message.create_rc.camera.unknown_rcu": "The paired RCU is not known to the server",
+  "message.create_rc.camera.denied": "You are not allowed to do that",
+  "message.create_rc.camera.on_sublevel": "This camera is on a sublevel and is associated automatically with the RCUs on it",
+  "message.create_rc.camera.rcu_not_static": "That RCU is on a sublevel; only static RCUs can be linked. Cameras on a sublevel are associated automatically",
+  "message.create_rc.camera.other_dimension": "That RCU is in another dimension",
+  "message.create_rc.camera.too_far": "That RCU is too far from the camera (limit: %s blocks)"
 }

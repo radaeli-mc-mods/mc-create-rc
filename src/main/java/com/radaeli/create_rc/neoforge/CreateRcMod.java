@@ -1,6 +1,11 @@
 package com.radaeli.create_rc.neoforge;
 
 import com.radaeli.create_rc.client.ClientHooks;
+import com.radaeli.create_rc.fpv.FpvCommands;
+import com.radaeli.create_rc.fpv.FpvService;
+import com.radaeli.create_rc.fpv.camera.CameraLinkHandler;
+import com.radaeli.create_rc.fpv.camera.CameraRegistry;
+import com.radaeli.create_rc.fpv.net.FpvNetworking;
 import com.radaeli.create_rc.loading.LoadingCommands;
 import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.loading.LoadingService;
@@ -35,18 +40,23 @@ public final class CreateRcMod {
         ModContent.register(modBus);
         modBus.addListener(CreateRcMod::addToCreativeTabs);
         modBus.addListener(PilotNetworking::register);
+        modBus.addListener(FpvNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(PilotLink::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(LoadingService::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(FpvService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onItemTooltip);
+        NeoForge.EVENT_BUS.addListener(CameraLinkHandler::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(CameraRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onLivingDeath);
         PilotLink.register();
         LoadingService.register();
+        FpvService.register();
         modContainer.registerConfig(ModConfig.Type.SERVER, LoadingConfig.SPEC);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ClientHooks.register();
@@ -57,6 +67,7 @@ public final class CreateRcMod {
     private static void addToCreativeTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(ModContent.REMOTE_CONTROL_UNIT_ITEM);
+            event.accept(ModContent.FPV_CAMERA_ITEM);
         }
     }
 
@@ -65,10 +76,13 @@ public final class CreateRcMod {
         SessionRegistry.onServerStopping(event);
         PilotLink.onServerStopping();
         LoadingService.onServerStopping(event.getServer());
+        FpvService.onServerStopping(event.getServer());
+        CameraRegistry.onServerStopping();
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {
         RcuCommands.register(event.getDispatcher());
         LoadingCommands.register(event.getDispatcher());
+        FpvCommands.register(event.getDispatcher());
     }
 }

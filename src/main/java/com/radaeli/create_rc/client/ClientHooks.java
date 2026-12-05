@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client;
 
+import com.radaeli.create_rc.client.fpv.FpvClient;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -13,5 +14,6 @@ public final class ClientHooks {
     public static void register() {
         NeoForge.EVENT_BUS.addListener(PilotActivityTracker::onClientTick);
         NeoForge.EVENT_BUS.addListener(PilotActivityTracker::onLoggingOut);
+        FpvClient.register();
     }
 }

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=down": { "model": "create_rc:block/fpv_camera", "x": 90 },
+    "facing=east": { "model": "create_rc:block/fpv_camera", "y": 90 },
+    "facing=north": { "model": "create_rc:block/fpv_camera" },
+    "facing=south": { "model": "create_rc:block/fpv_camera", "y": 180 },
+    "facing=up": { "model": "create_rc:block/fpv_camera", "x": 270 },
+    "facing=west": { "model": "create_rc:block/fpv_camera", "y": 270 }
+  }
+}

@@ -1,0 +1,269 @@
+package com.radaeli.create_rc.gametest;
+
+import com.radaeli.create_rc.fpv.FpvService;
+import com.radaeli.create_rc.fpv.camera.CameraRegistry;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
+import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
+import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.session.CloseReason;
+import com.radaeli.create_rc.session.InterruptCause;
+import com.radaeli.create_rc.session.Session;
+import com.radaeli.create_rc.session.SessionRegistry;
+import com.radaeli.create_rc.session.SessionService;
+import com.radaeli.create_rc.session.SessionState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.UUID;
+
+import static com.radaeli.create_rc.gametest.RcuScene.check;
+
+/**
+ * FPV sessions through the diagnostic path of phase 5: opening, the stream on the server, camera replacement,
+ * interruption and reconnection, and the release of everything on exit. The client side (remote level, virtual
+ * camera) cannot run in a GameTest; these tests check what the server streams and keeps.
+ *
+ * <p>The observers are fake players: nothing they are sent arrives anywhere, so the tests read the tracker's own
+ * counters. They also send no heartbeats, so each test sends them every tick.
+ */
+@PrefixGameTestTemplate(false)
+public final class FpvTests {
+    private static final String TEMPLATE = "empty";
+
+    private static void placeCamera(ServerLevel level, BlockPos pos, Direction facing) {
+        level.setBlock(pos, ModContent.FPV_CAMERA.get().defaultBlockState().setValue(FpvCameraBlock.FACING, facing), 3);
+    }
+
+    @Nullable
+    private static UUID cameraId(ServerLevel level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof FpvCameraBlockEntity camera ? camera.cameraId() : null;
+    }
+
+    private static void link(ServerLevel level, BlockPos camera, UUID rcu) {
+        check(level.getBlockEntity(camera) instanceof FpvCameraBlockEntity, "no camera at " + camera);
+        ((FpvCameraBlockEntity) level.getBlockEntity(camera)).setLinkedRcu(rcu);
+    }
+
+    @Nullable
+    private static Session sessionOf(ServerPlayer player) {
+        return SessionRegistry.fpv().sessions().stream()
+                .filter(session -> session.intent().playerId().equals(player.getUUID()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static void heartbeat(MinecraftServer server, ServerPlayer player) {
+        FpvService.heartbeat(server, player);
+    }
+
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_static_view", timeoutTicks = 400)
+    public static void aDiagnosticViewOfAStaticInstallationStreamsWithoutLoadingAndReleasesOnStop(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos origin = new BlockPos(3000, 100, 5000);
+        BlockPos rcuPos = origin;
+        BlockPos cameraPos = origin.offset(4, 0, 0);
+        RcuScene.force(level, origin, 1);
+        ServerPlayer observer = RcuScene.placer(level);
+        observer.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + 600.5);
+        UUID[] ids = new UUID[2];
+        Session[] session = new Session[1];
+        helper.onEachTick(() -> heartbeat(server, observer));
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.placeUnit(level, rcuPos, observer);
+                    placeCamera(level, cameraPos, Direction.NORTH);
+                })
+                .thenWaitUntil(() -> {
+                    ids[0] = RcuScene.unitId(level, rcuPos);
+                    ids[1] = cameraId(level, cameraPos);
+                    check(ids[0] != null && ids[1] != null, "identities not assigned yet");
+                })
+                .thenExecute(() -> {
+                    // Without goggles, only the diagnostic path may open an FPV session (goggles arrive in phase 6).
+                    check(FpvService.start(server, observer, ids[0], null, false)
+                                    == SessionService.Outcome.UNSUPPORTED_EQUIPMENT,
+                            "an ordinary FPV session opened without equipment");
+                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.NO_CAMERA,
+                            "a static RCU with no linked camera must refuse with NO_CAMERA");
+                    check(sessionOf(observer) == null, "a refused start left a session");
+                    link(level, cameraPos, ids[0]);
+                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
+                            "the diagnostic view did not open");
+                    session[0] = sessionOf(observer);
+                    check(session[0] != null && session[0].state() == SessionState.ACTIVE,
+                            "a ready installation must be active at once");
+                    check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream did not open");
+                    check(ids[1].equals(FpvService.selectedCamera(session[0].id()).orElse(null)),
+                            "the session does not observe the only camera");
+                })
+                .thenExecuteAfter(20, () -> {
+                    UUID id = session[0].id();
+                    check(session[0].state() == SessionState.ACTIVE, "the view ended: " + session[0].closeReason());
+                    check(RemoteViewTracker.INSTANCE.sentChunks(id) > 0, "no chunk was streamed around the camera");
+                    check(RemoteViewTracker.INSTANCE.viewTicketCount() == 0,
+                            "a static installation must not load chunks for the view");
+                    check(RemoteViewTracker.INSTANCE.viewerCount() == 1, "the tracker does not count one viewer");
+                    FpvService.stop(observer);
+                    check(session[0].state() == SessionState.CLOSED
+                            && session[0].closeReason().orElse(null) == CloseReason.VOLUNTARY, "stop did not close it");
+                    check(!RemoteViewTracker.INSTANCE.isOpen(id), "the stream stayed open after stop");
+                    check(RemoteViewTracker.INSTANCE.viewerCount() == 0, "a viewer was left in the tracker");
+                    check(FpvService.selectedCamera(id).isEmpty(), "the camera selection outlived the session");
+                })
+                .thenExecute(() -> {
+                    // Entering again works the same way.
+                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
+                            "the second view did not open");
+                    check(RemoteViewTracker.INSTANCE.isOpen(sessionOf(observer).id()), "the second stream did not open");
+                })
+                .thenExecute(() -> {
+                    RcuScene.releaseAll();
+                    check(RemoteViewTracker.INSTANCE.viewerCount() == 0, "closing every session left a viewer");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_camera_loss", timeoutTicks = 600)
+    public static void aLostCameraIsReplacedThenTheSessionWaitsAndComesBack(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos origin = new BlockPos(3040, 100, 5000);
+        BlockPos rcuPos = origin;
+        BlockPos first = origin.offset(3, 0, 0);
+        BlockPos second = origin.offset(-3, 0, 0);
+        RcuScene.force(level, origin, 1);
+        ServerPlayer observer = RcuScene.placer(level);
+        observer.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + 600.5);
+        UUID[] ids = new UUID[3];
+        Session[] session = new Session[1];
+        UUID[] shown = new UUID[1];
+        helper.onEachTick(() -> heartbeat(server, observer));
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.placeUnit(level, rcuPos, observer);
+                    placeCamera(level, first, Direction.EAST);
+                    placeCamera(level, second, Direction.WEST);
+                })
+                .thenWaitUntil(() -> {
+                    ids[0] = RcuScene.unitId(level, rcuPos);
+                    ids[1] = cameraId(level, first);
+                    ids[2] = cameraId(level, second);
+                    check(ids[0] != null && ids[1] != null && ids[2] != null, "identities not assigned yet");
+                })
+                .thenExecute(() -> {
+                    link(level, first, ids[0]);
+                    link(level, second, ids[0]);
+                    List<CameraRegistry.CameraRef> cameras =
+                            CameraRegistry.camerasOf(server, RcuScene.entry(level, ids[0]));
+                    check(cameras.size() == 2, "both cameras must belong to the RCU, got " + cameras.size());
+                    // Index 1 in the stable order: the camera with the larger id.
+                    check(FpvService.start(server, observer, ids[0], 1, true) == SessionService.Outcome.OPENED,
+                            "the view did not open");
+                    session[0] = sessionOf(observer);
+                    shown[0] = FpvService.selectedCamera(session[0].id()).orElse(null);
+                    check(cameras.get(1).id().equals(shown[0]), "index 1 did not select the second camera");
+                })
+                .thenExecute(() -> {
+                    BlockPos shownPos = shown[0].equals(ids[1]) ? first : second;
+                    level.setBlock(shownPos, Blocks.AIR.defaultBlockState(), 3);
+                })
+                .thenExecuteAfter(2, () -> {
+                    check(session[0].state() == SessionState.ACTIVE, "losing one of two cameras must not interrupt");
+                    UUID now = FpvService.selectedCamera(session[0].id()).orElse(null);
+                    UUID other = shown[0].equals(ids[1]) ? ids[2] : ids[1];
+                    check(other.equals(now), "the remaining camera did not take over");
+                    level.setBlock(shown[0].equals(ids[1]) ? second : first, Blocks.AIR.defaultBlockState(), 3);
+                })
+                .thenExecuteAfter(2, () -> {
+                    check(session[0].state() == SessionState.INTERRUPTED
+                                    && session[0].interruptCause().orElse(null) == InterruptCause.CAMERA_UNAVAILABLE,
+                            "with no camera left the session must wait as CAMERA_UNAVAILABLE, was " + session[0].state());
+                    check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream stayed open while interrupted");
+                    placeCamera(level, first, Direction.EAST);
+                })
+                .thenWaitUntil(() -> check(cameraId(level, first) != null, "the new camera has no id yet"))
+                .thenExecute(() -> link(level, first, ids[0]))
+                .thenWaitUntil(() -> check(session[0].state() == SessionState.ACTIVE,
+                        "the session did not come back with the new camera"))
+                .thenExecute(() -> {
+                    check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream did not reopen");
+                    check(cameraId(level, first).equals(FpvService.selectedCamera(session[0].id()).orElse(null)),
+                            "the new camera is not the one observed");
+                    RcuScene.releaseAll();
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_sublevel_view", timeoutTicks = 600)
+    public static void aViewOfAVehicleFollowsItsSublevelAndEndsWhenTheRcuIsDestroyed(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos origin = new BlockPos(3080, 100, 5000);
+        BlockPos rcuPos = origin.above();
+        BlockPos cameraPos = origin.offset(1, 1, 0);
+        RcuScene.force(level, origin, 1);
+        ServerPlayer observer = RcuScene.placer(level);
+        observer.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + 600.5);
+        UUID[] ids = new UUID[2];
+        Session[] session = new Session[1];
+        RcuScene.Vehicle[] vehicle = new RcuScene.Vehicle[1];
+        helper.onEachTick(() -> heartbeat(server, observer));
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.placeUnit(level, rcuPos, observer);
+                    level.setBlock(origin.offset(1, 0, 0), Blocks.STONE.defaultBlockState(), 3);
+                    placeCamera(level, cameraPos, Direction.SOUTH);
+                })
+                .thenWaitUntil(() -> {
+                    ids[0] = RcuScene.unitId(level, rcuPos);
+                    ids[1] = cameraId(level, cameraPos);
+                    check(ids[0] != null && ids[1] != null, "identities not assigned yet");
+                })
+                .thenExecuteAfter(5, () -> vehicle[0] = RcuScene.assembleWith(level, origin, List.of(cameraPos)))
+                .thenWaitUntil(() -> {
+                    var entry = RcuScene.entry(level, ids[0]);
+                    check(entry != null && vehicle[0].sublevelId().equals(entry.sublevelId()), "the RCU is not on the vehicle yet");
+                    check(CameraRegistry.camerasOf(server, entry).size() == 1, "the vehicle camera is not found yet");
+                })
+                .thenExecute(() -> {
+                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
+                            "the view of the vehicle did not open");
+                    session[0] = sessionOf(observer);
+                })
+                .thenWaitUntil(() -> check(session[0].state() == SessionState.ACTIVE, "the view is not active yet"))
+                .thenWaitUntil(() -> {
+                    UUID id = session[0].id();
+                    check(RemoteViewTracker.INSTANCE.trackedSublevels(id) >= 1, "the vehicle's sublevel is not streamed");
+                    check(RemoteViewTracker.INSTANCE.sentChunks(id) > 0, "no world chunk was streamed");
+                    check(RemoteViewTracker.INSTANCE.viewTicketCount() == 1,
+                            "a camera on a sublevel keeps one view ticket, had " + RemoteViewTracker.INSTANCE.viewTicketCount());
+                })
+                .thenExecute(() -> level.setBlock(vehicle[0].inPlot(rcuPos), Blocks.AIR.defaultBlockState(), 3))
+                .thenWaitUntil(() -> check(session[0].state() == SessionState.CLOSED, "the view did not end"))
+                .thenExecute(() -> {
+                    check(session[0].closeReason().orElse(null) == CloseReason.RCU_DESTROYED,
+                            "closed for " + session[0].closeReason().orElse(null));
+                    check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream outlived the RCU");
+                    check(RemoteViewTracker.INSTANCE.viewTicketCount() == 0, "the view ticket was not released");
+                    RcuScene.releaseAll();
+                })
+                .thenSucceed();
+    }
+}

@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.registry;
 
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
@@ -42,6 +44,20 @@ public final class ModContent {
             "remote_control_unit",
             () -> BlockEntityType.Builder.of(RemoteControlUnitBlockEntity::new, REMOTE_CONTROL_UNIT.get())
                     .build(null));
+
+    public static final DeferredBlock<FpvCameraBlock> FPV_CAMERA = BLOCKS.register(
+            "fpv_camera",
+            () -> new FpvCameraBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(3.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final DeferredItem<BlockItem> FPV_CAMERA_ITEM = ITEMS.registerSimpleBlockItem(FPV_CAMERA);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FpvCameraBlockEntity>>
+            FPV_CAMERA_ENTITY = BLOCK_ENTITY_TYPES.register(
+            "fpv_camera",
+            () -> BlockEntityType.Builder.of(FpvCameraBlockEntity::new, FPV_CAMERA.get()).build(null));
 
     /** The RCU bound to a controller. Saved with the item and synchronised so the tooltip can show it. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<RcuBinding>> RCU_BINDING =

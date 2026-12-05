@@ -249,6 +249,7 @@ tasks.named('check') {
 // touches Minecraft classes, so the test runtime carries no mod dependencies.
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testImplementation 'org.joml:joml:1.10.5'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 

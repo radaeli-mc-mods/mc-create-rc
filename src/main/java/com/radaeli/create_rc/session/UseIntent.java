@@ -14,7 +14,12 @@ import java.util.UUID;
  * @param rcuId    the installation the player wants to use
  * @param cameraId the camera to observe, for FPV sessions; {@code null} when not chosen yet
  */
-public record UseIntent(SessionKind kind, UUID playerId, UUID rcuId, @Nullable UUID cameraId) {
+public record UseIntent(SessionKind kind, UUID playerId, UUID rcuId, @Nullable UUID cameraId, boolean diagnostic) {
+    /** An ordinary intent, opened by a player through their equipment. */
+    public UseIntent(SessionKind kind, UUID playerId, UUID rcuId, @Nullable UUID cameraId) {
+        this(kind, playerId, rcuId, cameraId, false);
+    }
+
     public UseIntent {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(playerId, "playerId");

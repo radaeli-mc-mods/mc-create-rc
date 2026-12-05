@@ -44,7 +44,9 @@ public final class SessionService {
         /** The installation has no sublevel. Static installations wait for the decision in D05. */
         STATIC_UNSUPPORTED("message.create_rc.session.static_unsupported"),
         /** The player already has a session on this installation; nothing was opened. */
-        ALREADY_OPEN("message.create_rc.session.already_open");
+        ALREADY_OPEN("message.create_rc.session.already_open"),
+        /** The installation has no FPV camera to observe. */
+        NO_CAMERA("message.create_rc.session.no_camera");
 
         private final String translationKey;
 
@@ -166,8 +168,9 @@ public final class SessionService {
             return Outcome.DENIED;
         }
         if (intent.kind() == SessionKind.FPV) {
-            // Goggles are registered in phase 6. Until then no player can hold the equipment that FPV needs.
-            return Outcome.UNSUPPORTED_EQUIPMENT;
+            // The diagnostic command needs no equipment (plan phase 5). Goggles are registered in phase 6;
+            // until then no player can hold the equipment that an ordinary FPV session needs.
+            return intent.diagnostic() ? null : Outcome.UNSUPPORTED_EQUIPMENT;
         }
         if (!PairableItems.holdsBindingTo(player, intent.rcuId())) {
             return Outcome.NOT_PAIRED;

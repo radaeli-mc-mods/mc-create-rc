@@ -1,0 +1,136 @@
+package com.radaeli.create_rc.fpv.net;
+
+import com.radaeli.create_rc.neoforge.CreateRcMod;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** The small payloads of an FPV session. Remote world data travels in {@link RemoteBatchPayload}. */
+public final class FpvPayloads {
+    private FpvPayloads() {
+    }
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, path);
+    }
+
+    /**
+     * The camera a session observes. Its pose is computed on the client from the sublevel's interpolated render
+     * pose (or the world, for a static camera) and the block's position and facing.
+     *
+     * @param sublevel the sublevel holding the camera, or {@code null} for a static camera
+     * @param pos      the block position, in plot coordinates for a camera on a sublevel
+     * @param facing   the direction the lens looks
+     * @param fov      the camera's default field of view, in degrees
+     * @param index    zero-based position in the installation's stable camera order
+     * @param count    how many cameras the installation has
+     */
+    public record CameraView(UUID cameraId, @Nullable UUID sublevel, BlockPos pos, Direction facing, float fov,
+                             int index, int count) {
+        public static final StreamCodec<ByteBuf, CameraView> STREAM_CODEC = StreamCodec.of(
+                (buf, view) -> {
+                    UUIDUtil.STREAM_CODEC.encode(buf, view.cameraId());
+                    ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).encode(buf, Optional.ofNullable(view.sublevel()));
+                    BlockPos.STREAM_CODEC.encode(buf, view.pos());
+                    Direction.STREAM_CODEC.encode(buf, view.facing());
+                    buf.writeFloat(view.fov());
+                    ByteBufCodecs.VAR_INT.encode(buf, view.index());
+                    ByteBufCodecs.VAR_INT.encode(buf, view.count());
+                },
+                buf -> new CameraView(UUIDUtil.STREAM_CODEC.decode(buf),
+                        ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).decode(buf).orElse(null),
+                        BlockPos.STREAM_CODEC.decode(buf), Direction.STREAM_CODEC.decode(buf), buf.readFloat(),
+                        ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
+    }
+
+    /**
+     * Opens the remote context on the client. Sent when an FPV session becomes active.
+     *
+     * @param dimension     the dimension the camera is in
+     * @param dimensionType its dimension type, to build the remote level
+     * @param seedHash      the obfuscated biome seed of that dimension
+     * @param radius        the streamed radius around the camera, in chunks
+     */
+    public record Start(UUID session, ResourceKey<Level> dimension, ResourceKey<DimensionType> dimensionType,
+                        long seedHash, int radius, CameraView camera) implements CustomPacketPayload {
+        public static final Type<Start> TYPE = new Type<>(id("fpv_start"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Start> STREAM_CODEC = StreamCodec.of(
+                (buf, start) -> {
+                    buf.writeUUID(start.session());
+                    buf.writeResourceKey(start.dimension());
+                    buf.writeResourceKey(start.dimensionType());
+                    buf.writeLong(start.seedHash());
+                    buf.writeVarInt(start.radius());
+                    CameraView.STREAM_CODEC.encode(buf, start.camera());
+                },
+                buf -> new Start(buf.readUUID(), buf.readResourceKey(Registries.DIMENSION),
+                        buf.readResourceKey(Registries.DIMENSION_TYPE), buf.readLong(), buf.readVarInt(),
+                        CameraView.STREAM_CODEC.decode(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The session now observes another camera of the same installation. */
+    public record Camera(UUID session, CameraView camera) implements CustomPacketPayload {
+        public static final Type<Camera> TYPE = new Type<>(id("fpv_camera"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Camera> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeUUID(value.session());
+                    CameraView.STREAM_CODEC.encode(buf, value.camera());
+                },
+                buf -> new Camera(buf.readUUID(), CameraView.STREAM_CODEC.decode(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Ends the remote view on the client: the perspective is restored and the remote context is discarded.
+     * Sent on close, and also while a session is interrupted, so the player never stares at a stale view.
+     */
+    public record Stop(UUID session) implements CustomPacketPayload {
+        public static final Type<Stop> TYPE = new Type<>(id("fpv_stop"));
+        public static final StreamCodec<FriendlyByteBuf, Stop> STREAM_CODEC =
+                StreamCodec.of((buf, value) -> buf.writeUUID(value.session()), buf -> new Stop(buf.readUUID()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Client to server: the player is still watching (heartbeat), or asks to stop. Carries no identity. */
+    public record Activity(Action action) implements CustomPacketPayload {
+        public enum Action { HEARTBEAT, STOP }
+
+        public static final int HEARTBEAT_INTERVAL_TICKS = 10;
+        public static final Type<Activity> TYPE = new Type<>(id("fpv_activity"));
+        public static final StreamCodec<FriendlyByteBuf, Activity> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> buf.writeEnum(value.action()), buf -> new Activity(buf.readEnum(Action.class)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+}

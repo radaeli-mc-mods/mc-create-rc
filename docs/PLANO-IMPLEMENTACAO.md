@@ -174,16 +174,18 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** tornar o destino renderizável mantendo o corpo e seu contexto de mundo ativos.
 
+**Estado:** implementada — aguardando validação. Relatório: [VALIDACAO-FASE-5.md](VALIDACAO-FASE-5.md).
+
 ### Tarefas
 
-- [ ] Registrar FPV Camera com UUID persistente, orientação local, offset da lente e recursos provisórios.
-- [ ] Implementar descoberta por sublevel e a associação estática decidida em D04, sem carregar instalações estáticas por efeito colateral.
-- [ ] Implementar o contexto remoto comprovado na POC 03: chunks, iluminação, block entities, entidades, partículas, sky/fog, eventos e sublevels.
-- [ ] Preservar atualizações da região física do jogador; reutilizar dados sobrepostos quando possível e manter dimensões distintas corretamente isoladas.
-- [ ] Aplicar limites de distância FPV do servidor e cliente, orçamento de envio inicial e atualização incremental; carregar no servidor não basta para declarar streaming pronto.
-- [ ] Implementar pose pela transformação interpolada do Sable, incluindo pitch/yaw/roll, orientação do bloco e posição da lente.
-- [ ] Trocar/restaurar a câmera principal sem mover a entidade física; manter código de renderização fora do carregamento de servidor dedicado.
-- [ ] Liberar tracking, contexto remoto e recursos de renderização em saída, falha e descarregamento. Manter um caminho de diagnóstico para exercitar o recurso antes dos óculos.
+- [x] Registrar FPV Camera com UUID persistente, orientação local, offset da lente e recursos provisórios.
+- [x] Implementar descoberta por sublevel e a associação estática decidida em D04, sem carregar instalações estáticas por efeito colateral.
+- [x] Implementar o contexto remoto comprovado na POC 03: chunks, iluminação, block entities, entidades, partículas, sky/fog, eventos e sublevels. *(Partículas enviadas pelo servidor ficam de fora; ver limitações da fase 5.)*
+- [x] Preservar atualizações da região física do jogador; reutilizar dados sobrepostos quando possível e manter dimensões distintas corretamente isoladas. *(Reuso de dados sobrepostos não implementado; ver limitações da fase 5.)*
+- [x] Aplicar limites de distância FPV do servidor e cliente, orçamento de envio inicial e atualização incremental; carregar no servidor não basta para declarar streaming pronto.
+- [x] Implementar pose pela transformação interpolada do Sable, incluindo pitch/yaw/roll, orientação do bloco e posição da lente.
+- [x] Trocar/restaurar a câmera principal sem mover a entidade física; manter código de renderização fora do carregamento de servidor dedicado.
+- [x] Liberar tracking, contexto remoto e recursos de renderização em saída, falha e descarregamento. Manter um caminho de diagnóstico para exercitar o recurso antes dos óculos.
 
 **Verificação:** câmera em estrutura rotacionando nos três eixos; região distante; outra dimensão; atualizações do corpo; entidades/iluminação; saída durante streaming; entrada repetida; inicialização em servidor dedicado.
 
