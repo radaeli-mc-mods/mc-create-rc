@@ -43,7 +43,7 @@ public final class PilotLifecycleTests {
         BlockPos origin = new BlockPos(3710, 100, 3000);
         ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
-        PilotScene.Holding holding = new PilotScene.Holding();
+        PilotScene.Holding holding = new PilotScene.Holding().withHeartbeats(server);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
         Session[] session = new Session[1];
         helper.onEachTick(() -> holding.tick(helper.getTick()));
@@ -289,7 +289,7 @@ public final class PilotLifecycleTests {
         ServerPlayer owner = RcuScene.placer(level);
         ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
-        PilotScene.Holding holding = new PilotScene.Holding();
+        PilotScene.Holding holding = new PilotScene.Holding().withHeartbeats(server);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
         Session[] session = new Session[1];
         helper.onEachTick(() -> holding.tick(helper.getTick()));

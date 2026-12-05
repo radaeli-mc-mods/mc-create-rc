@@ -119,9 +119,12 @@ public final class FpvPayloads {
         }
     }
 
-    /** Client to server: the player is still watching (heartbeat), or asks to stop. Carries no identity. */
+    /**
+     * Client to server: the player is still watching (heartbeat), asks to stop, or pressed the FPV key (toggle).
+     * Carries no identity: the server reads the goggles and the binding itself.
+     */
     public record Activity(Action action) implements CustomPacketPayload {
-        public enum Action { HEARTBEAT, STOP }
+        public enum Action { HEARTBEAT, STOP, TOGGLE }
 
         public static final int HEARTBEAT_INTERVAL_TICKS = 10;
         public static final Type<Activity> TYPE = new Type<>(id("fpv_activity"));

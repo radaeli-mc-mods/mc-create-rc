@@ -14,8 +14,8 @@ public final class ActiveController {
 
     public static ActiveControllerRule.Hand handOf(Player player) {
         return ActiveControllerRule.select(
-                PairableItems.isPairable(player.getMainHandItem()),
-                PairableItems.isPairable(player.getOffhandItem()));
+                PairableItems.isController(player.getMainHandItem()),
+                PairableItems.isController(player.getOffhandItem()));
     }
 
     public static ItemStack stackOf(Player player) {

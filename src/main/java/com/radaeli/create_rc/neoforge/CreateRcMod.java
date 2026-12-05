@@ -46,6 +46,7 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(LoadingService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(FpvService::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(FpvService::onContainerOpen);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
@@ -59,7 +60,7 @@ public final class CreateRcMod {
         FpvService.register();
         modContainer.registerConfig(ModConfig.Type.SERVER, LoadingConfig.SPEC);
         if (FMLEnvironment.dist == Dist.CLIENT) {
-            ClientHooks.register();
+            ClientHooks.register(modBus);
         }
         LOGGER.info("{} initialized on NeoForge", MOD_ID);
     }
@@ -68,6 +69,7 @@ public final class CreateRcMod {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(ModContent.REMOTE_CONTROL_UNIT_ITEM);
             event.accept(ModContent.FPV_CAMERA_ITEM);
+            event.accept(ModContent.FPV_GOGGLES);
         }
     }
 

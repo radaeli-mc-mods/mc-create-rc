@@ -63,7 +63,8 @@ public final class RcuSessionTests {
 
                     RcuScene.hold(owner, RcuScene.controller(rcu[0]));
                     outcome = open(owner, SessionKind.FPV, rcu[0]);
-                    check(outcome == SessionService.Outcome.UNSUPPORTED_EQUIPMENT, "FPV was not refused: " + outcome);
+                    // A controller is not the equipment for FPV: the goggles must be worn.
+                    check(outcome == SessionService.Outcome.NO_GOGGLES, "FPV was not refused: " + outcome);
 
                     outcome = open(owner, SessionKind.PILOT, UUID.randomUUID());
                     check(outcome == SessionService.Outcome.UNKNOWN_RCU, "an unknown RCU was not refused: " + outcome);

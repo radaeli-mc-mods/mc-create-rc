@@ -2,6 +2,7 @@ package com.radaeli.create_rc.fpv;
 
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
+import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
 import com.radaeli.create_rc.loading.LoadingConfig;
@@ -19,11 +20,13 @@ import com.radaeli.create_rc.session.UseIntent;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -31,6 +34,7 @@ import org.joml.Vector3d;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -112,6 +116,29 @@ public final class FpvService {
     /** The camera index asked for at start, applied when a loading installation becomes active. */
     private static final Map<UUID, Integer> PENDING_INDEX = new HashMap<>();
 
+    /**
+     * The FPV key (PRD 10.2): ends the player's observation if there is one, otherwise starts one on the RCU the
+     * worn goggles are bound to. Wearing the goggles alone opens nothing and loads nothing (PRD 8.5).
+     */
+    public static void toggle(MinecraftServer current, ServerPlayer player) {
+        server = current;
+        if (!sessionsOf(player.getUUID()).isEmpty()) {
+            stop(player);
+            return;
+        }
+        UUID rcu = FpvGoggles.wornBinding(player);
+        if (rcu == null) {
+            tell(player, Component.translatable(FpvGoggles.worn(player).isEmpty()
+                    ? SessionService.Outcome.NO_GOGGLES.translationKey()
+                    : "message.create_rc.fpv.unbound_goggles"));
+            return;
+        }
+        SessionService.Outcome outcome = start(current, player, rcu, null, false);
+        if (outcome != SessionService.Outcome.OPENED) {
+            tell(player, Component.translatable(outcome.translationKey()));
+        }
+    }
+
     /** The player stopped observing. */
     public static void stop(ServerPlayer player) {
         SessionRegistry.fpv().closeWhere(session -> session.intent().playerId().equals(player.getUUID()),
@@ -128,6 +155,7 @@ public final class FpvService {
         switch (action) {
             case HEARTBEAT -> heartbeat(current, player);
             case STOP -> stop(player);
+            case TOGGLE -> toggle(current, player);
         }
     }
 
@@ -179,6 +207,22 @@ public final class FpvService {
             }
         }
         RemoteViewTracker.INSTANCE.tick(current);
+    }
+
+    /**
+     * No inventory opens while the player observes (PRD 10.3). The client refuses the screen first; this closes
+     * any container the server opened anyway, for example from a block the body still touches.
+     */
+    public static void onContainerOpen(PlayerContainerEvent.Open event) {
+        if (event.getEntity() instanceof ServerPlayer player && isObserving(player.getUUID())) {
+            player.closeContainer();
+            tell(player, Component.translatable("message.create_rc.fpv.inventory_blocked"));
+        }
+    }
+
+    /** Whether the player has an active FPV view right now. */
+    public static boolean isObserving(UUID player) {
+        return sessionsOf(player).stream().anyMatch(session -> session.state() == SessionState.ACTIVE);
     }
 
     public static void onServerStopping(MinecraftServer current) {
@@ -245,25 +289,52 @@ public final class FpvService {
         UUID id = session.id();
         boolean wasActive = previous == SessionState.ACTIVE;
         boolean isActive = session.state() == SessionState.ACTIVE;
-        if (session.state() == SessionState.CLOSED) {
+        boolean closed = session.state() == SessionState.CLOSED;
+        if (closed) {
             SELECTED.remove(id);
             PENDING_INDEX.remove(id);
         }
-        if (current == null || wasActive == isActive) {
+        if (current == null) {
             return;
         }
         ServerPlayer player = playerOf(current, session);
-        if (isActive) {
-            if (player == null || !openView(current, player, session)) {
-                // Nothing to show yet; the next check interrupts or closes it with the right cause.
+        if (isActive && !wasActive) {
+            if (player != null && openView(current, player, session)) {
                 return;
             }
-        } else {
+            // Nothing to show yet; the next check interrupts or closes it with the right cause.
+        } else if (wasActive && !isActive) {
             RemoteViewTracker.INSTANCE.close(id);
-            if (player != null) {
-                PacketDistributor.sendToPlayer(player, new FpvPayloads.Stop(id));
+        }
+        if (player == null) {
+            return;
+        }
+        if (wasActive && !isActive || closed) {
+            // Sent on every close, even of a session that never showed anything, so the client can drop any
+            // view it was about to open for it: a late answer never reopens a cancelled session.
+            PacketDistributor.sendToPlayer(player, new FpvPayloads.Stop(id));
+        }
+        feedback(player, session);
+    }
+
+    /** What the player sees in the action bar while connecting, waiting and after the end (PRD 10.2, 15). */
+    private static void feedback(ServerPlayer player, Session session) {
+        switch (session.state()) {
+            case LOADING -> tell(player, Component.translatable("message.create_rc.fpv.loading"));
+            case INTERRUPTED -> tell(player, Component.translatable("message.create_rc.fpv.interrupted"));
+            case CLOSED -> session.closeReason()
+                    .filter(reason -> reason != CloseReason.VOLUNTARY && reason != CloseReason.LOGOUT
+                            && reason != CloseReason.SERVER_STOPPING)
+                    .ifPresent(reason -> tell(player, Component.translatable("message.create_rc.fpv.closed",
+                            Component.translatable("message.create_rc.fpv.reason." + reason.name().toLowerCase(Locale.ROOT)))));
+            default -> {
+                // ACTIVE is announced by openView, with the camera; the others pass too fast to read.
             }
         }
+    }
+
+    private static void tell(ServerPlayer player, Component message) {
+        player.displayClientMessage(message, true);
     }
 
     private static boolean openView(MinecraftServer current, ServerPlayer player, Session session) {
@@ -293,6 +364,7 @@ public final class FpvService {
                 BiomeManager.obfuscateSeed(level.getSeed()), radius, view(camera, index, cameras.size())));
         // Only a camera on a sublevel may load chunks around itself; a static installation never is (PRD 8.7).
         RemoteViewTracker.INSTANCE.open(id, player, level, worldLens(level, camera), radius, camera.sublevel() != null);
+        tell(player, Component.translatable("message.create_rc.fpv.active", index + 1, cameras.size()));
         return true;
     }
 
@@ -368,6 +440,7 @@ public final class FpvService {
         return switch (refusal) {
             case UNKNOWN_RCU -> CloseReason.RCU_DESTROYED;
             case DENIED -> CloseReason.ACCESS_REVOKED;
+            case NOT_PAIRED -> CloseReason.ITEM_CHANGED;
             default -> CloseReason.EQUIPMENT_REMOVED;
         };
     }

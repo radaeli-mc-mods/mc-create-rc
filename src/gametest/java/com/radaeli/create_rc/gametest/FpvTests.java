@@ -92,9 +92,9 @@ public final class FpvTests {
                     check(ids[0] != null && ids[1] != null, "identities not assigned yet");
                 })
                 .thenExecute(() -> {
-                    // Without goggles, only the diagnostic path may open an FPV session (goggles arrive in phase 6).
+                    // Without goggles worn, only the diagnostic path may open an FPV session.
                     check(FpvService.start(server, observer, ids[0], null, false)
-                                    == SessionService.Outcome.UNSUPPORTED_EQUIPMENT,
+                                    == SessionService.Outcome.NO_GOGGLES,
                             "an ordinary FPV session opened without equipment");
                     check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.NO_CAMERA,
                             "a static RCU with no linked camera must refuse with NO_CAMERA");

@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.session;
 
+import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.permissions.PermissionService;
@@ -46,7 +47,9 @@ public final class SessionService {
         /** The player already has a session on this installation; nothing was opened. */
         ALREADY_OPEN("message.create_rc.session.already_open"),
         /** The installation has no FPV camera to observe. */
-        NO_CAMERA("message.create_rc.session.no_camera");
+        NO_CAMERA("message.create_rc.session.no_camera"),
+        /** FPV needs the goggles worn in the helmet slot. */
+        NO_GOGGLES("message.create_rc.session.no_goggles");
 
         private final String translationKey;
 
@@ -168,9 +171,15 @@ public final class SessionService {
             return Outcome.DENIED;
         }
         if (intent.kind() == SessionKind.FPV) {
-            // The diagnostic command needs no equipment (plan phase 5). Goggles are registered in phase 6;
-            // until then no player can hold the equipment that an ordinary FPV session needs.
-            return intent.diagnostic() ? null : Outcome.UNSUPPORTED_EQUIPMENT;
+            // The diagnostic command needs no equipment (plan phase 5). Otherwise the goggles must be worn in the
+            // helmet slot and bound to this installation; a controller is not needed (PRD 10.2).
+            if (intent.diagnostic()) {
+                return null;
+            }
+            if (FpvGoggles.worn(player).isEmpty()) {
+                return Outcome.NO_GOGGLES;
+            }
+            return intent.rcuId().equals(FpvGoggles.wornBinding(player)) ? null : Outcome.NOT_PAIRED;
         }
         if (!PairableItems.holdsBindingTo(player, intent.rcuId())) {
             return Outcome.NOT_PAIRED;

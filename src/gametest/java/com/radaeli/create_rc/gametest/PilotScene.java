@@ -130,6 +130,7 @@ final class PilotScene {
         return received(level, vehicle.inPlot(worldPos));
     }
 
+
     static void expectSignal(String what, int expected, int actual) {
         check(expected == actual, what + ": expected " + expected + " but was " + actual);
     }
@@ -230,6 +231,17 @@ final class PilotScene {
      */
     static final class Holding {
         private final Map<ServerPlayer, Integer> phases = new LinkedHashMap<>();
+        @Nullable
+        private MinecraftServer heartbeats;
+
+        /**
+         * Also sends the heartbeats a real client sends while a controller is active, for tests that wait for
+         * something longer than the activity timeout. Off by default: the timeout test relies on their absence.
+         */
+        Holding withHeartbeats(MinecraftServer server) {
+            this.heartbeats = server;
+            return this;
+        }
 
         void start(ServerPlayer pilot, int phase) {
             phases.put(pilot, phase);
@@ -249,6 +261,9 @@ final class PilotScene {
             phases.forEach((pilot, phase) -> {
                 if (tick % 5 == phase) {
                     press(pilot, true);
+                }
+                if (heartbeats != null && tick % 10 == phase) {
+                    PilotActivity.heartbeat(heartbeats, pilot);
                 }
             });
         }

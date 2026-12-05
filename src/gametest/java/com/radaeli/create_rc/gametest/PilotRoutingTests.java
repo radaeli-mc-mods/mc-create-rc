@@ -36,7 +36,7 @@ public final class PilotRoutingTests {
         ServerPlayer pilot = PilotScene.pilot(level, pilotPos);
         PilotScene.Rig target = PilotScene.Rig.at(level, new BlockPos(3500, 100, 3000));
         PilotScene.Rig neighbour = PilotScene.Rig.at(level, new BlockPos(3500, 100, 3020));
-        PilotScene.Holding holding = new PilotScene.Holding();
+        PilotScene.Holding holding = new PilotScene.Holding().withHeartbeats(server);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[2];
         helper.onEachTick(() -> holding.tick(helper.getTick()));
 
@@ -78,8 +78,10 @@ public final class PilotRoutingTests {
                     check(PilotActivity.start(server, pilot) == SessionService.Outcome.OPENED,
                             "the pilot did not start");
                 })
-                .thenExecuteAfter(10, () -> {
-                    expectSignal("target installation", 15, PilotScene.receivedAt(installed[0], level, target.inside()));
+                // Activation waits until the installation is ready, which may take a tick after assembly.
+                .thenWaitUntil(() -> expectSignal("target installation", 15,
+                        PilotScene.receivedAt(installed[0], level, target.inside())))
+                .thenExecute(() -> {
                     expectSignal("neighbour installation", 0,
                             PilotScene.receivedAt(installed[1], level, neighbour.inside()));
                     expectSignal("ground receiver outside the installation", 0,
@@ -109,7 +111,7 @@ public final class PilotRoutingTests {
         ServerPlayer first = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
         ServerPlayer second = PilotScene.pilot(level, origin.offset(1, 0, PilotScene.STANDOFF));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
-        PilotScene.Holding holding = new PilotScene.Holding();
+        PilotScene.Holding holding = new PilotScene.Holding().withHeartbeats(server);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
         helper.onEachTick(() -> holding.tick(helper.getTick()));
 
@@ -122,7 +124,8 @@ public final class PilotRoutingTests {
                     holding.start(first, 0);
                     holding.start(second, 2);
                 })
-                .thenExecuteAfter(10, () -> expectSignal("both pilots pressing", 15,
+                // Activation waits until the installation is ready, which may take a tick after assembly.
+                .thenWaitUntil(() -> expectSignal("both pilots pressing", 15,
                         PilotScene.receivedAt(installed[0], level, rig.inside())))
                 .thenExecute(() -> {
                     PilotActivity.stop(first);
@@ -151,7 +154,7 @@ public final class PilotRoutingTests {
         BlockPos local = pilotPos.offset(3, 0, 3);
         ServerPlayer pilot = PilotScene.pilot(overworld, pilotPos);
         PilotScene.Rig target = PilotScene.Rig.at(nether, new BlockPos(3600, 180, 3000));
-        PilotScene.Holding holding = new PilotScene.Holding();
+        PilotScene.Holding holding = new PilotScene.Holding().withHeartbeats(server);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
         helper.onEachTick(() -> holding.tick(helper.getTick()));
 

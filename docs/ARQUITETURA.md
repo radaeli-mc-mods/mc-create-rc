@@ -180,3 +180,26 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-5.md`). 
 - Compatibilidade com Sodium, Iris e outros renderizadores não foi avaliada.
 - O ouvinte de som segue a câmera principal; preservação do som de dano e ajustes de áudio ficam para a fase 7.
 - Seleção de câmera pelo jogador (teclas) e ajuste de FOV ficam para a fase 7; `FpvService.cycle` já existe.
+
+## Fase 6 — FPV Goggles e sessões independentes
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-6.md`). O item está em `fpv/goggles`, a sessão em `fpv/FpvService` e o lado do cliente em `client/fpv` (`FpvKeys`, `FpvClient`, `RemoteView`).
+
+| ID | Decisão | Base |
+|---|---|---|
+| F6-01 | FPV Goggles (`create_rc:fpv_goggles`): item único, equipável no slot de capacete vanilla, sem armadura e sem HUD. Recurso provisório: a textura da luneta. Curios fica para a integração opcional. | PRD 10.1; plano fase 6 |
+| F6-02 | Vínculo pelos mesmos Shift + botão direito no RCU e o mesmo componente `RcuBinding` do Linked Controller. Óculos nunca contam como controller: a pilotagem só considera Linked Controllers (`PairableItems.isController`). | PRD 6.2 |
+| F6-03 | Ativação pela tecla configurável "Ligar/desligar FPV" (padrão `O`, categoria Create: RC). O cliente só manda `TOGGLE`, sem identidade; o servidor encerra a observação existente ou abre uma no RCU dos óculos usados na cabeça. Equipar sem ativar não abre sessão nem carrega nada. | PRD 8.5, 10.2 |
+| F6-04 | Validação no servidor, a cada abertura e a cada tick: óculos no slot de capacete (`NO_GOGGLES`), vinculados a este RCU (`NOT_PAIRED`), RCU existente, acesso e política externa, ao menos uma câmera, destino pronto ou autorizado a carregar. Não é preciso segurar controller. | PRD 10.2 |
+| F6-05 | Sessões FPV e de pilotagem são independentes: cada tipo só encerra sessões do próprio tipo, e o carregamento é compartilhado pelas referências da fase 4. A câmera selecionada é por observador. | PRD 10.4 |
+| F6-06 | Encerramento: remover os óculos (`EQUIPMENT_REMOVED`), vincular os óculos a outro RCU (`ITEM_CHANGED`), morte, logout, destruição do RCU, revogação de acesso. Dano não encerra. Em todos os caminhos o servidor manda `Stop` e o cliente descarta o contexto remoto, restaurando a perspectiva. | PRD 10.3, 14.1 |
+| F6-07 | Resposta atrasada: `Stop` é mandado em todo fechamento, mesmo de sessão que nunca mostrou nada. O cliente que desliga o FPV descarta a visão na hora e ignora `Start` até o próximo `Stop`, então uma resposta atrasada não reabre uma sessão cancelada. O tracker só abre na entrada em `ACTIVE` de uma sessão aberta, então recurso liberado não é restaurado. | Plano fase 6 |
+| F6-08 | Inventários: o cliente recusa telas de container enquanto a visão está aberta, e o servidor fecha qualquer container aberto por um jogador com FPV ativo. Inputs dos controllers seguem pelos caminhos originais do Create. | PRD 10.3 |
+| F6-09 | Plano D02: uma sessão FPV sozinha pode carregar um destino descarregado, pelas mesmas cotas e autorização da fase 4. Feedback na barra de ação: carregando, câmera ativa (índice de total), sinal perdido e motivo de encerramento. | Plano D02; PRD 15 |
+
+### Limitações desta fase
+
+- Sem cliente real: tecla, bloqueio de telas no cliente, descarte de `Start` atrasado e restauração da perspectiva não foram vistos em jogo.
+- Curios não é suportado; só o slot de capacete vanilla.
+- O mouse continua girando o corpo durante o FPV (a câmera não segue o mouse, como pede o PRD 10.3); travar a rotação do corpo não foi feito.
+- Sem HUD (fase 7).

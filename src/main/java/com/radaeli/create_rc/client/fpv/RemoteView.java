@@ -82,6 +82,8 @@ public final class RemoteView {
     private static Active active;
     @Nullable
     private static Swap swap;
+    /** The player turned the view off; starts already on their way are not shown until the server confirms. */
+    private static boolean cancelled;
 
     private RemoteView() {
     }
@@ -110,6 +112,9 @@ public final class RemoteView {
     /* Payloads. */
 
     public static void start(FpvPayloads.Start start) {
+        if (cancelled) {
+            return;
+        }
         discard();
         Minecraft minecraft = Minecraft.getInstance();
         ClientPacketListener connection = minecraft.getConnection();
@@ -139,6 +144,7 @@ public final class RemoteView {
     }
 
     public static void stop(FpvPayloads.Stop stop) {
+        cancelled = false;
         Active current = active;
         if (current != null && current.session.equals(stop.session())) {
             discard();
@@ -301,6 +307,17 @@ public final class RemoteView {
             return null;
         }
         return new Pose(new Vec3(world.x, world.y, world.z), rotation);
+    }
+
+    /** The player turned FPV off: the view goes now, and any start sent before the server knew is ignored. */
+    public static void cancelLocally() {
+        cancelled = true;
+        discard();
+    }
+
+    /** The player asked for a view: the next start is wanted. */
+    public static void expectView() {
+        cancelled = false;
     }
 
     /** Closes the remote context and releases everything it held. Safe to call at any time. */

@@ -195,16 +195,18 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** entregar o fluxo de uso integrado pelo jogador.
 
+**Estado:** implementada — aguardando validação. Relatório: [VALIDACAO-FASE-6.md](VALIDACAO-FASE-6.md).
+
 ### Tarefas
 
-- [ ] Registrar FPV Goggles, equipamento no capacete vanilla, vínculo por Shift + botão direito e recursos provisórios.
-- [ ] Implementar keybinding configurável de ativação/desativação. Equipar sem ativar não abre sessão nem carrega destino.
-- [ ] Validar equipamento, RCU, câmera, acesso e disponibilidade/autorização de carregamento no servidor.
-- [ ] Implementar sessões FPV independentes da pilotagem, compartilhando carregamento e mantendo seleção de câmera por observador.
-- [ ] Implementar estados e reconexão limitada à intenção ainda válida. Uma resposta atrasada não pode reabrir sessão cancelada ou restaurar recurso já liberado.
-- [ ] Encerrar na remoção dos óculos, morte, logout, destruição do RCU ou revogação; restaurar perspectiva em todos esses caminhos.
-- [ ] Bloquear abertura de inventários em FPV; preservar vulnerabilidade, efeitos/feedback de dano e captura original de inputs dos controllers. Ações não consumidas continuam sujeitas ao comportamento normal do jogador.
-- [ ] Aplicar D02 para FPV exclusivo em destino descarregado e disponibilizar feedback durante conexão/carregamento.
+- [x] Registrar FPV Goggles, equipamento no capacete vanilla, vínculo por Shift + botão direito e recursos provisórios. *(Curios fica para a integração opcional.)*
+- [x] Implementar keybinding configurável de ativação/desativação. Equipar sem ativar não abre sessão nem carrega destino.
+- [x] Validar equipamento, RCU, câmera, acesso e disponibilidade/autorização de carregamento no servidor.
+- [x] Implementar sessões FPV independentes da pilotagem, compartilhando carregamento e mantendo seleção de câmera por observador.
+- [x] Implementar estados e reconexão limitada à intenção ainda válida. Uma resposta atrasada não pode reabrir sessão cancelada ou restaurar recurso já liberado.
+- [x] Encerrar na remoção dos óculos, morte, logout, destruição do RCU ou revogação; restaurar perspectiva em todos esses caminhos.
+- [x] Bloquear abertura de inventários em FPV; preservar vulnerabilidade, efeitos/feedback de dano e captura original de inputs dos controllers. Ações não consumidas continuam sujeitas ao comportamento normal do jogador.
+- [x] Aplicar D02 para FPV exclusivo em destino descarregado e disponibilizar feedback durante conexão/carregamento.
 
 **Verificação:** piloto sem óculos; observador sem controller; piloto e observador distintos; uso simultâneo pela mesma pessoa; remoção dos óculos; dano sem encerramento; morte; cancelamento durante conexão; retorno de outra dimensão.
 
