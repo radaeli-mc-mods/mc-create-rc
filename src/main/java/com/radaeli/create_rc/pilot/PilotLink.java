@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.pilot;
 
+import com.radaeli.create_rc.control.LinkRevival;
 import com.radaeli.create_rc.control.RemoteSignalRouter;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuRegistry;
@@ -51,11 +52,13 @@ public final class PilotLink {
         server = current;
         check(current);
         RemoteSignalRouter.INSTANCE.tick(current);
+        LinkRevival.tick();
     }
 
     /** The levels are going away with the server. Sessions are closed through the session registry first. */
     public static void onServerStopping() {
         RemoteSignalRouter.INSTANCE.clear();
+        LinkRevival.clear();
         server = null;
     }
 
@@ -91,8 +94,10 @@ public final class PilotLink {
                 SessionRegistry.pilot().interrupt(id, InterruptCause.DESTINATION_UNLOADED, current.getTickCount());
                 continue;
             }
-            // A split or merge can move the installation to another sublevel; the inputs follow it.
-            targetOf(current, rcuId).ifPresent(target -> RemoteSignalRouter.INSTANCE.retarget(current, id, target));
+            // A split or merge can move the installation to another sublevel; the inputs follow it. The session is
+            // also bound here when it became active before the index knew its sublevel (just after assembly).
+            UUID playerId = session.intent().playerId();
+            targetOf(current, rcuId).ifPresent(target -> RemoteSignalRouter.INSTANCE.bind(current, id, playerId, target));
         }
     }
 

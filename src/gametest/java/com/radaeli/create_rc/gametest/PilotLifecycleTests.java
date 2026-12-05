@@ -53,8 +53,10 @@ public final class PilotLifecycleTests {
                     session[0] = PilotScene.startPilot(server, pilot, rig.rcuId());
                     holding.start(pilot, 0);
                 })
-                .thenExecuteAfter(10, () -> {
-                    expectSignal("remote input while piloting", 15, receivedAt(installed[0], level, rig.inside()));
+                // Activation waits until the installation is ready, which may take a sweep after assembly.
+                .thenWaitUntil(() -> expectSignal("remote input while piloting", 15,
+                        receivedAt(installed[0], level, rig.inside())))
+                .thenExecute(() -> {
                     PilotActivity.stop(pilot);
                     expectClosedWith(session[0], CloseReason.VOLUNTARY);
                     check(!RemoteSignalRouter.INSTANCE.isBound(session[0].id()), "the stopped pilot is still routed");
@@ -299,7 +301,7 @@ public final class PilotLifecycleTests {
                     session[0] = PilotScene.startPilot(server, pilot, rig.rcuId());
                     holding.start(pilot, 0);
                 })
-                .thenExecuteAfter(10, () -> expectSignal("input before the revocation", 15,
+                .thenWaitUntil(() -> expectSignal("input before the revocation", 15,
                         receivedAt(installed[0], level, rig.inside())))
                 .thenExecute(() -> RcuRegistry.applyAccess(server,
                         RcuScene.unit(level, installed[0].inPlot(rig.rcuPos())), AccessMode.SHARED, Set.of()))

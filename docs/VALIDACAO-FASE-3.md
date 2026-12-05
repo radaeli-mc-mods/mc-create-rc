@@ -55,7 +55,7 @@ Os GameTests desta tabela são a execução após as correções descritas em "P
 4. **Verificação precoce quebrava a reconexão.** A checagem de pilotos valia também para sessões em `CONNECTING` e `INTERRUPTED`, o que impediria a reconexão. Correção: a checagem vale só para sessões `ACTIVE`.
 5. **Sessões de `FakePlayer` saíam como `LOGOUT`.** Jogadores falsos não estão na lista do servidor. Correção: `SessionRegistry.HOLDERS` serve de fallback para encontrar quem abriu a sessão.
 6. **Identidade do RCU lida tarde demais.** O fixture lia a identidade depois da montagem, quando a posição já tinha mudado. Correção: a identidade é guardada em `awaitReady()`.
-7. **Falha intermitente de roteamento para o Nether.** Uma execução durante o desenvolvimento falhou e a seguinte passou, sem mudança no teste. A limpeza entre testes (item 3) é a correção mais provável, mas a causa não foi isolada.
+7. **Falha intermitente de roteamento para o Nether.** Uma execução durante o desenvolvimento falhou e a seguinte passou, sem mudança no teste. A causa foi isolada e corrigida na fase 4: links do Create descartados da rede durante a montagem do Sable e um binding tardio do roteador (ver `VALIDACAO-FASE-4.md`, "Problemas encontrados", item 1).
 
 ## Limitações conhecidas
 

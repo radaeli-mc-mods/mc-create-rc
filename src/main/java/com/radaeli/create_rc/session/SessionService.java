@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.session;
 
+import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
@@ -17,9 +18,10 @@ import java.util.UUID;
  * player is the one on the connection, the RCU is read from the index, and the equipment is read from
  * the player's own inventory. Nothing the client says is accepted as proof of access.
  *
- * <p>This class only validates and opens sessions. Pilot sessions are started by {@code PilotActivity}
- * (phase 3), which makes them active once they are opened. FPV waits for phase 6, and destinations that are
- * not loaded are refused until phase 4 adds loading.
+ * <p>This class only validates and opens sessions. A session on an installation that is ready is left in
+ * CONNECTING for its caller to activate; one that must be loaded first is left in LOADING, and
+ * {@code LoadingService} activates it once the installation is ready (phase 4). Pilot sessions are started
+ * by {@code PilotActivity} (phase 3); FPV waits for phase 6.
  */
 public final class SessionService {
 
@@ -35,6 +37,10 @@ public final class SessionService {
         NOT_PAIRED("message.create_rc.session.not_paired"),
         LIMIT_REACHED("message.create_rc.session.limit_reached"),
         DESTINATION_UNAVAILABLE("message.create_rc.session.destination_unavailable"),
+        /** The installation is not loaded, and the administrator disabled remote loading. */
+        LOADING_DISABLED("message.create_rc.session.loading_disabled"),
+        /** The player, or the server, already keeps as many sublevels loaded as allowed (D08). */
+        LOAD_LIMIT_REACHED("message.create_rc.session.load_limit_reached"),
         /** The installation has no sublevel. Static installations wait for the decision in D05. */
         STATIC_UNSUPPORTED("message.create_rc.session.static_unsupported"),
         /** The player already has a session on this installation; nothing was opened. */
@@ -77,11 +83,33 @@ public final class SessionService {
         if (SessionRegistry.limitReached(intent.kind(), player.getUUID())) {
             return new Result(Outcome.LIMIT_REACHED, null);
         }
-        if (!isReady(server, intent.rcuId())) {
-            return new Result(Outcome.DESTINATION_UNAVAILABLE, null);
+        RcuEntry entry = PermissionService.entry(server, intent.rcuId()).orElseThrow();
+        boolean ready = RcuRegistry.isReady(server, entry);
+        switch (LoadingService.admit(server, player.getUUID(), entry, ready)) {
+            case NOT_NEEDED -> {
+                if (!ready) {
+                    return new Result(Outcome.DESTINATION_UNAVAILABLE, null);
+                }
+            }
+            case DISABLED -> {
+                return new Result(Outcome.LOADING_DISABLED, null);
+            }
+            case PLAYER_LIMIT, GLOBAL_LIMIT -> {
+                return new Result(Outcome.LOAD_LIMIT_REACHED, null);
+            }
+            case ADMITTED -> {
+                // A reference is taken below, loaded or not, so the installation stays loaded while it moves.
+            }
         }
-        Session session = SessionRegistry.managerFor(intent.kind()).open(intent, server.getTickCount());
+        SessionManager manager = SessionRegistry.managerFor(intent.kind());
+        long now = server.getTickCount();
+        Session session = manager.open(intent, now);
         SessionRegistry.remember(session.id(), player);
+        LoadingService.attach(server, session, entry);
+        if (!ready) {
+            // Waits for the loader; LoadingService activates it once the installation is ready.
+            manager.advance(session.id(), SessionState.LOADING, now);
+        }
         return new Result(Outcome.OPENED, session.id());
     }
 

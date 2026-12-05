@@ -3,6 +3,7 @@ package com.radaeli.create_rc.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.radaeli.create_rc.control.RemoteSignalRouter;
+import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.registry.ModContent;
@@ -99,6 +100,8 @@ final class RcuScene {
         // Closing the sessions first removes their inputs from the receivers; the router then drops anything left over.
         SessionRegistry.clear();
         RemoteSignalRouter.INSTANCE.clear();
+        // A failed loading test must not leave its configuration overrides to the next test.
+        LoadingConfig.clearOverrides();
     }
 
     static ServerPlayer placer(ServerLevel level) {

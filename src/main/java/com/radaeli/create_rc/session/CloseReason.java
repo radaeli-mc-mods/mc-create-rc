@@ -18,5 +18,7 @@ public enum CloseReason {
     ACCESS_REVOKED,
     /** Connection, loading or reconnection did not complete in time. */
     TIMEOUT,
+    /** The destination sublevel was destroyed, or could not be found or loaded (phase 4). */
+    DESTINATION_LOST,
     SERVER_STOPPING
 }

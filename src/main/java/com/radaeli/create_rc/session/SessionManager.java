@@ -20,7 +20,7 @@ import java.util.function.Predicate;
  * <p>Not thread-safe. The server thread is the only caller.
  */
 public abstract class SessionManager {
-    /** How long a session may stay in CONNECTING, LOADING or RECONNECTING before it is closed. Provisional (D08). */
+    /** How long a session may stay in CONNECTING or RECONNECTING before it is closed. Provisional (D08). */
     public static final int CONNECT_TIMEOUT_TICKS = 200;
     /** How long an interrupted session may wait for a reconnection. Provisional (D08); PRD 14.3. */
     public static final int RECONNECT_WINDOW_TICKS = 100;
@@ -29,6 +29,10 @@ public abstract class SessionManager {
      * client that freezes without disconnecting does not keep a pilot session, and its redstone, alive.
      */
     public static final int ACTIVITY_TIMEOUT_TICKS = 60;
+    /** Default for {@link #loadTimeoutTicks()}. Provisional (D08). */
+    public static final int DEFAULT_LOAD_TIMEOUT_TICKS = 600;
+
+    private static int loadTimeoutTicks = DEFAULT_LOAD_TIMEOUT_TICKS;
 
     /** Receives every state change, closing included. {@code previous} is the state before the change. */
     @FunctionalInterface
@@ -183,8 +187,23 @@ public abstract class SessionManager {
         expired.forEach(id -> close(id, CloseReason.TIMEOUT));
     }
 
+    /**
+     * How long a session may stay in LOADING. Longer than the other connecting states, because finding and
+     * loading an unloaded structure, and generating terrain around it, takes time (POC 02). Administrative.
+     */
+    public static int loadTimeoutTicks() {
+        return loadTimeoutTicks;
+    }
+
+    public static void setLoadTimeoutTicks(int ticks) {
+        loadTimeoutTicks = Math.max(1, ticks);
+    }
+
     static boolean isExpired(Session session, long now) {
         SessionState state = session.state();
+        if (state == SessionState.LOADING) {
+            return now - session.stateSince() >= loadTimeoutTicks;
+        }
         if (state.isConnecting()) {
             return now - session.stateSince() >= CONNECT_TIMEOUT_TICKS;
         }

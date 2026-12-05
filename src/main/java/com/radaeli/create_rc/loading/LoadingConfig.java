@@ -1,0 +1,138 @@
+package com.radaeli.create_rc.loading;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/**
+ * Administrative settings (PRD 8.6, 17), in the server config {@code create_rc-server.toml}. Every default is
+ * the PRD's provisional proposal, not a measured value (plan D08; values are fixed in phase 10).
+ *
+ * <p>Reads fall back to the default when the config is not loaded yet, so code that runs before the server
+ * starts, or in a unit test, never fails on a missing config.
+ */
+public final class LoadingConfig {
+    public static final ModConfigSpec SPEC;
+
+    private static final ModConfigSpec.BooleanValue REMOTE_LOADING;
+    private static final ModConfigSpec.IntValue MAX_PER_PLAYER;
+    private static final ModConfigSpec.IntValue MAX_GLOBAL;
+    private static final ModConfigSpec.IntValue SIMULATION_RADIUS;
+    private static final ModConfigSpec.IntValue ANTICIPATION;
+    private static final ModConfigSpec.BooleanValue TERRAIN_GENERATION;
+    private static final ModConfigSpec.IntValue GRACE_TICKS;
+    private static final ModConfigSpec.IntValue LOAD_TIMEOUT_TICKS;
+    private static final ModConfigSpec.IntValue FPV_VIEW_DISTANCE;
+    private static final ModConfigSpec.IntValue MAX_FPV_SESSIONS;
+    private static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
+
+    static {
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        builder.comment("Remote loading of sublevels used by pilot and FPV sessions.",
+                "Defaults are provisional (PRD 8.6) and will be adjusted by profiling.").push("loading");
+        REMOTE_LOADING = builder.comment("Whether sessions may keep a sublevel and the chunks around it loaded.",
+                        "When false, sessions only work on installations that are loaded naturally or by other means.")
+                .define("remoteLoading", true);
+        MAX_PER_PLAYER = builder.comment("Distinct sublevels one player's sessions may keep loaded.")
+                .defineInRange("maxSublevelsPerPlayer", 2, 0, 64);
+        MAX_GLOBAL = builder.comment("Distinct sublevels all sessions together may keep loaded.",
+                        "A sublevel counts once, however many sessions, players or RCUs use it.")
+                .defineInRange("maxSublevelsGlobal", 16, 0, 1024);
+        SIMULATION_RADIUS = builder.comment("Extra radius, in chunks, around the structure's physical bounds.")
+                .defineInRange("simulationRadius", 4, 0, 16);
+        ANTICIPATION = builder.comment("Chunks requested ahead of a moving structure, in chunks. 0 disables it.")
+                .defineInRange("anticipationChunks", 2, 0, 16);
+        TERRAIN_GENERATION = builder.comment("Whether loading may generate chunks that were never generated.",
+                        "When false, only the chunk under the structure and its anticipation are checked;",
+                        "the edges of the region may still be generated (see ARQUITETURA F4-06).")
+                .define("allowTerrainGeneration", true);
+        GRACE_TICKS = builder.comment("Ticks a sublevel stays loaded after its last session ends (20 = 1 s).")
+                .defineInRange("gracePeriodTicks", 100, 0, 20 * 60);
+        LOAD_TIMEOUT_TICKS = builder.comment("Ticks a session may wait for its sublevel to load before it closes.")
+                .defineInRange("loadTimeoutTicks", 600, 20, 20 * 120);
+        builder.pop();
+        builder.comment("FPV observation.").push("fpv");
+        FPV_VIEW_DISTANCE = builder.comment("Maximum radius, in chunks, streamed around a remote camera.",
+                        "The client's own render distance also limits it.")
+                .defineInRange("viewDistance", 8, 2, 32);
+        MAX_FPV_SESSIONS = builder.comment("Simultaneous FPV sessions on the server.")
+                .defineInRange("maxSessions", 16, 0, 256);
+        builder.pop();
+        DEBUG_LOGGING = builder.comment("Logs every loading and streaming decision.").define("debugLogging", false);
+        SPEC = builder.build();
+    }
+
+    /** Values set by development tests; empty in normal play. Keyed by the getter name. */
+    private static final Map<String, Object> OVERRIDES = new HashMap<>();
+
+    private LoadingConfig() {
+    }
+
+    /** Development tests only: replaces the value read by the getter {@code name} until {@link #clearOverrides}. */
+    public static void override(String name, Object value) {
+        OVERRIDES.put(name, value);
+    }
+
+    public static void clearOverrides() {
+        OVERRIDES.clear();
+    }
+
+    public static boolean remoteLoading() {
+        return read("remoteLoading", REMOTE_LOADING::get, true);
+    }
+
+    public static int maxSublevelsPerPlayer() {
+        return read("maxSublevelsPerPlayer", MAX_PER_PLAYER::get, 2);
+    }
+
+    public static int maxSublevelsGlobal() {
+        return read("maxSublevelsGlobal", MAX_GLOBAL::get, 16);
+    }
+
+    public static int simulationRadius() {
+        return read("simulationRadius", SIMULATION_RADIUS::get, 4);
+    }
+
+    public static int anticipationChunks() {
+        return read("anticipationChunks", ANTICIPATION::get, 2);
+    }
+
+    public static boolean allowTerrainGeneration() {
+        return read("allowTerrainGeneration", TERRAIN_GENERATION::get, true);
+    }
+
+    public static int gracePeriodTicks() {
+        return read("gracePeriodTicks", GRACE_TICKS::get, 100);
+    }
+
+    public static int loadTimeoutTicks() {
+        return read("loadTimeoutTicks", LOAD_TIMEOUT_TICKS::get, 600);
+    }
+
+    public static int fpvViewDistance() {
+        return read("fpvViewDistance", FPV_VIEW_DISTANCE::get, 8);
+    }
+
+    public static int maxFpvSessions() {
+        return read("maxFpvSessions", MAX_FPV_SESSIONS::get, 16);
+    }
+
+    public static boolean debugLogging() {
+        return read("debugLogging", DEBUG_LOGGING::get, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T read(String name, Supplier<T> value, T fallback) {
+        Object overridden = OVERRIDES.get(name);
+        if (overridden != null) {
+            return (T) overridden;
+        }
+        try {
+            return SPEC.isLoaded() ? value.get() : fallback;
+        } catch (IllegalStateException notLoaded) {
+            return fallback;
+        }
+    }
+}

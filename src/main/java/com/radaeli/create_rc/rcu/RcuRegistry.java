@@ -11,9 +11,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3dc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -160,6 +162,9 @@ public final class RcuRegistry {
                 .orElseGet(() -> new RcuEntry(unit.rcuId(), unit.owner(), unit.accessMode(),
                         unit.allowedPlayers(), destination, sublevel));
         put(to.getServer(), index, entry, "moved");
+        // During an assembly the destination sublevel may not be registered yet, so the sublevel read above
+        // can be missing; the next tick confirms it instead of waiting for the sweep.
+        scheduleCheck(to, toPos);
     }
 
     private static void reconcile(MinecraftServer server, ServerLevel level, BlockPos pos) {
@@ -194,6 +199,9 @@ public final class RcuRegistry {
     /** Compares loaded installations with the index. Only loaded chunks are judged. */
     private static void sweep(MinecraftServer server) {
         RcuIndex index = indexOf(server);
+        if (index.pruneChunks()) {
+            markDirty(server);
+        }
         for (RcuEntry entry : index.entries()) {
             ServerLevel level = levelOf(server, entry.location());
             if (level == null) {
@@ -209,6 +217,10 @@ public final class RcuRegistry {
                 if (!Objects.equals(sublevel, entry.sublevelId())) {
                     put(server, index, entry.withLocation(entry.location(), sublevel), "sublevel changed");
                 }
+                SubLevel containing = Sable.HELPER.getContaining(level, pos);
+                if (containing != null) {
+                    rememberChunk(server, containing);
+                }
                 continue;
             }
             index.remove(entry.id());
@@ -217,6 +229,34 @@ public final class RcuRegistry {
             LOGGER.info("RCU {} is not present at {} although the chunk is loaded; identity invalidated",
                     entry.id(), describe(entry.location()));
         }
+    }
+
+    /**
+     * Records the world chunk where {@code sublevel} is now, if an indexed RCU sits on it. Cheap when the
+     * chunk did not change: the index is only marked dirty on a change.
+     */
+    public static void rememberChunk(MinecraftServer server, SubLevel sublevel) {
+        Vector3dc position = sublevel.logicalPose().position();
+        SublevelChunk chunk = new SublevelChunk(sublevel.getLevel().dimension().location().toString(),
+                Mth.floor(position.x()) >> 4, Mth.floor(position.z()) >> 4);
+        RcuIndex index = indexOf(server);
+        UUID id = sublevel.getUniqueId();
+        boolean used = index.entries().stream().anyMatch(entry -> id.equals(entry.sublevelId()));
+        if (used && index.rememberChunk(id, chunk)) {
+            markDirty(server);
+        }
+    }
+
+    /** The last world chunk recorded for {@code sublevel}, used to find it while it is unloaded. */
+    public static Optional<SublevelChunk> lastChunk(MinecraftServer server, UUID sublevel) {
+        return indexOf(server).lastChunk(sublevel);
+    }
+
+    /** The server level of a dimension recorded as a string, or {@code null} if it is not known. */
+    @Nullable
+    public static ServerLevel levelOf(MinecraftServer server, String dimension) {
+        ResourceLocation id = ResourceLocation.tryParse(dimension);
+        return id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
     private static void mint(MinecraftServer server, RcuIndex index, RemoteControlUnitBlockEntity unit,

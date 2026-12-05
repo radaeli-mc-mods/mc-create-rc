@@ -5,7 +5,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * In-memory index of RCUs keyed by identity and by location. It keeps the two maps consistent and
@@ -17,6 +19,8 @@ import java.util.UUID;
 public final class RcuIndex {
     private final Map<UUID, RcuEntry> byId = new HashMap<>();
     private final Map<RcuLocation, UUID> byLocation = new HashMap<>();
+    /** Last world chunk of each sublevel that holds an indexed RCU. */
+    private final Map<UUID, SublevelChunk> lastChunks = new HashMap<>();
 
     public Optional<RcuEntry> find(UUID id) {
         return Optional.ofNullable(byId.get(id));
@@ -63,8 +67,40 @@ public final class RcuIndex {
         return Optional.ofNullable(removed);
     }
 
+    /**
+     * Records where a sublevel was last seen.
+     *
+     * @return whether the recorded chunk changed, so the caller knows when to save
+     */
+    public boolean rememberChunk(UUID sublevel, SublevelChunk chunk) {
+        return !chunk.equals(lastChunks.put(sublevel, chunk));
+    }
+
+    public Optional<SublevelChunk> lastChunk(UUID sublevel) {
+        return Optional.ofNullable(lastChunks.get(sublevel));
+    }
+
+    /** A snapshot of every recorded chunk, for saving. */
+    public Map<UUID, SublevelChunk> lastChunks() {
+        return Map.copyOf(lastChunks);
+    }
+
+    /**
+     * Forgets the chunks of sublevels that no indexed RCU sits on any more.
+     *
+     * @return whether anything was forgotten
+     */
+    public boolean pruneChunks() {
+        Set<UUID> used = byId.values().stream()
+                .map(RcuEntry::sublevelId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        return lastChunks.keySet().retainAll(used);
+    }
+
     public void clear() {
         byId.clear();
         byLocation.clear();
+        lastChunks.clear();
     }
 }

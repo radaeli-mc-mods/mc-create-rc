@@ -71,8 +71,11 @@ public final class PilotActivity {
         if (!result.succeeded()) {
             return result.outcome();
         }
-        // The destination was just checked as ready, so the pilot connects at once. Phase 4 adds loading.
-        SessionRegistry.pilot().advance(result.sessionId(), SessionState.ACTIVE, server.getTickCount());
+        // A ready installation connects at once. Otherwise the session waits in LOADING, and LoadingService
+        // activates it when the installation is ready; inputs are routed only from then on.
+        if (PilotLink.isReady(server, rcuId)) {
+            SessionRegistry.pilot().advance(result.sessionId(), SessionState.ACTIVE, server.getTickCount());
+        }
         return SessionService.Outcome.OPENED;
     }
 

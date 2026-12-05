@@ -152,17 +152,19 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** iniciar uso em estrutura descarregada e sustentar sua simulação durante deslocamento, com limites e liberação previsíveis.
 
+**Estado:** implementada — aguardando validação. Relatório: [VALIDACAO-FASE-4.md](VALIDACAO-FASE-4.md).
+
 ### Tarefas
 
-- [ ] Resolver localização persistida e solicitar disponibilidade do sublevel sem depender de proximidade do corpo do jogador.
-- [ ] Implementar referências por sessão e deduplicação por sublevel, incluindo vários RCUs e vários jogadores. Preparar referências FPV sem exigir sua implementação visual.
-- [ ] Separar referências de simulação física e de chunks do ambiente; iniciar inputs somente quando o destino estiver pronto.
-- [ ] Calcular a região pelo volume físico transformado da estrutura, raio adicional e antecipação; atualizar por movimento sem recriar tickets desnecessariamente.
-- [ ] Tratar geração permitida/proibida, fronteiras de chunks, estruturas grandes e alta velocidade conforme evidências da POC 02.
-- [ ] Aplicar limites por jogador e globais, sem multiplicar custo pela quantidade de RCUs do mesmo sublevel; registrar em D08 como atribuir cotas quando vários jogadores compartilham destino.
-- [ ] Implementar configurações administrativas de carregamento e valores iniciais do PRD como provisórios, não como resultado de medição.
-- [ ] Liberar referências na última sessão, com grace period; remover inputs antes desse período. Reutilizar referência durante reconexão sem vazamento.
-- [ ] Garantir que instalação estática não solicite force loading e que reinício não restaure sessões/tickets sem nova intenção válida.
+- [x] Resolver localização persistida e solicitar disponibilidade do sublevel sem depender de proximidade do corpo do jogador.
+- [x] Implementar referências por sessão e deduplicação por sublevel, incluindo vários RCUs e vários jogadores. Preparar referências FPV sem exigir sua implementação visual. A referência FPV usa o mesmo caminho (F4-12), sem teste até a fase 6.
+- [x] Separar referências de simulação física e de chunks do ambiente; iniciar inputs somente quando o destino estiver pronto.
+- [x] Calcular a região pelo volume físico transformado da estrutura, raio adicional e antecipação; atualizar por movimento sem recriar tickets desnecessariamente.
+- [ ] Tratar geração permitida/proibida, fronteiras de chunks, estruturas grandes e alta velocidade conforme evidências da POC 02. **Pendente:** com geração proibida as bordas da região ainda podem gerar chunks (F4-06); estruturas grandes e alta velocidade sem medição.
+- [x] Aplicar limites por jogador e globais, sem multiplicar custo pela quantidade de RCUs do mesmo sublevel; registrar em D08 como atribuir cotas quando vários jogadores compartilham destino.
+- [x] Implementar configurações administrativas de carregamento e valores iniciais do PRD como provisórios, não como resultado de medição.
+- [ ] Liberar referências na última sessão, com grace period; remover inputs antes desse período. Reutilizar referência durante reconexão sem vazamento. **Pendente:** liberação com graça e remoção de inputs antes dela estão cobertas por GameTest; falta teste da reutilização na reconexão.
+- [x] Garantir que instalação estática não solicite force loading e que reinício não restaure sessões/tickets sem nova intenção válida. Estática coberta por GameTest; a ausência de restauração após reinício é por construção (F4-10), sem reinício real testado.
 
 **Verificação:** veículo inicialmente descarregado; retorno após reinício; fronteiras e terreno inédito; duas sessões compartilhando um destino; múltiplos RCUs; cotas; desativação administrativa; encerramento/logout durante carregamento.
 

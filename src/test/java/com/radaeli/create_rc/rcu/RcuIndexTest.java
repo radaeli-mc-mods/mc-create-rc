@@ -103,6 +103,61 @@ class RcuIndexTest {
         assertFalse(index.idAt(HERE).isPresent());
     }
 
+    @Test
+    void rememberChunkReportsWhetherTheRecordChanged() {
+        RcuIndex index = new RcuIndex();
+        UUID sublevel = UUID.randomUUID();
+        SublevelChunk chunk = new SublevelChunk("minecraft:overworld", 3, -4);
+
+        assertTrue(index.rememberChunk(sublevel, chunk));
+        assertFalse(index.rememberChunk(sublevel, new SublevelChunk("minecraft:overworld", 3, -4)));
+        assertTrue(index.rememberChunk(sublevel, new SublevelChunk("minecraft:overworld", 4, -4)));
+
+        assertEquals(Optional.of(new SublevelChunk("minecraft:overworld", 4, -4)), index.lastChunk(sublevel));
+        assertEquals(Optional.empty(), index.lastChunk(UUID.randomUUID()));
+        assertEquals(1, index.lastChunks().size());
+    }
+
+    @Test
+    void pruneChunksKeepsOnlySublevelsThatHoldAnIndexedRcu() {
+        RcuIndex index = new RcuIndex();
+        UUID used = UUID.randomUUID();
+        UUID orphan = UUID.randomUUID();
+        index.put(entry(UUID.randomUUID(), HERE, used));
+        index.rememberChunk(used, new SublevelChunk("minecraft:overworld", 0, 0));
+        index.rememberChunk(orphan, new SublevelChunk("minecraft:overworld", 1, 1));
+
+        assertTrue(index.pruneChunks());
+
+        assertTrue(index.lastChunk(used).isPresent());
+        assertTrue(index.lastChunk(orphan).isEmpty());
+        assertFalse(index.pruneChunks(), "nothing left to forget");
+    }
+
+    @Test
+    void pruneChunksForgetsASublevelOnceItsRcuIsRemoved() {
+        RcuIndex index = new RcuIndex();
+        UUID sublevel = UUID.randomUUID();
+        UUID rcu = UUID.randomUUID();
+        index.put(entry(rcu, HERE, sublevel));
+        index.rememberChunk(sublevel, new SublevelChunk("minecraft:overworld", 0, 0));
+
+        index.remove(rcu);
+        assertTrue(index.pruneChunks());
+
+        assertTrue(index.lastChunks().isEmpty());
+    }
+
+    @Test
+    void clearAlsoForgetsChunks() {
+        RcuIndex index = new RcuIndex();
+        index.rememberChunk(UUID.randomUUID(), new SublevelChunk("minecraft:overworld", 0, 0));
+
+        index.clear();
+
+        assertTrue(index.lastChunks().isEmpty());
+    }
+
     private static RcuEntry entry(UUID id, RcuLocation location, UUID sublevel) {
         return new RcuEntry(id, null, AccessMode.PUBLIC, Set.of(), location, sublevel);
     }

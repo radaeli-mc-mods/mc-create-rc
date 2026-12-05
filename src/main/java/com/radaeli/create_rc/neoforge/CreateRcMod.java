@@ -1,6 +1,9 @@
 package com.radaeli.create_rc.neoforge;
 
 import com.radaeli.create_rc.client.ClientHooks;
+import com.radaeli.create_rc.loading.LoadingCommands;
+import com.radaeli.create_rc.loading.LoadingConfig;
+import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.pairing.PairingHandler;
 import com.radaeli.create_rc.pilot.PilotLink;
 import com.radaeli.create_rc.pilot.PilotNetworking;
@@ -11,7 +14,9 @@ import com.radaeli.create_rc.session.SessionRegistry;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -26,13 +31,14 @@ public final class CreateRcMod {
     public static final String MOD_ID = "create_rc";
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public CreateRcMod(IEventBus modBus) {
+    public CreateRcMod(IEventBus modBus, ModContainer modContainer) {
         ModContent.register(modBus);
         modBus.addListener(CreateRcMod::addToCreativeTabs);
         modBus.addListener(PilotNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(PilotLink::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(LoadingService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
@@ -40,6 +46,8 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onLivingDeath);
         PilotLink.register();
+        LoadingService.register();
+        modContainer.registerConfig(ModConfig.Type.SERVER, LoadingConfig.SPEC);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ClientHooks.register();
         }
@@ -56,9 +64,11 @@ public final class CreateRcMod {
         RcuRegistry.onServerStopping();
         SessionRegistry.onServerStopping(event);
         PilotLink.onServerStopping();
+        LoadingService.onServerStopping(event.getServer());
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {
         RcuCommands.register(event.getDispatcher());
+        LoadingCommands.register(event.getDispatcher());
     }
 }

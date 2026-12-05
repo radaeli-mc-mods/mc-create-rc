@@ -181,4 +181,49 @@ class SessionManagerTest {
 
         assertEquals(CloseReason.TIMEOUT, session.closeReason().orElseThrow());
     }
+
+    @Test
+    void aLoadingSessionUsesTheLoadTimeoutInsteadOfTheConnectWindow() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+        assertTrue(manager.advance(session.id(), SessionState.LOADING, 0));
+        try {
+            SessionManager.setLoadTimeoutTicks(500);
+
+            manager.tick(SessionManager.CONNECT_TIMEOUT_TICKS + 10);
+            assertEquals(SessionState.LOADING, session.state(), "LOADING outlives the connect window");
+
+            manager.tick(499);
+            assertEquals(SessionState.LOADING, session.state());
+            manager.tick(500);
+            assertEquals(CloseReason.TIMEOUT, session.closeReason().orElseThrow());
+        } finally {
+            SessionManager.setLoadTimeoutTicks(SessionManager.DEFAULT_LOAD_TIMEOUT_TICKS);
+        }
+    }
+
+    @Test
+    void theLoadTimeoutCanBeShortenedAndHasAFloorOfOneTick() {
+        try {
+            SessionManager.setLoadTimeoutTicks(0);
+            assertEquals(1, SessionManager.loadTimeoutTicks());
+            SessionManager.setLoadTimeoutTicks(40);
+            assertEquals(40, SessionManager.loadTimeoutTicks());
+        } finally {
+            SessionManager.setLoadTimeoutTicks(SessionManager.DEFAULT_LOAD_TIMEOUT_TICKS);
+        }
+        assertEquals(600, SessionManager.loadTimeoutTicks());
+    }
+
+    @Test
+    void aLoadingSessionBecomesActiveAndThenFollowsTheActivityRule() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+        manager.advance(session.id(), SessionState.LOADING, 0);
+
+        assertTrue(manager.advance(session.id(), SessionState.ACTIVE, 300));
+
+        manager.tick(300 + SessionManager.ACTIVITY_TIMEOUT_TICKS - 1);
+        assertEquals(SessionState.ACTIVE, session.state());
+    }
 }

@@ -118,3 +118,36 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-3.md`). 
 - Limites e timeouts são provisórios (D08).
 - **Alcance nativo de controles segurados (F3-11).** Um controle segurado perto de uma instalação em sublevel a energiza sem piloto. Não é removido, porque é o comportamento normal de Create com Sable. Em jogo, convém confirmar que um controle sem vínculo tem o mesmo efeito.
 - Modelos, blocos e texturas são placeholders.
+
+## Fase 4 — carregamento dinâmico sob demanda
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-4.md`). O código está no pacote `loading` (`LoadingService`, `SublevelLoader`, `LoadReferences`, `LoadRegion`, `LoadingConfig`, `LoadingCommands`). Decisões com o mesmo formato das fases anteriores; os valores de configuração são os do PRD, provisórios (D08).
+
+| ID | Decisão | Base |
+|---|---|---|
+| F4-01 | Cada sessão aberta de uma instalação em sublevel (piloto ou FPV) tem uma referência. A cota global conta cada sublevel uma vez, mesmo com várias sessões, jogadores ou RCUs, e inclui o sublevel em período de graça, porque ele ainda está carregado. A cota por jogador conta os sublevels distintos das sessões dele; entrar num sublevel que outro já carrega ainda usa uma vaga do próprio jogador. Duas sessões do mesmo jogador no mesmo sublevel contam uma vez. | Plano D08 (semântica da cota); `LoadReferences` |
+| F4-02 | A referência é tomada mesmo quando a instalação já está carregada, para que ela continue carregada quando se afastar do jogador. | Plano fase 4: sustentar a simulação durante o deslocamento |
+| F4-03 | Duas camadas: tickets de região vanilla e force-load do Sable. O ticket de região tem distância `ceil(meiaExtensão/16) + raio + 2`, de modo que toda a extensão horizontal mais o raio fique em entity-ticking. Uma segunda âncora de antecipação, com a mesma distância, fica à frente ao longo da velocidade horizontal e só existe acima de uma velocidade mínima. O force-load do Sable usa um codec não decodificável, para que não seja restaurado após um reinício. | POC 02; `LoadRegion`; `SublevelLoader` |
+| F4-04 | Localização de um sublevel descarregado, em ordem: sublevel carregado, holding do Sable, último chunk persistido no índice (versão 3, `SublevelChunks`). O índice é atualizado pela varredura, pelo loader e pelo observador de descarregamento, e é podado quando nenhum RCU indexado está mais no sublevel. | POC 02: o ponteiro de armazenamento do Sable pode estar vazio antes do primeiro salvamento |
+| F4-05 | Uma sessão numa instalação não pronta abre em `LOADING`; o `LoadingService` a ativa quando a instalação está pronta. Entradas só são roteadas em `ACTIVE`. `LOADING` tem timeout próprio de 600 ticks (`loadTimeoutTicks`, configurável), maior que os 200 dos demais estados de conexão. | Plano fase 4: iniciar inputs somente com o destino pronto |
+| F4-06 | Com geração de terreno desligada, âncoras cujo chunk central não está gerado não recebem ticket. As bordas da região ainda podem gerar chunks (limitação desta fase). | Plano fase 4: geração permitida/proibida |
+| F4-07 | Carregamento remoto desligado pelo administrador: os tickets são suspensos imediatamente; sessões em destinos não carregados são interrompidas e expiram; novas sessões em destino não carregado recebem `LOADING_DISABLED`. Destinos já carregados continuam abrindo sessão, sem referência. Não há configuração por RCU. | Plano D03 |
+| F4-08 | Falha ou destruição do sublevel (não encontrado, destruído ou sem carregar no prazo) encerra as sessões que o aguardam com `DESTINATION_LOST` e libera tudo. | Plano fase 4 |
+| F4-09 | Split/merge: a referência acompanha o novo sublevel da instalação sem nova checagem de cota, porque a sessão não pediu nada novo. Desmontagem (a instalação vira estática) libera a referência. | Plano fase 9 (tratamento básico) |
+| F4-10 | Reinício: nada é restaurado. Referências, requests e tickets vivem só em memória, e o force-load do Sable não é decodificável. O carregamento só recomeça com uma nova sessão. | Plano fase 4 |
+| F4-11 | Plano D01: a cota e a autorização são do jogador que pede. O dono estar offline não importa. | Plano D01 |
+| F4-12 | Plano D02: uma sessão FPV exclusiva poderá carregar um destino descarregado pelo mesmo caminho (`SessionService.open` e `LoadingService.admit`). O caminho está preparado e será usado na fase 6. | Plano D02 |
+| F4-13 | Configuração em `create_rc-server.toml`, seções `loading` e `fpv`, com os valores provisórios do PRD: `remoteLoading` verdadeiro, 2 sublevels por jogador, 16 globais, raio 4, antecipação 2, geração permitida, graça de 100 ticks, timeout de carregamento de 600 ticks, distância FPV 8 e 16 sessões FPV. Sem a configuração carregada, valem os mesmos padrões. | PRD 8.6 e 17; plano D08 |
+| F4-14 | Links do Create descartados da rede por parecerem mortos durante um `updateNetworkOf` (por exemplo, no tick da montagem do Sable) são rechecados por até 20 ticks e voltam à rede se estiverem vivos (`control/LinkRevival`). Uma sessão de piloto ativa sem binding no roteador é ligada na checagem por tick, e o índice confirma o sublevel do RCU no tick seguinte a um movimento. | Correção da intermitência da validação da fase 3 |
+
+O diagnóstico `/create_rc loading` (nível 2, somente leitura) lista cada sublevel pedido com id curto, estado do loader, origem da localização, quantidade de referências, se está em graça e quantidade de âncoras, mais os totais de pedidos, tickets de região, force-loads e referências.
+
+### Limitações desta fase
+
+- Sem cliente real: nada foi visto em jogo, e os GameTests usam `FakePlayer`.
+- Geração de terreno desligada não cobre as bordas da região (F4-06). Terreno inédito sob a estrutura em movimento não foi exercitado.
+- Estruturas grandes e alta velocidade não foram medidas; a antecipação e a distância dos tickets são os valores do PRD.
+- Reinício real do servidor não foi exercitado por GameTest: a ausência de restauração é por construção (F4-10).
+- Reuso da referência durante a reconexão de uma sessão interrompida não tem teste dedicado.
+- A cota por jogador no cenário de pilotagem é difícil de atingir (um piloto por instalação, e iniciar outra encerra a anterior); ela é exercitada abrindo sessões direto pelo `SessionService`. O caso com FPV só pode ser testado na fase 6.
+- Todos os limites, raios e prazos são provisórios (D08), sem medição de custo.

@@ -19,8 +19,14 @@ public final class RcuSavedData extends SavedData {
     public static final SavedData.Factory<RcuSavedData> FACTORY =
             new SavedData.Factory<>(RcuSavedData::new, RcuSavedData::load);
 
-    /** Version 2 added the shared list. Version 1 files load with an empty list. */
-    private static final int VERSION = 2;
+    /**
+     * Version 2 added the shared list, version 3 the last chunk of each sublevel. Older files load with an
+     * empty list and no chunks.
+     */
+    private static final int VERSION = 3;
+    private static final String TAG_CHUNKS = "SublevelChunks";
+    private static final String KEY_CHUNK_X = "ChunkX";
+    private static final String KEY_CHUNK_Z = "ChunkZ";
     private static final String TAG_VERSION = "Version";
     private static final String TAG_ENTRIES = "Entries";
     private static final String KEY_ID = "Id";
@@ -53,8 +59,18 @@ public final class RcuSavedData extends SavedData {
         for (RcuEntry entry : index.entries()) {
             entries.add(writeEntry(entry));
         }
+        ListTag chunks = new ListTag();
+        index.lastChunks().forEach((sublevel, chunk) -> {
+            CompoundTag chunkTag = new CompoundTag();
+            chunkTag.putUUID(KEY_SUBLEVEL, sublevel);
+            chunkTag.putString(KEY_DIMENSION, chunk.dimension());
+            chunkTag.putInt(KEY_CHUNK_X, chunk.x());
+            chunkTag.putInt(KEY_CHUNK_Z, chunk.z());
+            chunks.add(chunkTag);
+        });
         tag.putInt(TAG_VERSION, VERSION);
         tag.put(TAG_ENTRIES, entries);
+        tag.put(TAG_CHUNKS, chunks);
         return tag;
     }
 
@@ -63,6 +79,14 @@ public final class RcuSavedData extends SavedData {
         ListTag entries = tag.getList(TAG_ENTRIES, Tag.TAG_COMPOUND);
         for (int i = 0; i < entries.size(); i++) {
             readEntry(entries.getCompound(i)).ifPresent(entry -> index.put(entry));
+        }
+        ListTag chunks = tag.getList(TAG_CHUNKS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < chunks.size(); i++) {
+            CompoundTag chunkTag = chunks.getCompound(i);
+            if (chunkTag.hasUUID(KEY_SUBLEVEL)) {
+                index.rememberChunk(chunkTag.getUUID(KEY_SUBLEVEL), new SublevelChunk(
+                        chunkTag.getString(KEY_DIMENSION), chunkTag.getInt(KEY_CHUNK_X), chunkTag.getInt(KEY_CHUNK_Z)));
+            }
         }
         return new RcuSavedData(index);
     }

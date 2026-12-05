@@ -176,8 +176,10 @@ public final class PilotRoutingTests {
                 })
                 .thenExecuteAfter(10, () -> check(PilotActivity.start(server, pilot) == SessionService.Outcome.OPENED,
                         "the pilot did not start across dimensions"))
-                .thenExecuteAfter(10, () -> {
-                    expectSignal("nether installation", 15, PilotScene.receivedAt(installed[0], nether, target.inside()));
+                // Activation waits until the installation is ready, which may take a sweep after assembly.
+                .thenWaitUntil(() -> expectSignal("nether installation", 15,
+                        PilotScene.receivedAt(installed[0], nether, target.inside())))
+                .thenExecute(() -> {
                     expectSignal("nether ground receiver", 0, PilotScene.received(nether, target.outside()));
                     expectSignal("overworld local receiver", 15, PilotScene.received(overworld, local));
                     check(pilot.level() == overworld, "the pilot must not change dimension");
