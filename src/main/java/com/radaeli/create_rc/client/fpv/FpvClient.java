@@ -1,10 +1,14 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
@@ -13,7 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Client events of the remote view: the FPV key, ticking, heartbeats, hand and FOV while observing, blocked
- * inventories, and cleanup on logout.
+ * inventories, warming the remote renderer while goggles are worn, and cleanup on logout.
  */
 public final class FpvClient {
     private static int heartbeatCountdown;
@@ -23,6 +27,7 @@ public final class FpvClient {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(FpvKeys::onRegisterKeyMappings);
+        modBus.addListener(FpvClient::onRegisterReloadListeners);
         NeoForge.EVENT_BUS.addListener(FpvClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(FpvClient::onScreenOpening);
         NeoForge.EVENT_BUS.addListener(FpvClient::onLoggingOut);
@@ -35,6 +40,7 @@ public final class FpvClient {
             toggle();
         }
         RemoteView.tick();
+        warmRenderer();
         if (!RemoteView.isOpen()) {
             heartbeatCountdown = 0;
             return;
@@ -43,6 +49,25 @@ public final class FpvClient {
             heartbeatCountdown = FpvPayloads.Activity.HEARTBEAT_INTERVAL_TICKS;
             PacketDistributor.sendToServer(new FpvPayloads.Activity(FpvPayloads.Activity.Action.HEARTBEAT));
         }
+    }
+
+    /**
+     * Wearing goggles means a view may be asked for at any moment: the remote renderer is built now, once, so
+     * the switch to the camera does not wait for its shaders.
+     */
+    private static void warmRenderer() {
+        if (RemoteView.isWarm()) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.level != null && !FpvGoggles.worn(minecraft.player).isEmpty()) {
+            RemoteView.prewarm();
+        }
+    }
+
+    /** The kept remote renderer reloads its shaders with the game's resources. */
+    private static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) RemoteView::onResourcesReloaded);
     }
 
     /**
@@ -68,7 +93,7 @@ public final class FpvClient {
 
     /** A new connection starts without a remote view; nothing from the previous server survives. */
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        RemoteView.discard();
+        RemoteView.release();
         RemoteView.expectView();
         heartbeatCountdown = 0;
     }

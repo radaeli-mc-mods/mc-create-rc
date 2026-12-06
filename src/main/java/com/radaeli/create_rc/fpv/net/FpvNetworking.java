@@ -2,6 +2,7 @@ package com.radaeli.create_rc.fpv.net;
 
 import com.radaeli.create_rc.client.fpv.FpvClientPayloads;
 import com.radaeli.create_rc.fpv.FpvService;
+import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,7 +17,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * never loads the client package (plan phase 5: rendering code stays off the server).
  */
 public final class FpvNetworking {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
 
     private FpvNetworking() {
     }
@@ -34,6 +35,8 @@ public final class FpvNetworking {
                 client ? FpvClientPayloads::batch : ignored());
         registrar.playToServer(FpvPayloads.Activity.TYPE, FpvPayloads.Activity.STREAM_CODEC,
                 FpvNetworking::activity);
+        registrar.playToServer(FpvPayloads.ChunksMissing.TYPE, FpvPayloads.ChunksMissing.STREAM_CODEC,
+                FpvNetworking::chunksMissing);
     }
 
     private static <T extends CustomPacketPayload> IPayloadHandler<T> ignored() {
@@ -44,6 +47,12 @@ public final class FpvNetworking {
     private static void activity(FpvPayloads.Activity payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             context.enqueueWork(() -> FpvService.activity(player, payload.action()));
+        }
+    }
+
+    private static void chunksMissing(FpvPayloads.ChunksMissing payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> RemoteViewTracker.INSTANCE.resend(payload.session(), player, payload.chunks()));
         }
     }
 }

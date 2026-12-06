@@ -16,6 +16,7 @@
     "client.CameraMixin",
     "client.ClientPacketListenerAccessor",
     "client.GameRendererMixin",
+    "client.LevelRendererMixin",
     "client.MinecraftAccessor"
   ],
   "injectors": {

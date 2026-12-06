@@ -39,7 +39,9 @@ import java.util.UUID;
  *     with the game protocol's own codec;</li>
  *     <li>Sable's sublevel packets (start/stop tracking, finalize, bounds, snapshots), encoded with their own
  *     codecs. Sable resolves the level of these from the packet context, which the client points at the
- *     remote level.</li>
+ *     remote level;</li>
+ *     <li>copy orders: a world chunk that the player's own client level already holds, which the client copies
+ *     from there instead of receiving it again.</li>
  * </ul>
  */
 public record RemoteBatchPayload(UUID session, List<Message> messages) implements CustomPacketPayload {
@@ -47,7 +49,7 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
             new Type<>(ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "fpv_remote_batch"));
 
     /** One wrapped packet. */
-    public sealed interface Message permits Vanilla, Sable {
+    public sealed interface Message permits Vanilla, Sable, CopyChunk {
     }
 
     public record Vanilla(Packet<? super ClientGamePacketListener> packet) implements Message {
@@ -56,8 +58,13 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
     public record Sable(CustomPacketPayload payload) implements Message {
     }
 
+    /** Copy chunk {@code chunk} (a packed {@code ChunkPos}) from the player's own level into the remote one. */
+    public record CopyChunk(long chunk) implements Message {
+    }
+
     private static final int VANILLA = 0;
     private static final int SABLE = 1;
+    private static final int COPY_CHUNK = 2;
 
     /** The Sable payloads a remote view needs, with their own codecs. */
     private static final Map<ResourceLocation, StreamCodec<RegistryFriendlyByteBuf, ? extends CustomPacketPayload>> SABLE_CODECS =
@@ -113,6 +120,10 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
                     buf.writeResourceLocation(id);
                     encodeSable(buf, id, sable.payload());
                 }
+                case CopyChunk copy -> {
+                    buf.writeByte(COPY_CHUNK);
+                    buf.writeLong(copy.chunk());
+                }
             }
         }
     }
@@ -133,6 +144,8 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
                     throw new IllegalStateException("Unknown remote Sable payload " + id);
                 }
                 messages.add(new Sable(codec.decode(buf)));
+            } else if (kind == COPY_CHUNK) {
+                messages.add(new CopyChunk(buf.readLong()));
             } else {
                 throw new IllegalStateException("Unknown remote message kind " + kind);
             }

@@ -72,8 +72,10 @@ import java.util.UUID;
  *
  * <p>What is streamed, around the camera, up to the session's radius:
  * <ul>
- *     <li>world chunks with light, closest first, at most {@link #CHUNKS_PER_TICK} a tick, and the order to
- *     forget them when they leave the radius;</li>
+ *     <li>world chunks with light, closest first, within a byte budget a tick ({@link LoadingConfig#fpvBytesPerTick}),
+ *     several to a payload, and the order to forget them when they leave the radius. A chunk the player's own
+ *     client already holds (same dimension, tracked and not pending) is not sent again: a copy order tells the
+ *     client to copy it from its own level, and the client asks for it in full if it cannot;</li>
  *     <li>block, light and block entity updates of those chunks, forwarded from {@code ChunkHolder};</li>
  *     <li>entities: pairing data when they come into range, their per-tick updates forwarded from
  *     {@code ChunkMap.TrackedEntity}, and removal;</li>
@@ -93,8 +95,12 @@ import java.util.UUID;
 public final class RemoteViewTracker {
     public static final RemoteViewTracker INSTANCE = new RemoteViewTracker();
 
-    /** Chunks sent to one viewer per tick. Provisional (D08). */
-    public static final int CHUNKS_PER_TICK = 8;
+    /** Chunks sent in full to one viewer per tick at most, whatever the byte budget. Provisional (D08). */
+    public static final int CHUNKS_PER_TICK = 32;
+    /** Copy orders to one viewer per tick; each costs the client a local copy. Provisional (D08). */
+    public static final int COPIES_PER_TICK = 32;
+    /** Chunk bytes after which a batch is flushed, well under the payload limit. */
+    static final int MAX_BATCH_BYTES = 512 * 1024;
     /** Ticks between entity range checks. */
     static final int ENTITY_SCAN_INTERVAL = 5;
     /** Entities paired with one viewer at most. */
@@ -118,12 +124,14 @@ public final class RemoteViewTracker {
         private ChunkPos ticketCenter;
         private final LongSet chunks = new LongOpenHashSet();
         private final LongSet plotChunks = new LongOpenHashSet();
+        /** Chunks the client could not copy from its own level: always sent in full. */
+        private final LongSet noCopy = new LongOpenHashSet();
         /** Tracked sublevels: id to plot coordinate. */
         private final Map<UUID, Long> sublevels = new LinkedHashMap<>();
         private final Map<UUID, BoundingBox3i> bounds = new HashMap<>();
         private final IntSet entities = new IntOpenHashSet();
         private final List<RemoteBatchPayload.Message> pending = new ArrayList<>();
-        private int chunkMessages;
+        private int pendingBytes;
         private long lastTimeSync = Long.MIN_VALUE;
 
         private Viewer(UUID session, ServerPlayer player, ResourceKey<Level> dimension, Vec3 camera, int radius,
@@ -184,6 +192,22 @@ public final class RemoteViewTracker {
 
     public boolean isOpen(UUID session) {
         return viewers.containsKey(session);
+    }
+
+    /**
+     * The client of {@code player} could not copy these chunks from its own level: they are forgotten and sent in
+     * full from the next tick. Requests for a session of another player are ignored.
+     */
+    public void resend(UUID session, ServerPlayer player, long[] chunks) {
+        Viewer viewer = viewers.get(session);
+        if (viewer == null || viewer.player != player) {
+            return;
+        }
+        for (long chunk : chunks) {
+            if (viewer.chunks.remove(chunk)) {
+                viewer.noCopy.add(chunk);
+            }
+        }
     }
 
     /** Diagnostics: world chunks sent to a session and still in range. */
@@ -341,9 +365,16 @@ public final class RemoteViewTracker {
             queue(viewer, new ClientboundForgetLevelChunkPacket(new ChunkPos(packed)));
             return true;
         });
+        viewer.noCopy.removeIf(packed -> !viewer.chunks.contains(packed) && outside(packed, center, viewer.radius + 1));
+        boolean sameLevel = viewer.player.level().dimension() == viewer.dimension;
+        int budget = LoadingConfig.fpvBytesPerTick();
+        int bytes = 0;
         int sent = 0;
+        int copies = 0;
         for (ChunkPos pos : RemoteViewOrder.closestFirst(center, viewer.radius)) {
-            if (sent >= CHUNKS_PER_TICK) {
+            boolean canSend = sent < CHUNKS_PER_TICK && bytes < budget;
+            boolean canCopy = sameLevel && copies < COPIES_PER_TICK;
+            if (!canSend && !canCopy) {
                 break;
             }
             long packed = pos.toLong();
@@ -354,11 +385,52 @@ public final class RemoteViewTracker {
             if (chunk == null) {
                 continue;
             }
-            queue(viewer, chunk.getAuxLightManager(pos).sendLightDataTo(
-                    new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null)));
+            if (sameLevel && !viewer.noCopy.contains(packed) && heldByClient(viewer.player, pos)) {
+                if (canCopy) {
+                    viewer.pending.add(new RemoteBatchPayload.CopyChunk(packed));
+                    viewer.chunks.add(packed);
+                    copies++;
+                }
+                continue;
+            }
+            if (!canSend) {
+                continue;
+            }
+            ClientboundLevelChunkWithLightPacket packet =
+                    new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
+            int size = size(packet);
+            bytes += size;
+            viewer.pendingBytes += size;
+            queue(viewer, chunk.getAuxLightManager(pos).sendLightDataTo(packet));
             viewer.chunks.add(packed);
             sent++;
         }
+    }
+
+    private static boolean outside(long packed, ChunkPos center, int radius) {
+        return Math.max(Math.abs(ChunkPos.getX(packed) - center.x), Math.abs(ChunkPos.getZ(packed) - center.z)) > radius;
+    }
+
+    /**
+     * Whether the player's own client holds this chunk: the same test vanilla uses to decide who receives a
+     * chunk's block updates ({@code ChunkMap.isChunkTracked}). The chunk was sent on the same connection
+     * before any copy order can be, so it is there when the order arrives, unless the client dropped it.
+     */
+    private static boolean heldByClient(ServerPlayer player, ChunkPos pos) {
+        return player.connection != null && player.getChunkTrackingView().contains(pos.x, pos.z)
+                && !player.connection.chunkSender.isPending(pos.toLong());
+    }
+
+    /** Uncompressed size of a chunk packet, close enough to pace the stream. */
+    private static int size(ClientboundLevelChunkWithLightPacket packet) {
+        int size = packet.getChunkData().getReadBuffer().readableBytes();
+        for (byte[] layer : packet.getLightData().getSkyUpdates()) {
+            size += layer.length;
+        }
+        for (byte[] layer : packet.getLightData().getBlockUpdates()) {
+            size += layer.length;
+        }
+        return size;
     }
 
     /* Sublevels. */
@@ -565,11 +637,8 @@ public final class RemoteViewTracker {
             return;
         }
         viewer.pending.add(new RemoteBatchPayload.Vanilla((Packet<? super ClientGamePacketListener>) packet));
-        if (packet instanceof ClientboundLevelChunkWithLightPacket) {
-            // Chunks are large: each one closes its batch, so no payload carries more than one.
-            viewer.chunkMessages++;
-            flush(viewer);
-        } else if (viewer.pending.size() >= MAX_BATCH) {
+        // Chunks are large: a batch carries several, up to a size well under the payload limit.
+        if (viewer.pendingBytes >= MAX_BATCH_BYTES || viewer.pending.size() >= MAX_BATCH) {
             flush(viewer);
         }
     }
@@ -588,6 +657,7 @@ public final class RemoteViewTracker {
         }
         RemoteBatchPayload batch = new RemoteBatchPayload(viewer.session, viewer.pending);
         viewer.pending.clear();
+        viewer.pendingBytes = 0;
         PacketDistributor.sendToPlayer(viewer.player, batch);
     }
 }

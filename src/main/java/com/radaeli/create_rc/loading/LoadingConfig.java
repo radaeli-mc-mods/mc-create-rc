@@ -26,6 +26,7 @@ public final class LoadingConfig {
     private static final ModConfigSpec.IntValue LOAD_TIMEOUT_TICKS;
     private static final ModConfigSpec.IntValue FPV_VIEW_DISTANCE;
     private static final ModConfigSpec.IntValue MAX_FPV_SESSIONS;
+    private static final ModConfigSpec.IntValue FPV_BYTES_PER_TICK;
     private static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
 
     static {
@@ -59,6 +60,9 @@ public final class LoadingConfig {
                 .defineInRange("viewDistance", 8, 2, 32);
         MAX_FPV_SESSIONS = builder.comment("Simultaneous FPV sessions on the server.")
                 .defineInRange("maxSessions", 16, 0, 256);
+        FPV_BYTES_PER_TICK = builder.comment("Chunk data, in bytes before compression, sent to one FPV viewer per tick.",
+                        "Chunks the viewer's own client already holds are copied there and do not count.")
+                .defineInRange("bytesPerTick", 262144, 16384, 8388608);
         builder.pop();
         DEBUG_LOGGING = builder.comment("Logs every loading and streaming decision.").define("debugLogging", false);
         SPEC = builder.build();
@@ -113,6 +117,10 @@ public final class LoadingConfig {
 
     public static int fpvViewDistance() {
         return read("fpvViewDistance", FPV_VIEW_DISTANCE::get, 8);
+    }
+
+    public static int fpvBytesPerTick() {
+        return read("fpvBytesPerTick", FPV_BYTES_PER_TICK::get, 262144);
     }
 
     public static int maxFpvSessions() {

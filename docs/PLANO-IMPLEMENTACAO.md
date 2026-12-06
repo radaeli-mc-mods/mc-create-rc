@@ -224,6 +224,7 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 - [ ] Fazer listener ambiental acompanhar câmera e dimensão remotas; preservar feedback sonoro de dano do corpo e restaurar áudio ao sair.
 - [ ] Implementar HUD com câmera atual/total, velocidade física, altitude, latência, qualidade real da conexão, estado e conexão de controller quando aplicável.
 - [ ] Definir semântica de cada indicador a partir de dados reais; telemetria em cadência própria, sem sincronização por frame ou interferência artificial.
+- [ ] Enhancement: tela de "sinal conectando" enquanto a câmera remota não está pronta (chunk da lente ou sublevel ainda não chegou), em vez de manter a visão do jogador. Só cobre a espera real de conexão; não simula degradação de sinal, para não contrariar a regra de interferência artificial acima.
 - [ ] Tratar câmera destruída/removida: selecionar alternativa válida ou restaurar perspectiva se não houver câmera, preservando pilotagem independente.
 - [ ] Exercitar instalação estática já carregada e encerramento quando perder disponibilidade.
 

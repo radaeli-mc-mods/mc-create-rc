@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.mojang.blaze3d.platform.Window;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
@@ -10,21 +11,29 @@ import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.network.tcp.SableTCPPacket;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
@@ -42,12 +51,24 @@ import java.util.UUID;
  *     <li>The remote context is a second {@link ClientLevel} with its own {@link LevelRenderer}, in the camera's
  *     dimension. The player's own level keeps receiving and applying its normal packets and keeps ticking, so
  *     the world around the body stays up to date (PRD 11.3).</li>
+ *     <li>The remote renderer works within the streamed radius: its section grid, fog and view scale use that
+ *     radius when the player's own render distance is larger (see {@link #clampRenderDistance}).</li>
+ *     <li>The remote renderer outlives the views: it is built once, ahead of time while FPV Goggles are worn,
+ *     and only its level changes from one view to the next. Building one loads shaders, which would otherwise
+ *     stall every switch to the camera. Between views it holds no level, so no chunk stays in memory.</li>
  *     <li>Remote packets ({@link RemoteBatchPayload}) are applied to the remote level by pointing the connection
  *     and {@code Minecraft.level} at it for the duration of the batch. Sable payloads are handled through a
- *     packet context whose level is the remote level.</li>
- *     <li>While rendering, {@code Minecraft.level} and {@code Minecraft.levelRenderer} are swapped for the frame
- *     only, and the main camera takes the remote camera's pose at the end of its setup. The player entity is
- *     never moved (PRD 11.2). Everything is restored in a {@code finally}.</li>
+ *     packet context whose level is the remote level. A chunk the player's own level already holds arrives as
+ *     a copy order and is copied locally instead of travelling again; if the copy fails, the server is asked
+ *     to send it.</li>
+ *     <li>Light from those chunks is applied a little at a time, as vanilla does, by the remote level's own tick
+ *     and frames, with the connection pointed at the remote level (the queued light tasks read it).</li>
+ *     <li>Both renderers share the game's pool of section compile buffers; while the view is open, the player's
+ *     own renderer still uploads what it finished compiling, so it hands its buffers back to the pool (see
+ *     {@link #releaseMainCompileBuffers}).</li>
+ *     <li>While rendering, {@code Minecraft.level}, the connection's level and {@code Minecraft.levelRenderer}
+ *     are swapped for the frame only, and the main camera takes the remote camera's pose at the end of its
+ *     setup. The player entity is never moved (PRD 11.2). Everything is restored in a {@code finally}.</li>
  * </ul>
  *
  * <p>Until the camera's chunk (and, for a camera on a sublevel, the sublevel) has arrived, the normal view is
@@ -59,27 +80,32 @@ public final class RemoteView {
     private static final class Active {
         private final UUID session;
         private final ClientLevel level;
-        private final LevelRenderer renderer;
         private final RemotePacketContext context;
         private FpvPayloads.CameraView camera;
         private boolean warned;
 
-        private Active(UUID session, ClientLevel level, LevelRenderer renderer, FpvPayloads.CameraView camera) {
+        private Active(UUID session, ClientLevel level, FpvPayloads.CameraView camera) {
             this.session = session;
             this.level = level;
-            this.renderer = renderer;
             this.context = new RemotePacketContext(level);
             this.camera = camera;
         }
     }
 
     /** What a frame swapped, to put it back. */
-    private record Swap(@Nullable ClientLevel level, LevelRenderer renderer, @Nullable HitResult hit,
-                        @Nullable Entity picked) {
+    private record Swap(@Nullable ClientLevel level, @Nullable ClientLevel listening, LevelRenderer renderer,
+                        @Nullable HitResult hit, @Nullable Entity picked) {
     }
 
     @Nullable
     private static Active active;
+    /** The remote renderer, kept between views; {@code null} until first needed or warmed. */
+    @Nullable
+    private static LevelRenderer renderer;
+    /** Radius, in chunks, the server streams to the open view; the remote renderer never reaches further. */
+    private static int viewRadius = 2;
+    private static int rendererWidth;
+    private static int rendererHeight;
     @Nullable
     private static Swap swap;
     /** The player turned the view off; starts already on their way are not shown until the server confirms. */
@@ -98,6 +124,11 @@ public final class RemoteView {
         return swap != null;
     }
 
+    /** Whether the remote renderer has been built, so that opening a view costs no shader loading. */
+    public static boolean isWarm() {
+        return renderer != null;
+    }
+
     @Nullable
     public static UUID session() {
         Active current = active;
@@ -107,6 +138,64 @@ public final class RemoteView {
     public static float fov() {
         Active current = active;
         return current == null ? 70.0F : current.camera.fov();
+    }
+
+    /* The renderer. */
+
+    /** Whether {@code levelRenderer} is the remote one (not the player's own). */
+    public static boolean isRemoteRenderer(Object levelRenderer) {
+        return levelRenderer != null && levelRenderer == renderer;
+    }
+
+    /**
+     * The render distance the remote view works with: the player's own, but never past the streamed radius.
+     * Sizing the remote section grid by the player's setting (up to 32 chunks: some 100 000 sections, each with
+     * its GPU buffers) cost seconds and gigabytes for chunks that never arrive.
+     */
+    public static int clampRenderDistance(int renderDistance) {
+        return Math.min(renderDistance, viewRadius);
+    }
+
+    /** Builds the remote renderer ahead of the first view. Does nothing when it already exists. */
+    public static void prewarm() {
+        renderer(Minecraft.getInstance());
+    }
+
+    private static LevelRenderer renderer(Minecraft minecraft) {
+        LevelRenderer current = renderer;
+        if (current == null) {
+            current = new LevelRenderer(minecraft, minecraft.getEntityRenderDispatcher(),
+                    minecraft.getBlockEntityRenderDispatcher(), minecraft.renderBuffers());
+            current.onResourceManagerReload(minecraft.getResourceManager());
+            Window window = minecraft.getWindow();
+            rendererWidth = window.getWidth();
+            rendererHeight = window.getHeight();
+            renderer = current;
+            LOGGER.debug("Remote renderer built");
+        }
+        return current;
+    }
+
+    /** Resources were reloaded: the kept renderer reloads its shaders as the main one does. */
+    public static void onResourcesReloaded(ResourceManager resources) {
+        LevelRenderer current = renderer;
+        if (current != null) {
+            current.onResourceManagerReload(resources);
+        }
+    }
+
+    /** Leaving the server: the view and the kept renderer go. */
+    public static void release() {
+        discard();
+        LevelRenderer current = renderer;
+        renderer = null;
+        if (current != null) {
+            try {
+                current.close();
+            } catch (RuntimeException failure) {
+                LOGGER.warn("The remote renderer did not close cleanly", failure);
+            }
+        }
     }
 
     /* Payloads. */
@@ -126,13 +215,13 @@ public final class RemoteView {
                 .getHolderOrThrow(start.dimensionType());
         ClientLevel.ClientLevelData data = new ClientLevel.ClientLevelData(physical.getDifficulty(),
                 physical.getLevelData().isHardcore(), false);
-        LevelRenderer renderer = new LevelRenderer(minecraft, minecraft.getEntityRenderDispatcher(),
-                minecraft.getBlockEntityRenderDispatcher(), minecraft.renderBuffers());
-        renderer.onResourceManagerReload(minecraft.getResourceManager());
+        LevelRenderer levelRenderer = renderer(minecraft);
+        // Set before the level, whose installation sizes the section grid from it.
+        viewRadius = Math.max(2, start.radius());
         ClientLevel level = new ClientLevel(connection, data, start.dimension(), type, start.radius(), start.radius(),
-                minecraft::getProfiler, renderer, false, start.seedHash());
-        renderer.setLevel(level);
-        active = new Active(start.session(), level, renderer, start.camera());
+                minecraft::getProfiler, levelRenderer, false, start.seedHash());
+        levelRenderer.setLevel(level);
+        active = new Active(start.session(), level, start.camera());
         LOGGER.debug("Remote view {} opened in {}", start.session(), start.dimension().location());
     }
 
@@ -164,12 +253,13 @@ public final class RemoteView {
         }
         ClientLevel physical = minecraft.level;
         ClientLevel listening = connection.getLevel();
+        LongList missing = new LongArrayList();
         ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
         minecraft.level = current.level;
         try {
             for (RemoteBatchPayload.Message message : batch.messages()) {
                 try {
-                    handle(connection, current, message);
+                    handle(connection, physical, current, message, missing);
                 } catch (RuntimeException failure) {
                     if (!current.warned) {
                         current.warned = true;
@@ -177,17 +267,17 @@ public final class RemoteView {
                     }
                 }
             }
-            // Light updates are queued by the chunk handlers and read the connection's level when they run.
-            while (!current.level.isLightUpdateQueueEmpty()) {
-                current.level.pollLightUpdates();
-            }
         } finally {
             ((ClientPacketListenerAccessor) connection).createRc$setLevel(listening);
             minecraft.level = physical;
         }
+        if (!missing.isEmpty()) {
+            PacketDistributor.sendToServer(new FpvPayloads.ChunksMissing(current.session, missing.toLongArray()));
+        }
     }
 
-    private static void handle(ClientPacketListener connection, Active current, RemoteBatchPayload.Message message) {
+    private static void handle(ClientPacketListener connection, @Nullable ClientLevel physical, Active current,
+                               RemoteBatchPayload.Message message, LongList missing) {
         switch (message) {
             case RemoteBatchPayload.Vanilla vanilla -> {
                 @SuppressWarnings("unchecked")
@@ -199,23 +289,61 @@ public final class RemoteView {
                     packet.handle(current.context);
                 }
             }
+            case RemoteBatchPayload.CopyChunk copy -> {
+                if (!copyChunk(connection, physical, current, copy.chunk())) {
+                    missing.add(copy.chunk());
+                }
+            }
         }
+    }
+
+    /**
+     * Copies a chunk of the player's own level into the remote level, through the same packet the server would
+     * have sent, so that the remote copy is independent of the original. Returns whether it worked.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean copyChunk(ClientPacketListener connection, @Nullable ClientLevel physical, Active current,
+                                     long chunk) {
+        if (physical == null || physical.dimension() != current.level.dimension()) {
+            return false;
+        }
+        int x = ChunkPos.getX(chunk);
+        int z = ChunkPos.getZ(chunk);
+        LevelChunk source = physical.getChunkSource().getChunkNow(x, z);
+        if (source == null) {
+            return false;
+        }
+        Packet<?> packet;
+        try {
+            packet = source.getAuxLightManager(source.getPos()).sendLightDataTo(
+                    new ClientboundLevelChunkWithLightPacket(source, physical.getLightEngine(), null, null));
+        } catch (RuntimeException failure) {
+            // A block entity that cannot describe itself on the client: the server sends the chunk instead.
+            LOGGER.debug("Chunk {}, {} could not be copied locally", x, z, failure);
+            return false;
+        }
+        ((Packet<ClientGamePacketListener>) packet).handle(connection);
+        return true;
     }
 
     /* Ticking. */
 
-    /** Advances the remote level: entities, time, Sable's sublevels and their interpolation. */
+    /** Advances the remote level: entities, time, light, Sable's sublevels and their interpolation. */
     public static void tick() {
         Active current = active;
         Minecraft minecraft = Minecraft.getInstance();
         if (current == null) {
             return;
         }
-        if (minecraft.level == null || minecraft.getConnection() == null) {
+        ClientPacketListener connection = minecraft.getConnection();
+        if (minecraft.level == null || connection == null) {
             discard();
             return;
         }
+        releaseMainCompileBuffers(minecraft);
         ClientLevel physical = minecraft.level;
+        ClientLevel listening = connection.getLevel();
+        ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
         minecraft.level = current.level;
         try {
             current.level.tickEntities();
@@ -224,13 +352,19 @@ public final class RemoteView {
             if (container != null) {
                 container.tick();
             }
-            current.renderer.tick();
+            // A share of the queued light, as each frame does; keeps it moving while the view is not shown yet.
+            current.level.pollLightUpdates();
+            LevelRenderer levelRenderer = renderer;
+            if (levelRenderer != null) {
+                levelRenderer.tick();
+            }
         } catch (RuntimeException failure) {
             if (!current.warned) {
                 current.warned = true;
                 LOGGER.warn("The remote level failed to tick", failure);
             }
         } finally {
+            ((ClientPacketListenerAccessor) connection).createRc$setLevel(listening);
             minecraft.level = physical;
         }
     }
@@ -243,14 +377,47 @@ public final class RemoteView {
      */
     public static boolean beginRender() {
         Active current = active;
+        LevelRenderer levelRenderer = renderer;
         Minecraft minecraft = Minecraft.getInstance();
-        if (current == null || swap != null || minecraft.level == null || pose(current, 0.0F) == null) {
+        ClientPacketListener connection = minecraft.getConnection();
+        if (current == null || levelRenderer == null || swap != null || minecraft.level == null || connection == null
+                || pose(current, 0.0F) == null) {
             return false;
         }
-        swap = new Swap(minecraft.level, minecraft.levelRenderer, minecraft.hitResult, minecraft.crosshairPickEntity);
+        releaseMainCompileBuffers(minecraft);
+        Window window = minecraft.getWindow();
+        if (window.getWidth() != rendererWidth || window.getHeight() != rendererHeight) {
+            rendererWidth = window.getWidth();
+            rendererHeight = window.getHeight();
+            levelRenderer.resize(rendererWidth, rendererHeight);
+        }
+        swap = new Swap(minecraft.level, connection.getLevel(), minecraft.levelRenderer, minecraft.hitResult,
+                minecraft.crosshairPickEntity);
         minecraft.level = current.level;
-        ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(current.renderer);
+        // The frame polls the level's queued light, whose tasks read the connection's level.
+        ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
+        ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(levelRenderer);
         return true;
+    }
+
+    /**
+     * Both renderers compile sections with buffer packs from the one pool in {@code Minecraft.renderBuffers()}
+     * (one pack per processor). A pack goes back to the pool only once its result has been uploaded, and a
+     * renderer uploads only while it renders. The player's own renderer does not render while the remote view
+     * is shown, so the compiles it had in flight would keep their packs for as long as the view lasts, and the
+     * remote renderer would be left with none: only the sections next to the lens (compiled synchronously)
+     * would ever appear. Its finished results are uploaded here instead, which frees their packs. Must be
+     * called while {@code Minecraft.levelRenderer} is the player's own.
+     */
+    private static void releaseMainCompileBuffers(Minecraft minecraft) {
+        LevelRenderer main = minecraft.levelRenderer;
+        if (main == renderer) {
+            return;
+        }
+        SectionRenderDispatcher dispatcher = main.getSectionRenderDispatcher();
+        if (dispatcher != null) {
+            dispatcher.uploadAllPendingUploads();
+        }
     }
 
     public static void endRender() {
@@ -260,6 +427,10 @@ public final class RemoteView {
         }
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.level = previous.level();
+        ClientPacketListener connection = minecraft.getConnection();
+        if (connection != null) {
+            ((ClientPacketListenerAccessor) connection).createRc$setLevel(previous.listening());
+        }
         ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(previous.renderer());
         // Picking ran against the remote level for this frame; the player's own target is restored.
         minecraft.hitResult = previous.hit();
@@ -320,7 +491,10 @@ public final class RemoteView {
         cancelled = false;
     }
 
-    /** Closes the remote context and releases everything it held. Safe to call at any time. */
+    /**
+     * Closes the remote view and releases its level. The renderer is kept, without a level, for the next view.
+     * Safe to call at any time.
+     */
     public static void discard() {
         Active current = active;
         active = null;
@@ -330,11 +504,15 @@ public final class RemoteView {
         if (swap != null) {
             endRender();
         }
-        try {
-            current.renderer.setLevel(null);
-            current.renderer.close();
-        } catch (RuntimeException failure) {
-            LOGGER.warn("The remote renderer did not close cleanly", failure);
+        LevelRenderer levelRenderer = renderer;
+        if (levelRenderer != null) {
+            try {
+                levelRenderer.setLevel(null);
+            } catch (RuntimeException failure) {
+                // A renderer in a bad state is not kept: the next view builds a new one.
+                LOGGER.warn("The remote renderer did not release its level cleanly", failure);
+                renderer = null;
+            }
         }
         NeoForge.EVENT_BUS.post(new LevelEvent.Unload(current.level));
         LOGGER.debug("Remote view {} closed", current.session);

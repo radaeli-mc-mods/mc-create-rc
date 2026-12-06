@@ -120,6 +120,29 @@ public final class FpvPayloads {
     }
 
     /**
+     * Client to server: chunks the server told the client to copy from the player's own level that it could not
+     * copy (gone from there, or not describable on the client). The server sends them in full instead.
+     *
+     * @param chunks packed {@code ChunkPos} values
+     */
+    public record ChunksMissing(UUID session, long[] chunks) implements CustomPacketPayload {
+        /** More than any streamed radius can hold; a longer list is refused when decoded. */
+        public static final int MAX_CHUNKS = 65 * 65;
+        public static final Type<ChunksMissing> TYPE = new Type<>(id("fpv_chunks_missing"));
+        public static final StreamCodec<FriendlyByteBuf, ChunksMissing> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeUUID(value.session());
+                    buf.writeLongArray(value.chunks());
+                },
+                buf -> new ChunksMissing(buf.readUUID(), buf.readLongArray(null, MAX_CHUNKS)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * Client to server: the player is still watching (heartbeat), asks to stop, or pressed the FPV key (toggle).
      * Carries no identity: the server reads the goggles and the binding itself.
      */
