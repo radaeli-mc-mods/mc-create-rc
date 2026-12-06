@@ -81,12 +81,16 @@ public final class LoadingTests {
                 .thenWaitUntil(() -> check(session[0].state() == SessionState.ACTIVE,
                         "waiting for the sublevel to load; the pilot is " + session[0].state()
                                 + ", the loader " + LoadingService.loader().state(installed[0].sublevelId())))
+                .thenExecute(() -> check(!RemoteSignalRouter.INSTANCE.isBound(session[0].id()),
+                        "an ACTIVE pilot without FPV is routed"))
+                // The FPV view is what extends the controller's range to the installation.
+                .thenWaitUntil(() -> PilotScene.awaitView(server, pilot, rig.rcuId()))
                 .thenExecute(() -> {
                     check(loaded(level, installed[0]), "ACTIVE, yet the sublevel is not loaded");
                     check(LoadingService.loader().state(installed[0].sublevelId()) == SublevelLoader.State.LOADED,
                             "the loader is " + LoadingService.loader().state(installed[0].sublevelId()));
                     check(LoadingService.loader().forceTicketCount() == 1, "no force ticket on the loaded sublevel");
-                    check(RemoteSignalRouter.INSTANCE.isBound(session[0].id()), "an ACTIVE pilot is not routed");
+                    check(RemoteSignalRouter.INSTANCE.isBound(session[0].id()), "an ACTIVE pilot in FPV is not routed");
                     check(!routedWhileWaiting[0], "inputs were routed while the session was not ACTIVE");
                     holding.start(pilot, 0);
                 })

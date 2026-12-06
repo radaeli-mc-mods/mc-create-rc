@@ -207,3 +207,16 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-6.md`). 
 - Curios não é suportado; só o slot de capacete vanilla.
 - O mouse continua girando o corpo durante o FPV (a câmera não segue o mouse, como pede o PRD 10.3); travar a rotação do corpo não foi feito.
 - Sem HUD (fase 7).
+
+## Alcance dos links remotos
+
+Implementado e aguardando validação em jogo (ver `docs/VALIDACAO-ALCANCE.md`). O modelo puro está em `range/LinkRange` e `range/ReachRules`, o lado do jogo em `range/RemoteReach`, a correção do input preso em `control/ReleaseRepair`, e o HUD provisório em `client/fpv/ReachHud`.
+
+| ID | Decisão | Base |
+|---|---|---|
+| R-01 | O alcance estendido só existe enquanto o piloto tem uma sessão FPV `ACTIVE` na mesma instalação que pilota. Sem FPV, o controller tem só o alcance nativo do Create (com a projeção do Sable, F3-11), como qualquer controller. Substitui o comportamento da fase 3, em que todo piloto ativo era roteado. | Pedido do usuário (2026-12-06) |
+| R-02 | Base reutilizável: `LinkRange` é nenhum, N blocos ou ilimitado. Só ilimitado atravessa dimensões; N blocos é distância euclidiana na mesma dimensão. `ReachRules.extension` dá o alcance do setup (FPV + equipamento) e `routes` decide se a posição é alcançada. Hoje todo equipamento dá ilimitado (`RemoteReach.equipmentRange`); o futuro controle remoto dedicado entra ali. | PRD 5.3–5.6, 994; pedido do usuário |
+| R-03 | A rota é reavaliada a cada tick em `PilotLink.check` e na hora em que uma sessão FPV do jogador muda de estado. Sair do alcance (fechar o FPV, ou ficar longe demais num alcance em blocos) desvincula a sessão do roteador, que recalcula os receptores no mesmo tick: o input remoto não fica para trás. | Pedido do usuário |
+| R-04 | Input preso no alcance nativo: o Create, ao soltar ou expirar um input de controller, só atualiza os receptores dentro do alcance de onde o botão foi apertado. Um receptor que estava perto e saiu desse alcance com o botão apertado (veículo voando para longe) ficava em 15 para sempre. `ReleaseRepair` recalcula esses receptores a partir da própria posição logo depois da remoção (mixin em `LinkedControllerServerHandler.tick`). Os alcances continuam os do Create. | Bug relatado (2026-12-06) |
+| R-05 | HUD provisório nos óculos (canto superior esquerdo): distância até o RCU, alcance do setup e se o link estendido está ativo. O servidor manda `ReachStatus` a cada 5 ticks para quem observa uma instalação ou usa óculos vinculados. É ajuda de depuração e será substituído pelo HUD da fase 7. | Pedido do usuário |
+| R-06 | Diagnóstico provisório: o HUD conta os receptores no sublevel do RCU e os de outros sublevels a até 64 blocos, e o log `create_rc.range` registra cada vez que o link estendido de um piloto liga ou desliga, com o motivo. Serve para separar no jogo real uma falha de carregamento de receptores fora do sublevel do RCU (que o alcance estendido não atinge, PRD 5.4). | Relato do usuário (2026-12-06) |

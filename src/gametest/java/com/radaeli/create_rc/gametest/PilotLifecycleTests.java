@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.gametest;
 
 import com.radaeli.create_rc.control.RemoteSignalRouter;
+import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.pilot.PilotActivity;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.rcu.RcuRegistry;
@@ -53,6 +54,7 @@ public final class PilotLifecycleTests {
                     session[0] = PilotScene.startPilot(server, pilot, rig.rcuId());
                     holding.start(pilot, 0);
                 })
+                .thenWaitUntil(() -> PilotScene.awaitView(server, pilot, rig.rcuId()))
                 // Activation waits until the installation is ready, which may take a sweep after assembly.
                 .thenWaitUntil(() -> expectSignal("remote input while piloting", 15,
                         receivedAt(installed[0], level, rig.inside())))
@@ -117,6 +119,7 @@ public final class PilotLifecycleTests {
             holding.tick(helper.getTick());
             if (beating[0] && helper.getTick() % 10 == 0) {
                 PilotActivity.heartbeat(server, pilot);
+                FpvService.heartbeat(server, pilot);
             }
         });
 
@@ -125,6 +128,7 @@ public final class PilotLifecycleTests {
                     session[0] = PilotScene.startPilot(server, pilot, rig.rcuId());
                     holding.start(pilot, 0);
                 })
+                .thenWaitUntil(() -> PilotScene.awaitView(server, pilot, rig.rcuId()))
                 .thenExecuteAfter(10, () -> beating[0] = true)
                 .thenExecuteAfter(120, () -> {
                     check(session[0].state() == SessionState.ACTIVE,
@@ -301,6 +305,7 @@ public final class PilotLifecycleTests {
                     session[0] = PilotScene.startPilot(server, pilot, rig.rcuId());
                     holding.start(pilot, 0);
                 })
+                .thenWaitUntil(() -> PilotScene.awaitView(server, pilot, rig.rcuId()))
                 .thenWaitUntil(() -> expectSignal("input before the revocation", 15,
                         receivedAt(installed[0], level, rig.inside())))
                 .thenExecute(() -> RcuRegistry.applyAccess(server,

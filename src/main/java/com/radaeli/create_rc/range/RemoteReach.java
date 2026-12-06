@@ -1,0 +1,217 @@
+package com.radaeli.create_rc.range;
+
+import com.radaeli.create_rc.control.RemoteSignalRouter;
+import com.radaeli.create_rc.fpv.FpvService;
+import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
+import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import com.radaeli.create_rc.permissions.PermissionService;
+import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.session.Session;
+import com.radaeli.create_rc.session.SessionRegistry;
+import com.radaeli.create_rc.session.SessionState;
+import com.simibubi.create.Create;
+import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
+import com.simibubi.create.infrastructure.config.AllConfigs;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The range of remote links in the game: what the player's setup gives ({@link ReachRules}), where the
+ * installation is, and the temporary goggles readout of both.
+ *
+ * <p>Server thread only.
+ */
+public final class RemoteReach {
+    /** Ticks between two readouts sent to the goggles. */
+    static final int STATUS_INTERVAL_TICKS = 5;
+
+    /** Players that were last sent a visible readout, so the next empty one hides it once. */
+    private static final Set<UUID> SHOWING = new HashSet<>();
+
+    private RemoteReach() {
+    }
+
+    /**
+     * The range the player's equipment gives an extended link. Every setup is unlimited for now; a dedicated
+     * remote controller will bring its own range here.
+     */
+    public static LinkRange equipmentRange(ServerPlayer player) {
+        return LinkRange.UNLIMITED;
+    }
+
+    /** What the player brings to a link with {@code rcuId}. */
+    public static ReachRules.Setup setupOf(ServerPlayer player, UUID rcuId) {
+        return new ReachRules.Setup(FpvService.isObserving(player.getUUID(), rcuId), equipmentRange(player));
+    }
+
+    /** Whether the pilot's inputs reach the installation through the extension right now. */
+    public static boolean routes(MinecraftServer server, ServerPlayer player, UUID rcuId) {
+        ReachRules.Setup setup = setupOf(player, rcuId);
+        if (ReachRules.extension(setup).isNone()) {
+            return false;
+        }
+        return positionOf(server, player, rcuId).map(position -> ReachRules.routes(setup, position)).orElse(false);
+    }
+
+    /** Where the installation is from the player's point of view; empty when its pose is not known. */
+    public static Optional<ReachRules.Position> positionOf(MinecraftServer server, ServerPlayer player, UUID rcuId) {
+        return PermissionService.entry(server, rcuId).flatMap(entry -> {
+            ServerLevel level = RcuRegistry.levelOf(server, entry);
+            if (level == null) {
+                return Optional.empty();
+            }
+            if (!level.dimension().equals(player.level().dimension())) {
+                return Optional.of(ReachRules.Position.ELSEWHERE);
+            }
+            return worldPosition(level, entry)
+                    .map(pos -> new ReachRules.Position(true, pos.distanceTo(player.position())));
+        });
+    }
+
+    /** Create's own link range, the one that applies without the extension. */
+    public static int nativeRange() {
+        return AllConfigs.server().logistics.linkRange.get();
+    }
+
+    /** The centre of the RCU in the world: through its sublevel's pose, or the block itself when static. */
+    private static Optional<Vec3> worldPosition(ServerLevel level, RcuEntry entry) {
+        BlockPos pos = RcuRegistry.blockPosOf(entry);
+        Vec3 centre = Vec3.atCenterOf(pos);
+        if (entry.sublevelId() == null) {
+            return Optional.of(centre);
+        }
+        if (SubLevelContainer.getContainer(level).getSubLevel(entry.sublevelId()) instanceof ServerSubLevel subLevel) {
+            return Optional.of(subLevel.logicalPose().transformPosition(centre));
+        }
+        return Optional.empty();
+    }
+
+    /* Temporary goggles readout (debug aid for the range work). */
+
+    public static void onServerTickPost(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (server.getTickCount() % STATUS_INTERVAL_TICKS != 0) {
+            return;
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            FpvPayloads.ReachStatus status = statusFor(server, player);
+            if (status != null) {
+                SHOWING.add(player.getUUID());
+                PacketDistributor.sendToPlayer(player, status);
+            } else if (SHOWING.remove(player.getUUID())) {
+                PacketDistributor.sendToPlayer(player, FpvPayloads.ReachStatus.HIDDEN);
+            }
+        }
+    }
+
+    public static void onServerStopping() {
+        SHOWING.clear();
+    }
+
+    /**
+     * The readout for a player who observes an installation or wears goggles bound to one; {@code null} for
+     * everyone else.
+     */
+    @Nullable
+    static FpvPayloads.ReachStatus statusFor(MinecraftServer server, ServerPlayer player) {
+        UUID rcuId = FpvService.observedRcu(player.getUUID()).orElseGet(() -> FpvGoggles.wornBinding(player));
+        if (rcuId == null) {
+            return null;
+        }
+        Optional<ReachRules.Position> position = positionOf(server, player, rcuId);
+        LinkRange extension = ReachRules.extension(setupOf(player, rcuId));
+        boolean routed = SessionRegistry.pilot().sessions().stream()
+                .anyMatch(session -> isPilotOf(session, player.getUUID(), rcuId)
+                        && RemoteSignalRouter.INSTANCE.isBound(session.id()));
+        int[] census = receiverCensus(server, rcuId);
+        return new FpvPayloads.ReachStatus(true,
+                position.map(found -> (float) found.distance()).orElse(-1f),
+                position.map(ReachRules.Position::sameDimension).orElse(true),
+                extension.encode(), nativeRange(), routed, census[0], census[1]);
+    }
+
+    /** How far from the installation a receiver on another sublevel still counts as part of the same craft. */
+    static final double NEARBY_SUBLEVEL_RANGE = 64;
+
+    /**
+     * Redstone Link receivers on the installation's sublevel, and on other sublevels near it. The extension only
+     * reaches the first group (PRD 5.4): a part mounted on its own sublevel (a bearing, a hinge) answers only
+     * within Create's native range. Debug aid for the range work.
+     */
+    static int[] receiverCensus(MinecraftServer server, UUID rcuId) {
+        int[] census = new int[2];
+        Optional<RcuEntry> found = PermissionService.entry(server, rcuId);
+        if (found.isEmpty() || found.get().sublevelId() == null) {
+            return census;
+        }
+        RcuEntry entry = found.get();
+        ServerLevel level = RcuRegistry.levelOf(server, entry);
+        Optional<Vec3> centre = level == null ? Optional.empty() : worldPosition(level, entry);
+        if (centre.isEmpty()) {
+            return census;
+        }
+        Set<IRedstoneLinkable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Set<IRedstoneLinkable> network : Create.REDSTONE_LINK_NETWORK_HANDLER.networksIn(level).values()) {
+            for (IRedstoneLinkable link : network) {
+                if (!link.isListening() || !seen.add(link)) {
+                    continue;
+                }
+                SubLevel containing = Sable.HELPER.getContaining(level, link.getLocation());
+                if (containing == null) {
+                    continue;
+                }
+                if (entry.sublevelId().equals(containing.getUniqueId())) {
+                    census[0]++;
+                } else if (containing.logicalPose().position().distance(centre.get().x, centre.get().y, centre.get().z)
+                        <= NEARBY_SUBLEVEL_RANGE) {
+                    census[1]++;
+                }
+            }
+        }
+        return census;
+    }
+
+    /** Why a pilot of {@code player} on {@code rcuId} is not routed now, or {@code null} when it is routable. */
+    @Nullable
+    public static String routeBlocker(MinecraftServer server, @Nullable ServerPlayer player, UUID rcuId) {
+        if (player == null) {
+            return "player unknown";
+        }
+        ReachRules.Setup setup = setupOf(player, rcuId);
+        if (!setup.fpvConnected()) {
+            return "no active FPV view of this installation";
+        }
+        Optional<ReachRules.Position> position = positionOf(server, player, rcuId);
+        if (position.isEmpty()) {
+            return "installation pose unknown";
+        }
+        if (!ReachRules.routes(setup, position.get())) {
+            return "out of range (" + ReachRules.extension(setup) + ", " + (int) position.get().distance() + " blocks)";
+        }
+        return null;
+    }
+
+    private static boolean isPilotOf(Session session, UUID player, UUID rcuId) {
+        return session.state() == SessionState.ACTIVE
+                && session.intent().playerId().equals(player)
+                && session.intent().rcuId().equals(rcuId);
+    }
+}

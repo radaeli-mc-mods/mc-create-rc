@@ -16,6 +16,7 @@ public final class RcuGameTestMod {
             event.register(RcuAccessCommandTests.class);
             event.register(RcuSessionTests.class);
             event.register(PilotRoutingTests.class);
+            event.register(PilotReachTests.class);
             event.register(PilotActivationTests.class);
             event.register(PilotLifecycleTests.class);
             event.register(PilotRedstoneTests.class);

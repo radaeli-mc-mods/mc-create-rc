@@ -12,6 +12,7 @@ import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.pairing.PairingHandler;
 import com.radaeli.create_rc.pilot.PilotLink;
 import com.radaeli.create_rc.pilot.PilotNetworking;
+import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuCommands;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.registry.ModContent;
@@ -47,6 +48,7 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(LoadingService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(FpvService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(FpvService::onContainerOpen);
+        NeoForge.EVENT_BUS.addListener(RemoteReach::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
@@ -80,6 +82,7 @@ public final class CreateRcMod {
         LoadingService.onServerStopping(event.getServer());
         FpvService.onServerStopping(event.getServer());
         CameraRegistry.onServerStopping();
+        RemoteReach.onServerStopping();
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {

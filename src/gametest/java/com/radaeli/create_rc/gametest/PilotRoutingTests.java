@@ -4,6 +4,7 @@ import com.radaeli.create_rc.pilot.PilotActivity;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.session.SessionService;
+import com.radaeli.create_rc.session.SessionState;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -79,6 +80,12 @@ public final class PilotRoutingTests {
                             "the pilot did not start");
                 })
                 // Activation waits until the installation is ready, which may take a tick after assembly.
+                .thenWaitUntil(() -> check(PilotScene.sessionOf(pilot).state() == SessionState.ACTIVE,
+                        "the pilot is not active yet"))
+                .thenExecuteAfter(5, () -> expectSignal("target, piloting without FPV", 0,
+                        PilotScene.receivedAt(installed[0], level, target.inside())))
+                // The FPV view is what extends the range.
+                .thenWaitUntil(() -> PilotScene.awaitView(server, pilot, target.rcuId()))
                 .thenWaitUntil(() -> expectSignal("target installation", 15,
                         PilotScene.receivedAt(installed[0], level, target.inside())))
                 .thenExecute(() -> {
@@ -123,6 +130,10 @@ public final class PilotRoutingTests {
                     PilotScene.startPilot(server, second, rig.rcuId());
                     holding.start(first, 0);
                     holding.start(second, 2);
+                })
+                .thenWaitUntil(() -> {
+                    PilotScene.awaitView(server, first, rig.rcuId());
+                    PilotScene.awaitView(server, second, rig.rcuId());
                 })
                 // Activation waits until the installation is ready, which may take a tick after assembly.
                 .thenWaitUntil(() -> expectSignal("both pilots pressing", 15,
@@ -179,6 +190,7 @@ public final class PilotRoutingTests {
                 })
                 .thenExecuteAfter(10, () -> check(PilotActivity.start(server, pilot) == SessionService.Outcome.OPENED,
                         "the pilot did not start across dimensions"))
+                .thenWaitUntil(() -> PilotScene.awaitView(server, pilot, target.rcuId()))
                 // Activation waits until the installation is ready, which may take a sweep after assembly.
                 .thenWaitUntil(() -> expectSignal("nether installation", 15,
                         PilotScene.receivedAt(installed[0], nether, target.inside())))

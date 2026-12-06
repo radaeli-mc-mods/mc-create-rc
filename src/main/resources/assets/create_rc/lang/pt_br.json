@@ -88,5 +88,14 @@
   "message.create_rc.fpv.reason.access_revoked": "acesso revogado",
   "message.create_rc.fpv.reason.timeout": "sem resposta",
   "message.create_rc.fpv.reason.destination_lost": "a instalação não foi encontrada",
-  "message.create_rc.fpv.reason.server_stopping": "servidor encerrando"
+  "message.create_rc.fpv.reason.server_stopping": "servidor encerrando",
+  "hud.create_rc.reach.distance": "Distância: %s blocos",
+  "hud.create_rc.reach.distance.elsewhere": "Distância: outra dimensão",
+  "hud.create_rc.reach.distance.unknown": "Distância: desconhecida",
+  "hud.create_rc.reach.range.native": "Alcance: nativo (%s blocos)",
+  "hud.create_rc.reach.range.unlimited": "Alcance: ilimitado",
+  "hud.create_rc.reach.range.blocks": "Alcance: %s blocos",
+  "hud.create_rc.reach.link.extended": "Link: estendido",
+  "hud.create_rc.reach.link.native": "Link: só nativo",
+  "hud.create_rc.reach.receivers": "Receptores: %s no sublevel do RCU, %s em outros sublevels próximos"
 }

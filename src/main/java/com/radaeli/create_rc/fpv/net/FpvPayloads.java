@@ -143,6 +143,44 @@ public final class FpvPayloads {
     }
 
     /**
+     * Temporary goggles readout of the remote link range, sent every few ticks to a player who observes an
+     * installation or wears goggles bound to one.
+     *
+     * @param visible       false hides the readout
+     * @param distance      blocks between the player and the installation; -1 when its pose is unknown
+     * @param sameDimension false when the installation is in another dimension
+     * @param extension     the extended range, as {@code LinkRange.encode()}
+     * @param nativeRange   Create's own link range
+     * @param routed        a pilot session of the player is carried by the extension right now
+     * @param receivers     Redstone Link receivers on the installation's sublevel, which the extension reaches
+     * @param elsewhere     receivers on other sublevels near the installation, which only native range reaches
+     */
+    public record ReachStatus(boolean visible, float distance, boolean sameDimension, int extension,
+                              int nativeRange, boolean routed, int receivers, int elsewhere)
+            implements CustomPacketPayload {
+        public static final ReachStatus HIDDEN = new ReachStatus(false, -1f, true, -2, 0, false, 0, 0);
+        public static final Type<ReachStatus> TYPE = new Type<>(id("fpv_reach_status"));
+        public static final StreamCodec<FriendlyByteBuf, ReachStatus> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeBoolean(value.visible());
+                    buf.writeFloat(value.distance());
+                    buf.writeBoolean(value.sameDimension());
+                    buf.writeInt(value.extension());
+                    buf.writeVarInt(value.nativeRange());
+                    buf.writeBoolean(value.routed());
+                    buf.writeVarInt(value.receivers());
+                    buf.writeVarInt(value.elsewhere());
+                },
+                buf -> new ReachStatus(buf.readBoolean(), buf.readFloat(), buf.readBoolean(), buf.readInt(),
+                        buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * Client to server: the player is still watching (heartbeat), asks to stop, or pressed the FPV key (toggle).
      * Carries no identity: the server reads the goggles and the binding itself.
      */

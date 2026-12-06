@@ -1,6 +1,10 @@
 package com.radaeli.create_rc.gametest;
 
+import com.radaeli.create_rc.fpv.FpvService;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.pilot.PilotActivity;
+import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.session.SessionState;
 import com.radaeli.create_rc.session.Session;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionService;
@@ -81,6 +85,23 @@ final class PilotScene {
         return sessionOf(pilot);
     }
 
+    /**
+     * Connects {@code pilot} to the installation through FPV, the diagnostic way (no goggles), which is what
+     * extends the controller's range. A wait step: it starts the view once the installation's camera is known and
+     * passes when the view is active.
+     */
+    static void awaitView(MinecraftServer server, ServerPlayer pilot, UUID rcu) {
+        Session view = SessionRegistry.fpv().sessions().stream()
+                .filter(session -> session.intent().playerId().equals(pilot.getUUID()))
+                .findFirst().orElse(null);
+        if (view == null) {
+            SessionService.Outcome outcome = FpvService.start(server, pilot, rcu, null, true);
+            check(outcome == SessionService.Outcome.OPENED, "the view did not open yet: " + outcome);
+            return;
+        }
+        check(view.state() == SessionState.ACTIVE, "the view is " + view.state());
+    }
+
     /** The pilot session of {@code pilot}; there must be exactly one for these tests to be meaningful. */
     static Session sessionOf(ServerPlayer pilot) {
         return SessionRegistry.pilot().sessions().stream()
@@ -136,14 +157,15 @@ final class PilotScene {
     }
 
     /**
-     * The world before a pilot test: a 3x3 floor, the RCU on top of it, a receiver that will ride in the
-     * sublevel, and a receiver that stays in the world. {@code origin} is the centre of the floor.
+     * The world before a pilot test: a 3x3 floor, the RCU on top of it, a receiver and an FPV camera that will
+     * ride in the sublevel, and a receiver that stays in the world. {@code origin} is the centre of the floor.
      */
     static final class Rig {
         private final ServerLevel level;
         private final BlockPos origin;
         private final BlockPos inside;
         private final BlockPos outside;
+        private final BlockPos camera;
         /** The RCU's identity, read once it is ready. It stays the same when the sublevel moves. */
         @Nullable
         private UUID rcu;
@@ -153,6 +175,7 @@ final class PilotScene {
             this.origin = origin;
             this.inside = origin.offset(1, 1, 0);
             this.outside = origin.offset(3, 1, 0);
+            this.camera = origin.offset(0, 1, 1);
         }
 
         static Rig at(ServerLevel level, BlockPos origin) {
@@ -191,6 +214,8 @@ final class PilotScene {
             RcuScene.placeUnit(level, rcuPos(), owner);
             link(level, inside, true);
             linkOnFloor(level, outside, true);
+            level.setBlock(camera, ModContent.FPV_CAMERA.get().defaultBlockState()
+                    .setValue(FpvCameraBlock.FACING, Direction.NORTH), 3);
         }
 
         void awaitReady() {
@@ -208,7 +233,7 @@ final class PilotScene {
         }
 
         RcuScene.Vehicle assemble() {
-            return RcuScene.assembleWith(level, origin, List.of(inside));
+            return RcuScene.assembleWith(level, origin, List.of(inside, camera));
         }
     }
 
@@ -264,6 +289,7 @@ final class PilotScene {
                 }
                 if (heartbeats != null && tick % 10 == phase) {
                     PilotActivity.heartbeat(heartbeats, pilot);
+                    FpvService.heartbeat(heartbeats, pilot);
                 }
             });
         }

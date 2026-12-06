@@ -1,6 +1,11 @@
 package com.radaeli.create_rc.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.radaeli.create_rc.control.ReleaseRepair;
 import com.radaeli.create_rc.control.RemoteSignalRouter;
+import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
+import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import com.simibubi.create.content.redstone.link.controller.LinkedControllerServerHandler;
 import net.createmod.catnip.data.Couple;
@@ -35,5 +40,18 @@ abstract class LinkedControllerServerHandlerMixin {
         if (world instanceof ServerLevel level) {
             RemoteSignalRouter.INSTANCE.accept(level.getServer(), player, frequencies, pressed);
         }
+    }
+
+    /**
+     * A controller's input expired or was released: Create removes it and updates only the receivers within range
+     * of where it was pressed. Receivers that it powered and that have left that range since (a sublevel flying
+     * away) are recomputed too, so they do not keep the last input.
+     */
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE",
+            target = "Lcom/simibubi/create/content/redstone/link/RedstoneLinkNetworkHandler;removeFromNetwork(Lnet/minecraft/world/level/LevelAccessor;Lcom/simibubi/create/content/redstone/link/IRedstoneLinkable;)V"))
+    private static void createRc$repairOutOfRange(RedstoneLinkNetworkHandler handler, LevelAccessor world,
+                                                  IRedstoneLinkable entry, Operation<Void> original) {
+        original.call(handler, world, entry);
+        ReleaseRepair.entryRemoved(world, entry);
     }
 }

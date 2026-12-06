@@ -88,5 +88,14 @@
   "message.create_rc.fpv.reason.access_revoked": "access revoked",
   "message.create_rc.fpv.reason.timeout": "no response",
   "message.create_rc.fpv.reason.destination_lost": "the installation could not be found",
-  "message.create_rc.fpv.reason.server_stopping": "server stopping"
+  "message.create_rc.fpv.reason.server_stopping": "server stopping",
+  "hud.create_rc.reach.distance": "Distance: %s blocks",
+  "hud.create_rc.reach.distance.elsewhere": "Distance: other dimension",
+  "hud.create_rc.reach.distance.unknown": "Distance: unknown",
+  "hud.create_rc.reach.range.native": "Range: native (%s blocks)",
+  "hud.create_rc.reach.range.unlimited": "Range: unlimited",
+  "hud.create_rc.reach.range.blocks": "Range: %s blocks",
+  "hud.create_rc.reach.link.extended": "Link: extended",
+  "hud.create_rc.reach.link.native": "Link: native only",
+  "hud.create_rc.reach.receivers": "Receivers: %s on the RCU's sublevel, %s on other nearby sublevels"
 }

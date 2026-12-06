@@ -225,6 +225,17 @@ public final class FpvService {
         return sessionsOf(player).stream().anyMatch(session -> session.state() == SessionState.ACTIVE);
     }
 
+    /** Whether the player has an active FPV view of the installation {@code rcuId} right now. */
+    public static boolean isObserving(UUID player, UUID rcuId) {
+        return sessionsOf(player).stream().anyMatch(session -> session.state() == SessionState.ACTIVE
+                && session.intent().rcuId().equals(rcuId));
+    }
+
+    /** The installation the player has an FPV session on, in any state; empty without one. */
+    public static Optional<UUID> observedRcu(UUID player) {
+        return sessionsOf(player).stream().map(session -> session.intent().rcuId()).findFirst();
+    }
+
     public static void onServerStopping(MinecraftServer current) {
         RemoteViewTracker.INSTANCE.clear(current);
         SELECTED.clear();

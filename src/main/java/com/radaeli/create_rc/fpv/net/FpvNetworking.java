@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * never loads the client package (plan phase 5: rendering code stays off the server).
  */
 public final class FpvNetworking {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "4";
 
     private FpvNetworking() {
     }
@@ -33,6 +33,8 @@ public final class FpvNetworking {
                 client ? FpvClientPayloads::stop : ignored());
         registrar.playToClient(RemoteBatchPayload.TYPE, RemoteBatchPayload.STREAM_CODEC,
                 client ? FpvClientPayloads::batch : ignored());
+        registrar.playToClient(FpvPayloads.ReachStatus.TYPE, FpvPayloads.ReachStatus.STREAM_CODEC,
+                client ? FpvClientPayloads::reachStatus : ignored());
         registrar.playToServer(FpvPayloads.Activity.TYPE, FpvPayloads.Activity.STREAM_CODEC,
                 FpvNetworking::activity);
         registrar.playToServer(FpvPayloads.ChunksMissing.TYPE, FpvPayloads.ChunksMissing.STREAM_CODEC,

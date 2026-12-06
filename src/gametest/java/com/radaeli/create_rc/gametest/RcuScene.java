@@ -16,6 +16,7 @@ import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.simibubi.create.AllItems;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
+import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper.AssemblyTransform;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -41,6 +42,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -92,16 +94,44 @@ final class RcuScene {
     }
 
     static void releaseAll() {
-        FORCED.forEach(forced -> forced.level().setChunkForced(forced.chunk().x, forced.chunk().z, false));
-        FORCED.clear();
-        HELD.forEach(held -> held.container().removeForceLoadTicket(held.subLevel(),
-                SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE));
-        HELD.clear();
+        releaseHolds();
         // Closing the sessions first removes their inputs from the receivers; the router then drops anything left over.
         SessionRegistry.clear();
         RemoteSignalRouter.INSTANCE.clear();
         // A failed loading test must not leave its configuration overrides to the next test.
         LoadingConfig.clearOverrides();
+    }
+
+    /**
+     * Drops only what the fixture itself keeps loaded (forced chunks and sublevel force tickets), leaving sessions
+     * in place: from then on, only the mod's own loading keeps an installation alive, as in a real world.
+     */
+    static void releaseHolds() {
+        FORCED.forEach(forced -> forced.level().setChunkForced(forced.chunk().x, forced.chunk().z, false));
+        FORCED.clear();
+        HELD.forEach(held -> held.container().removeForceLoadTicket(held.subLevel(),
+                SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE));
+        HELD.clear();
+    }
+
+    /** The loaded sublevel of a vehicle, or {@code null}. */
+    @Nullable
+    static ServerSubLevel loaded(ServerLevel level, Vehicle vehicle) {
+        return SubLevelContainer.getContainer(level).getSubLevel(vehicle.sublevelId()) instanceof ServerSubLevel sub
+                && !sub.isRemoved() ? sub : null;
+    }
+
+    /** Drives a vehicle along X at {@code velocityX} blocks per second, holding its altitude and cancelling rotation. */
+    static void drive(ServerLevel level, Vehicle vehicle, double velocityX, double altitude) {
+        ServerSubLevel subLevel = loaded(level, vehicle);
+        if (subLevel == null) {
+            return;
+        }
+        RigidBodyHandle body = RigidBodyHandle.of(subLevel);
+        Vector3d wanted = new Vector3d(velocityX, (altitude - subLevel.logicalPose().position().y()) * 4.0, 0);
+        Vector3d linear = wanted.sub(body.getLinearVelocity(new Vector3d()), new Vector3d());
+        Vector3d angular = body.getAngularVelocity(new Vector3d()).negate();
+        body.addLinearAndAngularVelocity(linear, angular);
     }
 
     static ServerPlayer placer(ServerLevel level) {

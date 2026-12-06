@@ -3,6 +3,7 @@ package com.radaeli.create_rc.pilot;
 import com.radaeli.create_rc.control.LinkRevival;
 import com.radaeli.create_rc.control.RemoteSignalRouter;
 import com.radaeli.create_rc.permissions.PermissionService;
+import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.session.CloseReason;
@@ -16,6 +17,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +26,11 @@ import java.util.UUID;
 /**
  * Connects pilot sessions to the rest of the mod: the router of remote inputs, the redstone output of the
  * RCU, and the checks that must keep holding while a pilot is active.
+ *
+ * <p>An active pilot is routed only while the extended range reaches its installation ({@link RemoteReach}):
+ * the player must also have an active FPV view of it, and the setup's range must cover the distance. Otherwise
+ * the controller keeps Create's native range. The route is checked every tick and whenever an FPV session of
+ * the player changes state; leaving it recomputes the receivers at once, so no input stays behind.
  *
  * <p>Every tick, each active pilot is checked against the player's authority and controller. A pilot that
  * no longer has them is closed with its reason, and its inputs leave the networks in that same tick. A pilot
@@ -32,6 +40,8 @@ import java.util.UUID;
  * <p>Server thread only.
  */
 public final class PilotLink {
+    private static final Logger LOGGER = LoggerFactory.getLogger("create_rc.range");
+
     /** The server in use. Set on every tick and whenever a pilot request arrives. */
     private static MinecraftServer server;
 
@@ -41,6 +51,7 @@ public final class PilotLink {
     /** Connects to the session manager. Called once, from the mod constructor. */
     public static void register() {
         SessionRegistry.pilot().addListener(PilotLink::stateChanged);
+        SessionRegistry.fpv().addListener((session, previous) -> fpvChanged(session.intent().playerId()));
     }
 
     static void attach(MinecraftServer current) {
@@ -95,10 +106,46 @@ public final class PilotLink {
                 continue;
             }
             // A split or merge can move the installation to another sublevel; the inputs follow it. The session is
-            // also bound here when it became active before the index knew its sublevel (just after assembly).
-            UUID playerId = session.intent().playerId();
-            targetOf(current, rcuId).ifPresent(target -> RemoteSignalRouter.INSTANCE.bind(current, id, playerId, target));
+            // also bound here when it became active before the index knew its sublevel (just after assembly), and
+            // follows the extended range as the player connects, disconnects or moves.
+            syncRoute(current, session, player);
         }
+    }
+
+    /** Binds the session to its installation while the extended range reaches it, and unbinds it otherwise. */
+    private static void syncRoute(MinecraftServer current, Session session, ServerPlayer player) {
+        UUID id = session.id();
+        UUID rcuId = session.intent().rcuId();
+        Optional<RemoteSignalRouter.Target> target = targetOf(current, rcuId);
+        String blocker = target.isEmpty() ? "installation has no sublevel yet" : RemoteReach.routeBlocker(current, player, rcuId);
+        boolean was = RemoteSignalRouter.INSTANCE.isBound(id);
+        if (blocker == null) {
+            RemoteSignalRouter.INSTANCE.bind(current, id, session.intent().playerId(), target.get());
+        } else {
+            RemoteSignalRouter.INSTANCE.unbind(current, id);
+        }
+        if (was != (blocker == null)) {
+            LOGGER.info("Pilot {} of RCU {}: extended link {}", id, rcuId,
+                    blocker == null ? "on" : "off (" + blocker + ")");
+        }
+    }
+
+    /** An FPV session of the player changed state: their active pilots follow it now, not next tick. */
+    private static void fpvChanged(UUID playerId) {
+        MinecraftServer current = server;
+        if (current == null) {
+            return;
+        }
+        for (Session session : SessionRegistry.pilot().sessions()) {
+            if (session.state() == SessionState.ACTIVE && session.intent().playerId().equals(playerId)) {
+                syncRoute(current, session, playerOf(current, session));
+            }
+        }
+    }
+
+    private static ServerPlayer playerOf(MinecraftServer current, Session session) {
+        ServerPlayer player = current.getPlayerList().getPlayer(session.intent().playerId());
+        return player != null ? player : SessionRegistry.holderOf(session.id()).orElse(null);
     }
 
     /** Why a pilot session must end, given what the player holds and is allowed to do now. */
@@ -143,8 +190,7 @@ public final class PilotLink {
         boolean wasActive = previous == SessionState.ACTIVE;
         boolean isActive = session.state() == SessionState.ACTIVE;
         if (isActive && !wasActive) {
-            targetOf(current, rcuId).ifPresent(target ->
-                    RemoteSignalRouter.INSTANCE.bind(current, id, session.intent().playerId(), target));
+            syncRoute(current, session, playerOf(current, session));
         } else if (wasActive && !isActive) {
             RemoteSignalRouter.INSTANCE.unbind(current, id);
         }

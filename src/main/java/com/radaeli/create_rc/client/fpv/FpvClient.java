@@ -28,6 +28,7 @@ public final class FpvClient {
     public static void register(IEventBus modBus) {
         modBus.addListener(FpvKeys::onRegisterKeyMappings);
         modBus.addListener(FpvClient::onRegisterReloadListeners);
+        modBus.addListener(ReachHud::register);
         NeoForge.EVENT_BUS.addListener(FpvClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(FpvClient::onScreenOpening);
         NeoForge.EVENT_BUS.addListener(FpvClient::onLoggingOut);
@@ -95,6 +96,7 @@ public final class FpvClient {
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         RemoteView.release();
         RemoteView.expectView();
+        ReachHud.clear();
         heartbeatCountdown = 0;
     }
 
