@@ -1,7 +1,9 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -21,6 +23,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class FpvClient {
     private static int heartbeatCountdown;
+    private static int echoCountdown;
 
     private FpvClient() {
     }
@@ -29,6 +32,7 @@ public final class FpvClient {
         modBus.addListener(FpvKeys::onRegisterKeyMappings);
         modBus.addListener(FpvClient::onRegisterReloadListeners);
         modBus.addListener(ReachHud::register);
+        modBus.addListener(FpvHud::register);
         NeoForge.EVENT_BUS.addListener(FpvClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(FpvClient::onScreenOpening);
         NeoForge.EVENT_BUS.addListener(FpvClient::onLoggingOut);
@@ -40,16 +44,62 @@ public final class FpvClient {
         while (FpvKeys.TOGGLE.consumeClick()) {
             toggle();
         }
+        cameraKeys();
         RemoteView.tick();
+        FpvHud.tick();
         warmRenderer();
-        if (!RemoteView.isOpen()) {
+        if (!RemoteView.isOpen() && !FpvHud.hasSession()) {
             heartbeatCountdown = 0;
+            echoCountdown = 0;
             return;
         }
         if (--heartbeatCountdown <= 0) {
             heartbeatCountdown = FpvPayloads.Activity.HEARTBEAT_INTERVAL_TICKS;
             PacketDistributor.sendToServer(new FpvPayloads.Activity(FpvPayloads.Activity.Action.HEARTBEAT));
         }
+        if (--echoCountdown <= 0) {
+            echoCountdown = FpvPayloads.Echo.INTERVAL_TICKS;
+            PacketDistributor.sendToServer(new FpvPayloads.Echo(Util.getMillis()));
+        }
+    }
+
+    /**
+     * Camera switching (PRD 9.5) and the player's own field of view (PRD 9.4), only while a view is open. The
+     * server picks the camera; the field of view is this client's own, in whole steps, never a zoom.
+     */
+    private static void cameraKeys() {
+        boolean open = RemoteView.isOpen();
+        while (FpvKeys.CAMERA_PREVIOUS.consumeClick()) {
+            if (open) {
+                PacketDistributor.sendToServer(new FpvPayloads.Activity(FpvPayloads.Activity.Action.CAMERA_PREVIOUS));
+            }
+        }
+        while (FpvKeys.CAMERA_NEXT.consumeClick()) {
+            if (open) {
+                PacketDistributor.sendToServer(new FpvPayloads.Activity(FpvPayloads.Activity.Action.CAMERA_NEXT));
+            }
+        }
+        int steps = 0;
+        boolean reset = false;
+        while (FpvKeys.FOV_DECREASE.consumeClick()) {
+            steps--;
+        }
+        while (FpvKeys.FOV_INCREASE.consumeClick()) {
+            steps++;
+        }
+        while (FpvKeys.FOV_RESET.consumeClick()) {
+            reset = true;
+        }
+        FpvPayloads.CameraView camera = RemoteView.camera();
+        if (!open || camera == null || steps == 0 && !reset) {
+            return;
+        }
+        if (reset) {
+            FovOverrides.set(camera.cameraId(), null);
+        } else {
+            FovOverrides.set(camera.cameraId(), FovSteps.step(Math.round(RemoteView.fov()), steps));
+        }
+        FpvHud.fovChanged();
     }
 
     /**
@@ -77,10 +127,12 @@ public final class FpvClient {
      * a start that was already on its way for it is not shown.
      */
     private static void toggle() {
-        if (RemoteView.isOpen()) {
+        if (RemoteView.isOpen() || FpvHud.hasSession()) {
             RemoteView.cancelLocally();
+            FpvHud.dismiss();
         } else {
             RemoteView.expectView();
+            FpvHud.expect();
         }
         PacketDistributor.sendToServer(new FpvPayloads.Activity(FpvPayloads.Activity.Action.TOGGLE));
     }
@@ -97,7 +149,9 @@ public final class FpvClient {
         RemoteView.release();
         RemoteView.expectView();
         ReachHud.clear();
+        FpvHud.clear();
         heartbeatCountdown = 0;
+        echoCountdown = 0;
     }
 
     /** The camera has no hands in view. */

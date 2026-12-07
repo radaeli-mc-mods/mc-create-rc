@@ -1,7 +1,9 @@
 package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.platform.Window;
+import com.radaeli.create_rc.fpv.StreamCoverage;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
+import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
 import com.radaeli.create_rc.mixin.client.ClientPacketListenerAccessor;
@@ -135,9 +137,48 @@ public final class RemoteView {
         return current == null ? null : current.session;
     }
 
+    /** The field of view shown: the player's own override for this camera, or the camera's default (PRD 9.4). */
     public static float fov() {
         Active current = active;
-        return current == null ? 70.0F : current.camera.fov();
+        if (current == null) {
+            return FovSteps.DEFAULT;
+        }
+        return FovSteps.effective(Math.round(current.camera.fov()), FovOverrides.get(current.camera.cameraId()));
+    }
+
+    /** The camera the open view observes, or {@code null} without one. */
+    @Nullable
+    public static FpvPayloads.CameraView camera() {
+        Active current = active;
+        return current == null ? null : current.camera;
+    }
+
+    /** Whether the open view can be shown: its camera's chunk (and sublevel, when on one) has arrived. */
+    public static boolean isReady() {
+        Active current = active;
+        return current != null && pose(current, 0.0F) != null;
+    }
+
+    /** Whether {@code level} is the remote one (not the player's own). */
+    public static boolean isRemoteLevel(Object level) {
+        Active current = active;
+        return current != null && level == current.level;
+    }
+
+    /**
+     * The share of the streamed square around the camera that has arrived, from 0 to 1, or -1 when the view is
+     * not ready (StreamCoverage).
+     */
+    public static float coverage() {
+        Active current = active;
+        Pose pose = current == null ? null : pose(current, 0.0F);
+        if (pose == null) {
+            return -1F;
+        }
+        int chunkX = net.minecraft.util.Mth.floor(pose.position().x) >> 4;
+        int chunkZ = net.minecraft.util.Mth.floor(pose.position().z) >> 4;
+        return StreamCoverage.fraction(chunkX, chunkZ, viewRadius,
+                (x, z) -> current.level.getChunkSource().hasChunk(x, z));
     }
 
     /* The renderer. */

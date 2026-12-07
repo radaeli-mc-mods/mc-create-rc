@@ -1,29 +1,33 @@
 package com.radaeli.create_rc.fpv.camera;
 
 import com.radaeli.create_rc.registry.ModContent;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
- * The persistent data of an FPV camera: its identity, field of view and, for a static camera, the RCU it is
- * linked to. The data travels with the block through Sable moves, copies and schematics; {@link CameraRegistry}
+ * The persistent data of an FPV camera: its identity, default field of view and, for a static camera, the RCU it
+ * is linked to. The data travels with the block through Sable moves, copies and schematics; {@link CameraRegistry}
  * keeps the server index in agreement with it. The data is synchronised to clients.
+ *
+ * <p>The field of view is set on the block itself (PRD 9.4) with Create's own value box: with a wrench in hand,
+ * the box on the back of the camera (the face opposite the lens) sets it, in steps of {@link FovSteps#STEP}.
  */
-public final class FpvCameraBlockEntity extends BlockEntity {
-    public static final float DEFAULT_FOV = 70.0F;
-    public static final float MIN_FOV = 30.0F;
-    public static final float MAX_FOV = 110.0F;
+public final class FpvCameraBlockEntity extends SmartBlockEntity {
+    public static final float DEFAULT_FOV = FovSteps.DEFAULT;
+    public static final float MIN_FOV = FovSteps.MIN;
+    public static final float MAX_FOV = FovSteps.MAX;
 
     private static final String TAG_ID = "CameraId";
     private static final String TAG_FOV = "Fov";
@@ -32,12 +36,35 @@ public final class FpvCameraBlockEntity extends BlockEntity {
     /** {@code null} until the server assigns an identity. */
     @Nullable
     private UUID cameraId;
-    private float fov = DEFAULT_FOV;
+    private int fov = FovSteps.DEFAULT;
     @Nullable
     private UUID linkedRcu;
+    @Nullable
+    private ScrollValueBehaviour fovSetting;
 
     public FpvCameraBlockEntity(BlockPos pos, BlockState state) {
         super(ModContent.FPV_CAMERA_ENTITY.get(), pos, state);
+    }
+
+    @Override
+    public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+        fovSetting = new ScrollValueBehaviour(Component.translatable("create_rc.fpv_camera.fov"), this,
+                new CenteredSideValueBoxTransform((state, side) ->
+                        state.hasProperty(FpvCameraBlock.FACING) && side == state.getValue(FpvCameraBlock.FACING).getOpposite()))
+                .between(FovSteps.MIN, FovSteps.MAX)
+                .requiresWrench()
+                .withFormatter(value -> value + "°")
+                .withCallback(value -> {
+                    // The board offers every whole degree; the camera keeps to the same steps as the keys.
+                    int stepped = FovSteps.clamp(Math.round(value / (float) FovSteps.STEP) * FovSteps.STEP);
+                    fov = stepped;
+                    if (fovSetting != null && fovSetting.value != stepped) {
+                        fovSetting.value = stepped;
+                    }
+                });
+        // Called from the super constructor, before this class's field initialisers: the default is set here.
+        fovSetting.value = FovSteps.DEFAULT;
+        behaviours.add(fovSetting);
     }
 
     @Nullable
@@ -55,7 +82,10 @@ public final class FpvCameraBlockEntity extends BlockEntity {
     }
 
     public void setFov(float fov) {
-        this.fov = clampFov(fov);
+        this.fov = Math.round(clampFov(fov));
+        if (fovSetting != null) {
+            fovSetting.value = this.fov;
+        }
         changed();
     }
 
@@ -70,14 +100,12 @@ public final class FpvCameraBlockEntity extends BlockEntity {
     }
 
     public static float clampFov(float fov) {
-        return Float.isNaN(fov) ? DEFAULT_FOV : Mth.clamp(fov, MIN_FOV, MAX_FOV);
+        return Float.isNaN(fov) ? DEFAULT_FOV : Math.max(MIN_FOV, Math.min(MAX_FOV, fov));
     }
 
     private void changed() {
         setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
+        sendData();
     }
 
     @Override
@@ -90,25 +118,29 @@ public final class FpvCameraBlockEntity extends BlockEntity {
         }
     }
 
+    /** Called whenever the block entity goes, removed or unloaded: the in-memory index forgets it either way. */
     @Override
-    public void setRemoved() {
-        super.setRemoved();
+    public void invalidate() {
+        super.invalidate();
         if (level instanceof ServerLevel serverLevel) {
             CameraRegistry.onBlockEntityRemoved(serverLevel, worldPosition, cameraId);
         }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(tag, registries, clientPacket);
         cameraId = tag.hasUUID(TAG_ID) ? tag.getUUID(TAG_ID) : null;
-        fov = tag.contains(TAG_FOV) ? clampFov(tag.getFloat(TAG_FOV)) : DEFAULT_FOV;
+        fov = tag.contains(TAG_FOV) ? Math.round(clampFov(tag.getFloat(TAG_FOV))) : FovSteps.DEFAULT;
+        if (fovSetting != null) {
+            fovSetting.value = fov;
+        }
         linkedRcu = tag.hasUUID(TAG_LINKED_RCU) ? tag.getUUID(TAG_LINKED_RCU) : null;
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(tag, registries, clientPacket);
         if (cameraId != null) {
             tag.putUUID(TAG_ID, cameraId);
         }
@@ -116,15 +148,5 @@ public final class FpvCameraBlockEntity extends BlockEntity {
         if (linkedRcu != null) {
             tag.putUUID(TAG_LINKED_RCU, linkedRcu);
         }
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
     }
 }

@@ -17,6 +17,7 @@ import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionService;
 import com.radaeli.create_rc.session.SessionState;
 import com.radaeli.create_rc.session.UseIntent;
+import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.core.Direction;
@@ -61,6 +62,8 @@ import java.util.UUID;
 public final class FpvService {
     /** The camera each open session observes, by session. Entries leave with their session. */
     private static final Map<UUID, UUID> SELECTED = new HashMap<>();
+    /** The camera view each client was last told about, by session; resent when it changes (FOV, count). */
+    private static final Map<UUID, FpvPayloads.CameraView> SHOWN = new HashMap<>();
 
     private static MinecraftServer server;
 
@@ -156,6 +159,8 @@ public final class FpvService {
             case HEARTBEAT -> heartbeat(current, player);
             case STOP -> stop(player);
             case TOGGLE -> toggle(current, player);
+            case CAMERA_PREVIOUS -> cycle(current, player, -1);
+            case CAMERA_NEXT -> cycle(current, player, 1);
         }
     }
 
@@ -207,6 +212,14 @@ public final class FpvService {
             }
         }
         RemoteViewTracker.INSTANCE.tick(current);
+        if (now % FpvPayloads.Status.INTERVAL_TICKS == 0) {
+            for (Session session : SessionRegistry.fpv().sessions()) {
+                ServerPlayer player = playerOf(current, session);
+                if (player != null) {
+                    sendStatus(current, player, session);
+                }
+            }
+        }
     }
 
     /**
@@ -239,6 +252,7 @@ public final class FpvService {
     public static void onServerStopping(MinecraftServer current) {
         RemoteViewTracker.INSTANCE.clear(current);
         SELECTED.clear();
+        SHOWN.clear();
         PENDING_INDEX.clear();
         server = null;
     }
@@ -279,6 +293,8 @@ public final class FpvService {
             SessionRegistry.fpv().interrupt(id, InterruptCause.CAMERA_UNAVAILABLE, now);
             return;
         }
+        // A changed field of view or camera count reaches the client without a new start.
+        showView(player, session, view(camera, index, cameras.size()));
         RemoteViewTracker.INSTANCE.move(id, level, worldLens(level, camera));
     }
 
@@ -303,6 +319,7 @@ public final class FpvService {
         boolean closed = session.state() == SessionState.CLOSED;
         if (closed) {
             SELECTED.remove(id);
+            SHOWN.remove(id);
             PENDING_INDEX.remove(id);
         }
         if (current == null) {
@@ -324,22 +341,25 @@ public final class FpvService {
             // Sent on every close, even of a session that never showed anything, so the client can drop any
             // view it was about to open for it: a late answer never reopens a cancelled session.
             PacketDistributor.sendToPlayer(player, new FpvPayloads.Stop(id));
+            SHOWN.remove(id);
         }
+        sendStatus(current, player, session);
         feedback(player, session);
     }
 
-    /** What the player sees in the action bar while connecting, waiting and after the end (PRD 10.2, 15). */
+    /**
+     * Why a session ended, in the action bar (PRD 15). The states before the end are shown by the HUD, from
+     * {@link FpvPayloads.Status}.
+     */
     private static void feedback(ServerPlayer player, Session session) {
         switch (session.state()) {
-            case LOADING -> tell(player, Component.translatable("message.create_rc.fpv.loading"));
-            case INTERRUPTED -> tell(player, Component.translatable("message.create_rc.fpv.interrupted"));
             case CLOSED -> session.closeReason()
                     .filter(reason -> reason != CloseReason.VOLUNTARY && reason != CloseReason.LOGOUT
                             && reason != CloseReason.SERVER_STOPPING)
                     .ifPresent(reason -> tell(player, Component.translatable("message.create_rc.fpv.closed",
                             Component.translatable("message.create_rc.fpv.reason." + reason.name().toLowerCase(Locale.ROOT)))));
             default -> {
-                // ACTIVE is announced by openView, with the camera; the others pass too fast to read.
+                // Shown by the HUD.
             }
         }
     }
@@ -370,12 +390,13 @@ public final class FpvService {
             return false;
         }
         int radius = Math.max(2, Math.min(LoadingConfig.fpvViewDistance(), player.requestedViewDistance()));
+        FpvPayloads.CameraView shown = view(camera, index, cameras.size());
         PacketDistributor.sendToPlayer(player, new FpvPayloads.Start(id, level.dimension(),
                 level.dimensionTypeRegistration().unwrapKey().orElseThrow(),
-                BiomeManager.obfuscateSeed(level.getSeed()), radius, view(camera, index, cameras.size())));
+                BiomeManager.obfuscateSeed(level.getSeed()), radius, shown));
+        SHOWN.put(id, shown);
         // Only a camera on a sublevel may load chunks around itself; a static installation never is (PRD 8.7).
         RemoteViewTracker.INSTANCE.open(id, player, level, worldLens(level, camera), radius, camera.sublevel() != null);
-        tell(player, Component.translatable("message.create_rc.fpv.active", index + 1, cameras.size()));
         return true;
     }
 
@@ -388,11 +409,60 @@ public final class FpvService {
         }
         ServerPlayer player = playerOf(current, session);
         if (player != null) {
-            PacketDistributor.sendToPlayer(player, new FpvPayloads.Camera(session.id(), view(camera, index, cameras.size())));
+            showView(player, session, view(camera, index, cameras.size()));
         }
         ServerLevel level = current.getLevel(camera.dimension());
         if (level != null) {
             RemoteViewTracker.INSTANCE.move(session.id(), level, worldLens(level, camera));
+        }
+    }
+
+    /** Tells the client about the camera it observes, unless it already has exactly this view. */
+    private static void showView(ServerPlayer player, Session session, FpvPayloads.CameraView view) {
+        if (!view.equals(SHOWN.get(session.id()))) {
+            SHOWN.put(session.id(), view);
+            PacketDistributor.sendToPlayer(player, new FpvPayloads.Camera(session.id(), view));
+        }
+    }
+
+    /** The HUD's view of a session (PRD 12.2): state, the installation's speed, and whether the player pilots it. */
+    public static FpvPayloads.Status status(MinecraftServer current, Session session) {
+        FpvSignal signal = FpvSignal.of(session.state(), session.interruptCause(), session.closeReason());
+        UUID player = session.intent().playerId();
+        UUID rcu = session.intent().rcuId();
+        boolean piloting = SessionRegistry.pilot().anyMatch(pilot -> pilot.state() == SessionState.ACTIVE
+                && pilot.intent().playerId().equals(player) && pilot.intent().rcuId().equals(rcu));
+        float speed = signal == FpvSignal.CONNECTED ? speedOf(current, session) : -1F;
+        return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting);
+    }
+
+    private static void sendStatus(MinecraftServer current, ServerPlayer player, Session session) {
+        PacketDistributor.sendToPlayer(player, status(current, session));
+    }
+
+    /**
+     * The speed of the sublevel holding the observed camera, in blocks per second, from its rigid body (PRD
+     * 12.2). Negative for a static camera, or when the body cannot be read.
+     */
+    private static float speedOf(MinecraftServer current, Session session) {
+        UUID selected = SELECTED.get(session.id());
+        if (selected == null) {
+            return -1F;
+        }
+        Optional<CameraRegistry.CameraRef> camera = CameraRegistry.find(current, selected);
+        if (camera.isEmpty() || camera.get().sublevel() == null) {
+            return -1F;
+        }
+        ServerLevel level = current.getLevel(camera.get().dimension());
+        SubLevelContainer container = level == null ? null : SubLevelContainer.getContainer(level);
+        if (container == null || !(container.getSubLevel(camera.get().sublevel()) instanceof ServerSubLevel subLevel)) {
+            return -1F;
+        }
+        try {
+            RigidBodyHandle body = RigidBodyHandle.of(subLevel);
+            return body == null ? -1F : (float) body.getLinearVelocity().length();
+        } catch (RuntimeException failure) {
+            return -1F;
         }
     }
 

@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.client.ClientConfig;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
@@ -17,8 +18,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Temporary goggles readout of the remote link: distance to the installation, the range the setup gives, and
- * whether the pilot's inputs are carried by it. A debug aid for the range work, to be replaced by the real HUD.
+ * Diagnostic readout of the remote link: distance to the installation, the range the setup gives, and whether
+ * the pilot's inputs are carried by it. Off by default; {@code reachHud} in {@code create_rc-client.toml} turns
+ * it on. Drawn below the FPV HUD's top lines.
  *
  * <p>Shown while the remote view is open or bound goggles are worn, from the last status the server sent.
  */
@@ -28,6 +30,8 @@ public final class ReachHud {
     private static final int STALE_TICKS = 40;
     private static final int MARGIN = 4;
     private static final int PADDING = 3;
+    /** Below the FPV HUD's camera, state and controller lines. */
+    private static final int TOP = 48;
 
     @Nullable
     private static FpvPayloads.ReachStatus status;
@@ -61,7 +65,8 @@ public final class ReachHud {
                 || Math.abs(gameTime() - receivedAt) > STALE_TICKS) {
             return;
         }
-        if (!RemoteView.isOpen() && FpvGoggles.worn(minecraft.player).isEmpty()) {
+        if (!ClientConfig.debugReachHud()
+                || !RemoteView.isOpen() && FpvGoggles.worn(minecraft.player).isEmpty()) {
             return;
         }
         List<Component> lines = List.of(distanceLine(shown), rangeLine(shown), linkLine(shown),
@@ -72,8 +77,8 @@ public final class ReachHud {
             width = Math.max(width, font.width(line));
         }
         int height = lines.size() * (font.lineHeight + 1) - 1;
-        graphics.fill(MARGIN, MARGIN, MARGIN + width + PADDING * 2, MARGIN + height + PADDING * 2, 0x90000000);
-        int y = MARGIN + PADDING;
+        graphics.fill(MARGIN, TOP, MARGIN + width + PADDING * 2, TOP + height + PADDING * 2, 0x90000000);
+        int y = TOP + PADDING;
         for (Component line : lines) {
             graphics.drawString(font, line, MARGIN + PADDING, y, 0xFFFFFF, false);
             y += font.lineHeight + 1;

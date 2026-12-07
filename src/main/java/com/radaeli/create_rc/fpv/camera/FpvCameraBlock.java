@@ -1,7 +1,12 @@
 package com.radaeli.create_rc.fpv.camera;
 
 import com.mojang.serialization.MapCodec;
+import com.radaeli.create_rc.registry.ModContent;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntityTicker;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -65,5 +70,12 @@ public final class FpvCameraBlock extends BaseEntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new FpvCameraBlockEntity(pos, state);
+    }
+
+    /** Create's behaviours (the field of view box) tick through Create's own ticker, on both sides. */
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return type == ModContent.FPV_CAMERA_ENTITY.get() ? new SmartBlockEntityTicker<>() : null;
     }
 }

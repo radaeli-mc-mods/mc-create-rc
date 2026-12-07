@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.neoforge;
 
+import com.radaeli.create_rc.client.ClientConfig;
 import com.radaeli.create_rc.client.ClientHooks;
 import com.radaeli.create_rc.fpv.FpvCommands;
 import com.radaeli.create_rc.fpv.FpvService;
@@ -62,6 +63,7 @@ public final class CreateRcMod {
         FpvService.register();
         modContainer.registerConfig(ModConfig.Type.SERVER, LoadingConfig.SPEC);
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
             ClientHooks.register(modBus);
         }
         LOGGER.info("{} initialized on NeoForge", MOD_ID);

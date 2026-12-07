@@ -182,8 +182,8 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-5.md`). 
 - Dados sobrepostos entre a região do corpo e a região remota não são reaproveitados: chunks em comum são enviados duas vezes.
 - `ChunkHolder` só registra mudanças de bloco em chunks que tickam; numa região que só o observador vê, sem ticket, mudanças podem não chegar.
 - Compatibilidade com Sodium, Iris e outros renderizadores não foi avaliada.
-- O ouvinte de som segue a câmera principal; preservação do som de dano e ajustes de áudio ficam para a fase 7.
-- Seleção de câmera pelo jogador (teclas) e ajuste de FOV ficam para a fase 7; `FpvService.cycle` já existe.
+- O ouvinte de som segue a câmera principal; preservação do som de dano e ajustes de áudio ficam para a fase 7 (feito, F7-05).
+- Seleção de câmera pelo jogador (teclas) e ajuste de FOV ficam para a fase 7 (feito, F7-02 a F7-04).
 
 ## Fase 6 — FPV Goggles e sessões independentes
 
@@ -206,7 +206,32 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-6.md`). 
 - Sem cliente real: tecla, bloqueio de telas no cliente, descarte de `Start` atrasado e restauração da perspectiva não foram vistos em jogo.
 - Curios não é suportado; só o slot de capacete vanilla.
 - O mouse continua girando o corpo durante o FPV (a câmera não segue o mouse, como pede o PRD 10.3); travar a rotação do corpo não foi feito.
-- Sem HUD (fase 7).
+- Sem HUD (fase 7; feito, F7-01, F7-06, F7-07).
+
+## Fase 7 — múltiplas câmeras, áudio, FOV e HUD
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-7.md`). Decisões confirmadas pelo usuário em 2026-12-06. O servidor está em `fpv/FpvService` (troca de câmera, status), `fpv/FpvSignal`, `fpv/StreamCoverage`, `fpv/EchoLatency` e `fpv/camera/FovSteps` (regras puras, com testes unitários); o cliente em `client/fpv` (`FpvHud`, `FpvAudio`, `FovOverrides`, `FpvKeys`) e `mixin/client/ClientLevelSoundMixin`.
+
+| ID | Decisão | Base |
+|---|---|---|
+| F7-01 | Direção visual (plano D10): o mockup `docs/mockup-conceito-fpv.svg`, sem a bússola. Canto superior esquerdo: `CAM 02/03`, estado e `CTRL`; superior direito: latência e `LINK %`; centro superior: `FPV` e o FOV por 2 s depois de mudar; inferiores: `SPD`/`ALT`, 40 px acima da borda para não cobrir hotbar e mão secundária; acima da hotbar: as teclas de câmera, só com mais de uma câmera. Cantoneiras finas marcam o quadro. Acabamento na fase 11. | Usuário; PRD 12.1 |
+| F7-02 | Teclas configuráveis, categoria Create: RC: câmera anterior/próxima `←`/`→`, FOV `-`/`=` em passos de 5°, FOV da câmera `0`. Nenhuma é usada pelo vanilla nem pelo Linked Controller. As de câmera mandam `CAMERA_PREVIOUS`/`CAMERA_NEXT` no `Activity`; o servidor resolve a sessão e percorre a ordem estável (`FpvService.cycle`), só em `ACTIVE`. | Usuário; PRD 9.5 |
+| F7-03 | FOV padrão no bloco: `ScrollValueBehaviour` do Create na face de trás da câmera (oposta à lente), visível só com a chave inglesa (`requiresWrench`), de 30 a 110, ajustado aos passos de 5°. O block entity passou a ser `SmartBlockEntity`, com o ticker do Create; a tag `Fov` continua sendo gravada. Sem permissão própria: vale a interação normal com blocos (claims na fase 8). | Usuário; PRD 9.4 |
+| F7-04 | Override de FOV por jogador: guardado só no cliente, por id de câmera, em `config/create_rc-camera-fov.json`; vale nas próximas sessões. `0` volta ao padrão da câmera. Passos inteiros, sem animação: não é zoom. O servidor reenvia a vista (`Camera`) quando o padrão do bloco ou a contagem de câmeras muda (`SHOWN` por sessão). | Usuário; PRD 9.4 |
+| F7-05 | Áudio: o listener segue a câmera principal, que fica na pose remota durante o FPV, então os sons do nível remoto tocam onde acontecem. Enquanto a visão do jogador está substituída (imagem ou tela de sinal), o nível do corpo não toca sons posicionais; os que tocam a até 1,5 bloco do jogador (dano, morte, comer) ou presos à entidade dele tocam sem posição, em volume cheio. Música, interface e ambiente sem posição não mudam. Mixin no início dos três pontos em que o `ClientLevel` entrega sons. | Usuário; PRD 11.4 |
+| F7-06 | Semântica do HUD, só com dados reais: latência = ida e volta de um eco (`Echo`) a cada 10 ticks, respondido na thread do servidor (inclui a espera pelo tick), suavizado e desconhecido sem resposta por 3 s; `LINK %` = parte do quadrado transmitido em volta da câmera que já chegou ao cliente (100% só quando completo); `SPD` = módulo da velocidade linear do corpo rígido do sublevel (`RigidBodyHandle`), em blocos/s, ausente em instalação estática; `ALT` = Y da lente; `CTRL` = o mesmo jogador tem pilotagem ativa nesse RCU. O status (`Status`) é mandado a cada mudança de estado e a cada 5 ticks. | Usuário; PRD 12.2, 13.4 |
+| F7-07 | Estados: `CONNECTING`, `LOADING` e `RECONNECTING` (interrupção por destino descarregado, dimensão ou tracking) mostram a tela de sinal no lugar da visão do jogador; `CONNECTED` mostra a câmera (enquanto a câmera ainda não chegou, a tela de sinal com "conectando"); `CAMERA_UNAVAILABLE` devolve a visão do jogador, com o estado no HUD (PRD 15.3); fim por `TIMEOUT` ou `DESTINATION_LOST` mostra "conexão perdida" por 3 s; outros fins só somem. As mensagens de carregamento, interrupção e câmera ativa na barra de ação saíram; o motivo do fim continua lá. A tecla de FPV desliga também uma sessão que ainda não mostra imagem. | Usuário; PRD 12.3 |
+| F7-08 | Tela de sinal com chiado visual leve: textura dinâmica 192×108 de ruído cinza escuro (níveis 14–40), redesenhada a cada dois quadros, com uma faixa um pouco mais clara descendo devagar. **Exceção ao PRD 12.3 aprovada pelo usuário em 2026-12-06**, limitada à tela sem imagem: intensidade constante, nunca sobre a imagem ao vivo, sem relação com ping, distância ou qualidade. Sem chiado sonoro. | Usuário |
+| F7-09 | O HUD provisório de alcance (R-05/R-06) virou diagnóstico desligado por padrão (`debug.reachHud` em `create_rc-client.toml`), desenhado abaixo das linhas do HUD. | Usuário |
+| F7-10 | Ordem das câmeras: continua por id (F5-03), estável em movimento e recarregamento; uma câmera nova pode entrar no meio da numeração. Sem limite administrativo de câmeras. | Usuário |
+
+### Limitações desta fase
+
+- Sem cliente real: HUD, tela de sinal, teclas, override de FOV, caixa de valor no bloco (inclusive em sublevel) e áudio não foram vistos em jogo.
+- A unidade da velocidade do Sable (blocos/s) vem do motor de física e não foi conferida em jogo.
+- O som por entidade (`playSeededSound` com entidade) roteado para o corpo não passa pelo `PlayLevelSoundEvent` do NeoForge; sons que seguem tocando normalmente passam.
+- Sons tocados direto no gerenciador de som (laços de entidades, jukebox) não são filtrados; ficam longe do listener e normalmente não são ouvidos.
+- Compatibilidade com Sodium/Iris continua não avaliada.
 
 ## Alcance dos links remotos
 
@@ -218,5 +243,5 @@ Implementado e aguardando validação em jogo (ver `docs/VALIDACAO-ALCANCE.md`).
 | R-02 | Base reutilizável: `LinkRange` é nenhum, N blocos ou ilimitado. Só ilimitado atravessa dimensões; N blocos é distância euclidiana na mesma dimensão. `ReachRules.extension` dá o alcance do setup (FPV + equipamento) e `routes` decide se a posição é alcançada. Hoje todo equipamento dá ilimitado (`RemoteReach.equipmentRange`); o futuro controle remoto dedicado entra ali. | PRD 5.3–5.6, 994; pedido do usuário |
 | R-03 | A rota é reavaliada a cada tick em `PilotLink.check` e na hora em que uma sessão FPV do jogador muda de estado. Sair do alcance (fechar o FPV, ou ficar longe demais num alcance em blocos) desvincula a sessão do roteador, que recalcula os receptores no mesmo tick: o input remoto não fica para trás. | Pedido do usuário |
 | R-04 | Input preso no alcance nativo: o Create, ao soltar ou expirar um input de controller, só atualiza os receptores dentro do alcance de onde o botão foi apertado. Um receptor que estava perto e saiu desse alcance com o botão apertado (veículo voando para longe) ficava em 15 para sempre. `ReleaseRepair` recalcula esses receptores a partir da própria posição logo depois da remoção (mixin em `LinkedControllerServerHandler.tick`). Os alcances continuam os do Create. | Bug relatado (2026-12-06) |
-| R-05 | HUD provisório nos óculos (canto superior esquerdo): distância até o RCU, alcance do setup e se o link estendido está ativo. O servidor manda `ReachStatus` a cada 5 ticks para quem observa uma instalação ou usa óculos vinculados. É ajuda de depuração e será substituído pelo HUD da fase 7. | Pedido do usuário |
+| R-05 | HUD provisório nos óculos (canto superior esquerdo; desde a fase 7, diagnóstico desligado por padrão, F7-09): distância até o RCU, alcance do setup e se o link estendido está ativo. O servidor manda `ReachStatus` a cada 5 ticks para quem observa uma instalação ou usa óculos vinculados. É ajuda de depuração e será substituído pelo HUD da fase 7. | Pedido do usuário |
 | R-06 | Diagnóstico provisório: o HUD conta os receptores no sublevel do RCU e os de outros sublevels a até 64 blocos, e o log `create_rc.range` registra cada vez que o link estendido de um piloto liga ou desliga, com o motivo. Serve para separar no jogo real uma falha de carregamento de receptores fora do sublevel do RCU (que o alcance estendido não atinge, PRD 5.4). | Relato do usuário (2026-12-06) |

@@ -25,6 +25,14 @@ public final class FpvClientPayloads {
         context.enqueueWork(() -> ReachHud.update(payload));
     }
 
+    public static void status(FpvPayloads.Status payload, IPayloadContext context) {
+        context.enqueueWork(() -> FpvHud.status(payload));
+    }
+
+    public static void echo(FpvPayloads.Echo payload, IPayloadContext context) {
+        context.enqueueWork(() -> FpvHud.echo(payload));
+    }
+
     public static void batch(RemoteBatchPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> RemoteView.apply(payload));
     }

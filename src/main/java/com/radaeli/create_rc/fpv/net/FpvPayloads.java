@@ -181,11 +181,55 @@ public final class FpvPayloads {
     }
 
     /**
-     * Client to server: the player is still watching (heartbeat), asks to stop, or pressed the FPV key (toggle).
-     * Carries no identity: the server reads the goggles and the binding itself.
+     * What the HUD shows of a session (PRD 12.2, 12.3). Sent when the session changes state and every few ticks
+     * while it lasts, and once more when it ends.
+     *
+     * @param signal   the session's state, as {@code FpvSignal.ordinal()}
+     * @param speed    the speed of the installation's sublevel in blocks per second, from its physical state;
+     *                 negative for a static installation or when unknown
+     * @param piloting the same player has an active pilot session on this installation
+     */
+    public record Status(UUID session, int signal, float speed, boolean piloting) implements CustomPacketPayload {
+        public static final int INTERVAL_TICKS = 5;
+        public static final Type<Status> TYPE = new Type<>(id("fpv_status"));
+        public static final StreamCodec<FriendlyByteBuf, Status> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeUUID(value.session());
+                    buf.writeVarInt(value.signal());
+                    buf.writeFloat(value.speed());
+                    buf.writeBoolean(value.piloting());
+                },
+                buf -> new Status(buf.readUUID(), buf.readVarInt(), buf.readFloat(), buf.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * An echo through the FPV channel, for the HUD's latency. The client sends its clock; the server sends the
+     * same value back from its own thread.
+     */
+    public record Echo(long sentAt) implements CustomPacketPayload {
+        public static final int INTERVAL_TICKS = 10;
+        public static final Type<Echo> TYPE = new Type<>(id("fpv_echo"));
+        public static final StreamCodec<FriendlyByteBuf, Echo> STREAM_CODEC =
+                StreamCodec.of((buf, value) -> buf.writeLong(value.sentAt()), buf -> new Echo(buf.readLong()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Client to server: the player is still watching (heartbeat), asks to stop, pressed the FPV key (toggle), or
+     * asked for the previous or next camera of the installation (PRD 9.5). Carries no identity: the server
+     * reads the goggles, the binding and the session itself.
      */
     public record Activity(Action action) implements CustomPacketPayload {
-        public enum Action { HEARTBEAT, STOP, TOGGLE }
+        public enum Action { HEARTBEAT, STOP, TOGGLE, CAMERA_PREVIOUS, CAMERA_NEXT }
 
         public static final int HEARTBEAT_INTERVAL_TICKS = 10;
         public static final Type<Activity> TYPE = new Type<>(id("fpv_activity"));

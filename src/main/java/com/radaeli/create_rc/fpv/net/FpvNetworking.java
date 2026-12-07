@@ -8,6 +8,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.DirectionalPayloadHandler;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -17,7 +19,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * never loads the client package (plan phase 5: rendering code stays off the server).
  */
 public final class FpvNetworking {
-    private static final String PROTOCOL_VERSION = "4";
+    private static final String PROTOCOL_VERSION = "5";
 
     private FpvNetworking() {
     }
@@ -35,6 +37,10 @@ public final class FpvNetworking {
                 client ? FpvClientPayloads::batch : ignored());
         registrar.playToClient(FpvPayloads.ReachStatus.TYPE, FpvPayloads.ReachStatus.STREAM_CODEC,
                 client ? FpvClientPayloads::reachStatus : ignored());
+        registrar.playToClient(FpvPayloads.Status.TYPE, FpvPayloads.Status.STREAM_CODEC,
+                client ? FpvClientPayloads::status : ignored());
+        registrar.playBidirectional(FpvPayloads.Echo.TYPE, FpvPayloads.Echo.STREAM_CODEC,
+                new DirectionalPayloadHandler<>(client ? FpvClientPayloads::echo : ignored(), FpvNetworking::echo));
         registrar.playToServer(FpvPayloads.Activity.TYPE, FpvPayloads.Activity.STREAM_CODEC,
                 FpvNetworking::activity);
         registrar.playToServer(FpvPayloads.ChunksMissing.TYPE, FpvPayloads.ChunksMissing.STREAM_CODEC,
@@ -49,6 +55,13 @@ public final class FpvNetworking {
     private static void activity(FpvPayloads.Activity payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             context.enqueueWork(() -> FpvService.activity(player, payload.action()));
+        }
+    }
+
+    /** Answered from the server thread, so the measured latency includes the wait for the next tick. */
+    private static void echo(FpvPayloads.Echo payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> PacketDistributor.sendToPlayer(player, payload));
         }
     }
 

@@ -120,7 +120,7 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 - [x] Implementar Shift + botão direito no RCU para controllers suportados e contrato de vínculo dos óculos, sem alterar frequências. Feito para controllers; o item dos óculos será entregue na fase 6.
 - [x] Persistir um único UUID de RCU por item; substituir o vínculo anterior explicitamente e preservar os demais dados do item.
 - [x] Implementar Public, Private e Shared, proprietário, lista de autorizados e a interface decidida em D07 (comandos; tela na fase 11, ver ARQUITETURA F2-03).
-- [ ] Validar no servidor pairing, configuração, abertura, reconexão, seleção de câmera e revogação. Preparar chamadas ainda sem recurso implementado para as fases correspondentes. **Pendente:** seleção de câmera (fases 5 e 7); o restante está coberto por GameTests.
+- [ ] Validar no servidor pairing, configuração, abertura, reconexão, seleção de câmera e revogação. Preparar chamadas ainda sem recurso implementado para as fases correspondentes. Seleção de câmera feita na fase 7 (`FpvCameraSwitchTests`); o restante está coberto por GameTests.
 - [x] Definir contratos de `PilotSessionManager`, `FpvSessionManager` e autorização externa; manter referências a classes opcionais fora do carregamento obrigatório.
 - [x] Introduzir estados de sessão, identificadores e cancelamento idempotente, com separação entre vínculo persistente, intenção de uso e sessão temporária.
 - [x] Validar payloads: remetente, item/equipamento, interação legítima com o RCU, existência do destino, valores e autorização. Não aceitar localização ou identidade do cliente como prova de acesso. Não há payload de rede próprio nesta fase: a validação está nos comandos e nos eventos do servidor.
@@ -216,17 +216,19 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** completar a experiência FPV definida no PRD.
 
+**Estado:** implementada — aguardando validação. Relatório: [VALIDACAO-FASE-7.md](VALIDACAO-FASE-7.md).
+
 ### Tarefas
 
-- [ ] Descobrir câmeras automaticamente e manter ordenação estável após movimento e recarregamento; permitir uma câmera selecionada por jogador.
-- [ ] Implementar keybindings de alternância e seleção independente entre observadores; revalidar associação e permissão no servidor.
-- [ ] Persistir FOV padrão da câmera, disponibilizar configuração local e override individual durante observação, sem zoom dinâmico.
-- [ ] Fazer listener ambiental acompanhar câmera e dimensão remotas; preservar feedback sonoro de dano do corpo e restaurar áudio ao sair.
-- [ ] Implementar HUD com câmera atual/total, velocidade física, altitude, latência, qualidade real da conexão, estado e conexão de controller quando aplicável.
-- [ ] Definir semântica de cada indicador a partir de dados reais; telemetria em cadência própria, sem sincronização por frame ou interferência artificial.
-- [ ] Enhancement: tela de "sinal conectando" enquanto a câmera remota não está pronta (chunk da lente ou sublevel ainda não chegou), em vez de manter a visão do jogador. Só cobre a espera real de conexão; não simula degradação de sinal, para não contrariar a regra de interferência artificial acima.
-- [ ] Tratar câmera destruída/removida: selecionar alternativa válida ou restaurar perspectiva se não houver câmera, preservando pilotagem independente.
-- [ ] Exercitar instalação estática já carregada e encerramento quando perder disponibilidade.
+- [x] Descobrir câmeras automaticamente e manter ordenação estável após movimento e recarregamento; permitir uma câmera selecionada por jogador.
+- [x] Implementar keybindings de alternância e seleção independente entre observadores; revalidar associação e permissão no servidor.
+- [x] Persistir FOV padrão da câmera, disponibilizar configuração local e override individual durante observação, sem zoom dinâmico. *(Padrão no bloco pela caixa de valor do Create; override no cliente, por câmera.)*
+- [x] Fazer listener ambiental acompanhar câmera e dimensão remotas; preservar feedback sonoro de dano do corpo e restaurar áudio ao sair.
+- [x] Implementar HUD com câmera atual/total, velocidade física, altitude, latência, qualidade real da conexão, estado e conexão de controller quando aplicável.
+- [x] Definir semântica de cada indicador a partir de dados reais; telemetria em cadência própria, sem sincronização por frame ou interferência artificial. *(ARQUITETURA F7-06.)*
+- [x] Enhancement: tela de "sinal conectando" enquanto a câmera remota não está pronta (chunk da lente ou sublevel ainda não chegou), em vez de manter a visão do jogador. Só cobre a espera real de conexão; não simula degradação de sinal. *(Também em carregamento e reconexão. O fundo tem um chiado visual leve e constante, exceção ao PRD 12.3 aprovada pelo usuário em 2026-12-06, só na tela sem imagem; ver ARQUITETURA F7-08.)*
+- [x] Tratar câmera destruída/removida: selecionar alternativa válida ou restaurar perspectiva se não houver câmera, preservando pilotagem independente.
+- [ ] Exercitar instalação estática já carregada e encerramento quando perder disponibilidade. **Pendente:** a visão estática já carregada é coberta por GameTest; a perda de disponibilidade da instalação estática não tem teste próprio.
 
 **Verificação:** câmeras com orientações distintas; dois observadores; reload; remoção da câmera selecionada e da última câmera; FOV individual; áudio entre dimensões; GUI scales e resoluções diferentes.
 
@@ -318,7 +320,7 @@ Os itens abaixo derivam da seção 25 do PRD. As sugestões são pontos de parti
 | D07 | Interface de permissões | Definir interação e apresentação de proprietário, Public/Private/Shared, lista de jogadores e revogação | Discovery; antes da fase 2 |
 | D08 | Limites definitivos e contagem de cotas | Definir contagem por sublevel e atribuição por usuário; medir os valores propostos no PRD e fixar timeouts/orçamentos | Semântica antes da fase 4; valores finais na fase 10 |
 | D09 | Receitas e progressão | Propor receitas após estabilizar os componentes e revisar a progressão com Create | Antes da fase 11 |
-| D10 | Identidade visual | Revisar o mockup de conceito existente e escolher modelos, itens e HUD; confirmar nome público provisório | Direção antes da fase 7; acabamento na fase 11 |
+| D10 | Identidade visual | Revisar o mockup de conceito existente e escolher modelos, itens e HUD; confirmar nome público provisório | Direção do HUD definida na fase 7 (mockup sem bússola, ARQUITETURA F7-01); modelos, itens e nome na fase 11 |
 
 ## Rastreabilidade e aceitação da primeira versão
 
