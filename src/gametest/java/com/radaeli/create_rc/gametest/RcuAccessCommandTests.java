@@ -1,6 +1,8 @@
 package com.radaeli.create_rc.gametest;
 
 import com.radaeli.create_rc.permissions.PermissionService;
+import com.radaeli.create_rc.permissions.RcuAccessPayloads;
+import com.radaeli.create_rc.permissions.RcuAccessService;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuRegistry;
@@ -116,6 +118,48 @@ public final class RcuAccessCommandTests {
                     check(session[0].closeReason().orElse(null) == CloseReason.ACCESS_REVOKED,
                             "the session closed for another reason: " + session[0].closeReason());
                     check(SessionRegistry.all().isEmpty(), "a revoked session is still registered");
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "access_service_screen", timeoutTicks = 200)
+    public static void accessServiceEnforcesOwnerModeAndRevoke(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = new BlockPos(3250, 100, 3000);
+        RcuScene.force(level, pos, 1);
+        ServerPlayer owner = RcuScene.placer(level);
+        ServerPlayer stranger = RcuScene.placer(level);
+        RcuScene.placeUnit(level, pos, owner);
+        UUID[] rcu = new UUID[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    rcu[0] = RcuScene.unitId(level, pos);
+                    check(rcu[0] != null, "identity not assigned yet");
+                })
+                .thenExecute(() -> {
+                    RcuScene.stand(stranger, pos);
+                    RcuAccessPayloads.Snapshot denied = RcuAccessService.setMode(stranger, rcu[0], AccessMode.PRIVATE.ordinal());
+                    check(denied.feedbackError(), "stranger must be refused by access service");
+                    check(entry(level, pos).accessMode() == AccessMode.PUBLIC, "mode must stay public");
+
+                    RcuScene.stand(owner, pos);
+                    RcuAccessPayloads.Snapshot shared = RcuAccessService.setMode(owner, rcu[0], AccessMode.SHARED.ordinal());
+                    check(!shared.feedbackError(), "owner could not switch mode via service");
+                    check(shared.modeOrdinal() == AccessMode.SHARED.ordinal(), "snapshot mode mismatch");
+
+                    RcuRegistry.applyAccess(level.getServer(), RcuScene.unit(level, pos), AccessMode.SHARED,
+                            Set.of(stranger.getUUID()));
+                    RcuScene.hold(stranger, RcuScene.controller(rcu[0]));
+                    SessionService.Result opened = SessionService.open(level.getServer(), stranger,
+                            new UseIntent(SessionKind.PILOT, stranger.getUUID(), rcu[0], null));
+                    check(opened.succeeded(), "listed player could not open session");
+
+                    RcuAccessPayloads.Snapshot revoked = RcuAccessService.revokeAllowed(owner, rcu[0], stranger.getUUID());
+                    check(!revoked.feedbackError(), "owner revoke failed");
+                    check(revoked.allowed().isEmpty(), "revoked player still in snapshot");
+                    check(SessionRegistry.all().isEmpty(), "revoking via service did not close active session");
                 })
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();

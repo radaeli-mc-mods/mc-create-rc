@@ -1,6 +1,14 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/spyglass"
-  }
+    "layer0": "create_rc:item/fpv_goggles"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "create_rc:bound": 1
+      },
+      "model": "create_rc:item/fpv_goggles_bound"
+    }
+  ]
 }

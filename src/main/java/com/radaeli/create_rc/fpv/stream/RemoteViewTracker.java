@@ -581,8 +581,9 @@ public final class RemoteViewTracker {
     private void updateEntities(ServerLevel level, Viewer viewer) {
         double range = viewer.radius * 16.0;
         AABB box = new AABB(viewer.camera, viewer.camera).inflate(range, Math.max(range, 64), range);
-        List<Entity> found = new ArrayList<>(level.getEntities((Entity) null, box,
-                entity -> entity != viewer.player && !entity.isRemoved()));
+        // The viewer's own body is included: the remote level is a separate ClientLevel, so it holds no copy of the
+        // player, and the camera must be able to see them like any other player.
+        List<Entity> found = new ArrayList<>(level.getEntities((Entity) null, box, entity -> !entity.isRemoved()));
         found.sort(Comparator.comparingDouble(entity -> entity.distanceToSqr(viewer.camera)));
         if (found.size() > MAX_ENTITIES) {
             found = found.subList(0, MAX_ENTITIES);

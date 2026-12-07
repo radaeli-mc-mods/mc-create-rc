@@ -191,7 +191,7 @@ public final class AccessCommands {
         return Component.translatable("access.create_rc.mode." + mode.name().toLowerCase(Locale.ROOT));
     }
 
-    private static String ownerName(MinecraftServer server, @Nullable UUID owner) {
+    static String ownerName(MinecraftServer server, @Nullable UUID owner) {
         return owner == null ? "-" : nameOf(server, owner);
     }
 
@@ -204,12 +204,20 @@ public final class AccessCommands {
                 + (ids.size() > MAX_LISTED ? " (+" + (ids.size() - MAX_LISTED) + ")" : "");
     }
 
-    private static String nameOf(MinecraftServer server, UUID id) {
+    static String nameOf(MinecraftServer server, UUID id) {
         ServerPlayer online = server.getPlayerList().getPlayer(id);
         if (online != null) {
             return online.getGameProfile().getName();
         }
         return profileCache(server).flatMap(cache -> cache.get(id)).map(GameProfile::getName).orElse(shortId(id));
+    }
+
+    static Optional<GameProfile> findProfile(MinecraftServer server, String name) {
+        ServerPlayer online = server.getPlayerList().getPlayerByName(name);
+        if (online != null) {
+            return Optional.of(online.getGameProfile());
+        }
+        return profileCache(server).flatMap(cache -> cache.get(name));
     }
 
     /**

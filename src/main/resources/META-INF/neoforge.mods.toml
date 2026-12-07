@@ -6,6 +6,7 @@ license="${mod_license}"
 modId="${mod_id}"
 version="${version}"
 displayName="${mod_name}"
+logoFile="assets/create_rc/icon.png"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
@@ -48,6 +49,13 @@ type="required"
 versionRange="${aeronautics_version_range}"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="r_ui_lib"
+type="required"
+versionRange="${r_ui_lib_version_range}"
+ordering="AFTER"
+side="CLIENT"
 
 # Optional integrations: declared for load ordering only.
 [[dependencies.${mod_id}]]

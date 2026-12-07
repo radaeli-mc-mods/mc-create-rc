@@ -11,12 +11,14 @@ import com.radaeli.create_rc.loading.LoadingCommands;
 import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.pairing.PairingHandler;
+import com.radaeli.create_rc.permissions.RcuAccessNetworking;
 import com.radaeli.create_rc.pilot.PilotLink;
 import com.radaeli.create_rc.pilot.PilotNetworking;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuCommands;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.registry.ModSounds;
 import com.radaeli.create_rc.session.SessionRegistry;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.api.distmarker.Dist;
@@ -40,9 +42,11 @@ public final class CreateRcMod {
 
     public CreateRcMod(IEventBus modBus, ModContainer modContainer) {
         ModContent.register(modBus);
+        ModSounds.register(modBus);
         modBus.addListener(CreateRcMod::addToCreativeTabs);
         modBus.addListener(PilotNetworking::register);
         modBus.addListener(FpvNetworking::register);
+        modBus.addListener(RcuAccessNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(PilotLink::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);

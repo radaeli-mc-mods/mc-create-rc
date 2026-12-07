@@ -2,6 +2,7 @@ package com.radaeli.create_rc.fpv;
 
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
@@ -26,6 +27,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -317,6 +320,7 @@ public final class FpvService {
         boolean wasActive = previous == SessionState.ACTIVE;
         boolean isActive = session.state() == SessionState.ACTIVE;
         boolean closed = session.state() == SessionState.CLOSED;
+        UUID previousCamera = SELECTED.get(id);
         if (closed) {
             SELECTED.remove(id);
             SHOWN.remove(id);
@@ -333,6 +337,7 @@ public final class FpvService {
             // Nothing to show yet; the next check interrupts or closes it with the right cause.
         } else if (wasActive && !isActive) {
             RemoteViewTracker.INSTANCE.close(id);
+            refreshObserving(current, previousCamera);
         }
         if (player == null) {
             return;
@@ -397,6 +402,7 @@ public final class FpvService {
         SHOWN.put(id, shown);
         // Only a camera on a sublevel may load chunks around itself; a static installation never is (PRD 8.7).
         RemoteViewTracker.INSTANCE.open(id, player, level, worldLens(level, camera), radius, camera.sublevel() != null);
+        refreshObserving(current, camera.id());
         return true;
     }
 
@@ -407,6 +413,8 @@ public final class FpvService {
         if (camera.id().equals(previous) || session.state() != SessionState.ACTIVE) {
             return;
         }
+        refreshObserving(current, previous);
+        refreshObserving(current, camera.id());
         ServerPlayer player = playerOf(current, session);
         if (player != null) {
             showView(player, session, view(camera, index, cameras.size()));
@@ -415,6 +423,25 @@ public final class FpvService {
         if (level != null) {
             RemoteViewTracker.INSTANCE.move(session.id(), level, worldLens(level, camera));
         }
+    }
+
+    /** Updates {@link FpvCameraBlock#OBSERVING} so the tally LED tracks live observers. */
+    private static void refreshObserving(MinecraftServer current, @Nullable UUID cameraId) {
+        if (cameraId == null) {
+            return;
+        }
+        boolean active = SessionRegistry.fpv().sessions().stream()
+                .anyMatch(session -> session.state() == SessionState.ACTIVE && cameraId.equals(SELECTED.get(session.id())));
+        CameraRegistry.find(current, cameraId).ifPresent(ref -> {
+            ServerLevel level = current.getLevel(ref.dimension());
+            if (level == null || !level.isLoaded(ref.pos())) {
+                return;
+            }
+            BlockState state = level.getBlockState(ref.pos());
+            if (state.hasProperty(FpvCameraBlock.OBSERVING) && state.getValue(FpvCameraBlock.OBSERVING) != active) {
+                level.setBlock(ref.pos(), state.setValue(FpvCameraBlock.OBSERVING, active), Block.UPDATE_CLIENTS);
+            }
+        });
     }
 
     /** Tells the client about the camera it observes, unless it already has exactly this view. */

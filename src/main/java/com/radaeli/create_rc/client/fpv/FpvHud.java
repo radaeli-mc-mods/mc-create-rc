@@ -1,6 +1,8 @@
 package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.radaeli.create_rc.client.ClientConfig;
+import com.radaeli.create_rc.client.RcGuiIcons;
 import com.radaeli.create_rc.fpv.EchoLatency;
 import com.radaeli.create_rc.fpv.FpvSignal;
 import com.radaeli.create_rc.fpv.StreamCoverage;
@@ -47,14 +49,24 @@ public final class FpvHud {
     private static final long FOV_MESSAGE_MILLIS = 2_000;
     private static final int COVERAGE_INTERVAL_TICKS = 10;
 
-    private static final int WHITE = 0xFFEDEDED;
-    private static final int DIM = 0xA0EDEDED;
-    private static final int FRAME = 0x70EDEDED;
+    /* Aeronautics Warm palette (Phase 11 visual direction). */
+    private static final int TEXT_PRIMARY = 0xFFF4EDE2;
+    private static final int TEXT_MUTED = 0xFFB5A796;
+    private static final int FRAME = 0xB3D68A62;
+    private static final int FRAME_SHADOW = 0x7A120C0A;
     private static final int GREEN = 0xFF6BE06B;
-    private static final int AMBER = 0xFFFFC447;
-    private static final int RED = 0xFFFF6060;
+    private static final int AMBER = 0xFFE4B763;
+    private static final int RED = 0xFFE05252;
+    private static final int CTRL_COPPER = 0xFFE0895A;
+    private static final int PILL_BG = 0x75161210;
+    private static final int SIGNAL_PLATE_BG = 0xDC141110;
+    private static final int SIGNAL_PLATE_BORDER = 0xFF362C27;
+    private static final int RETICLE_DOT = 0x66F4EDE2;
     private static final int MARGIN = 6;
     private static final int INSET = 10;
+    private static final int ICON_GAP = 3;
+    private static final int PILL_PAD_X = 4;
+    private static final int PILL_PAD_Y = 2;
 
     private static final int NOISE_WIDTH = 192;
     private static final int NOISE_HEIGHT = 108;
@@ -191,10 +203,17 @@ public final class FpvHud {
         int dots = (int) (Util.getMillis() / 400L % 4L);
         Component title = Component.translatable(stateKey(signal == FpvSignal.CONNECTED ? FpvSignal.CONNECTING : signal))
                 .append(".".repeat(dots));
-        int y = height / 2 - font.lineHeight;
-        graphics.drawString(font, title, (width - font.width(title)) / 2, y, AMBER, true);
         Component exit = Component.translatable("hud.create_rc.fpv.exit", FpvKeys.TOGGLE.getTranslatedKeyMessage());
-        graphics.drawString(font, exit, (width - font.width(exit)) / 2, y + font.lineHeight + 4, DIM, true);
+        int plateW = Math.max(180, Math.max(font.width(title), font.width(exit)) + 28);
+        int plateH = font.lineHeight * 2 + 18;
+        int left = (width - plateW) / 2;
+        int top = (height - plateH) / 2;
+        graphics.fill(left, top, left + plateW, top + plateH, SIGNAL_PLATE_BG);
+        RcGuiIcons.drawBorder(graphics, left, top, left + plateW, top + plateH, SIGNAL_PLATE_BORDER);
+        graphics.fill(left, top, left + 2, top + plateH, AMBER);
+        int textY = top + 7;
+        graphics.drawString(font, title, (width - font.width(title)) / 2, textY, AMBER, true);
+        graphics.drawString(font, exit, (width - font.width(exit)) / 2, textY + font.lineHeight + 4, TEXT_MUTED, true);
     }
 
     /** Draws a new frame of static every other frame. Returns whether the texture is usable. */
@@ -245,39 +264,57 @@ public final class FpvHud {
         frame(graphics, width, height);
         FpvPayloads.CameraView camera = RemoteView.camera();
         boolean live = signal == FpvSignal.CONNECTED && RemoteView.isReady();
+        if (live && ClientConfig.showReticle()) {
+            drawReticle(graphics, width / 2, height / 2);
+        }
         int line = font.lineHeight + 2;
 
-        // Top left: camera and state, then the controller when this player pilots the installation.
+        // Top left: camera icon + CAM, status square + state, then controller icon + CTRL when piloting.
         Component cameraLine = camera == null
                 ? Component.translatable("hud.create_rc.fpv.camera.none")
                 : Component.translatable("hud.create_rc.fpv.camera", two(camera.index() + 1), two(camera.count()));
-        graphics.drawString(font, cameraLine, INSET, INSET, WHITE, true);
         FpvSignal shown = signal == FpvSignal.CONNECTED && !live ? FpvSignal.CONNECTING : signal;
-        Component state = Component.literal("● ").append(Component.translatable(stateKey(shown)));
-        graphics.drawString(font, state, INSET, INSET + line, colourOf(shown), true);
+        Component state = Component.translatable(stateKey(shown));
+        Component ctrlText = Component.translatable("hud.create_rc.fpv.controller");
+        int iconPrefix = RcGuiIcons.ICON_SIZE + ICON_GAP;
+        int topLeftW = Math.max(iconPrefix + font.width(cameraLine), iconPrefix + font.width(state));
         if (piloting) {
-            graphics.drawString(font, Component.translatable("hud.create_rc.fpv.controller"), INSET, INSET + line * 2,
-                    GREEN, true);
+            topLeftW = Math.max(topLeftW, iconPrefix + font.width(ctrlText));
+        }
+        int topLeftLines = piloting ? 3 : 2;
+        drawScrim(graphics, INSET, INSET, topLeftW, topLeftLines * line - 2);
+        RcGuiIcons.blit(graphics, RcGuiIcons.CAMERA_U, RcGuiIcons.CAMERA_V, INSET, INSET + 1, TEXT_PRIMARY);
+        graphics.drawString(font, cameraLine, INSET + iconPrefix, INSET, TEXT_PRIMARY, true);
+        int stateColour = colourOf(shown);
+        graphics.fill(INSET + 1, INSET + line + 2, INSET + 6, INSET + line + 7, stateColour);
+        graphics.drawString(font, state, INSET + iconPrefix, INSET + line, stateColour, true);
+        if (piloting) {
+            RcGuiIcons.blit(graphics, RcGuiIcons.CONTROLLER_U, RcGuiIcons.CONTROLLER_V, INSET, INSET + line * 2 + 1, CTRL_COPPER);
+            graphics.drawString(font, ctrlText, INSET + iconPrefix, INSET + line * 2, CTRL_COPPER, true);
         }
 
-        // Top right: latency and link.
+        // Top right: latency and link with real 1-4 bar signal icon.
         int millis = LATENCY.millis(now);
         Component latency = millis < 0 ? Component.translatable("hud.create_rc.fpv.latency.unknown")
                 : Component.translatable("hud.create_rc.fpv.latency", millis);
-        drawRight(graphics, font, latency, width - INSET, INSET, WHITE);
         Component link = linkPercent < 0 ? Component.translatable("hud.create_rc.fpv.link.unknown")
                 : Component.translatable("hud.create_rc.fpv.link", linkPercent);
-        drawRight(graphics, font, link, width - INSET, INSET + line,
-                linkPercent >= 100 ? WHITE : linkPercent < 0 ? DIM : AMBER);
+        int linkColour = linkPercent >= 100 ? TEXT_PRIMARY : linkPercent < 0 ? TEXT_MUTED : AMBER;
+        int linkRowW = iconPrefix + font.width(link);
+        int topRightW = Math.max(font.width(latency), linkRowW);
+        drawScrim(graphics, width - INSET - topRightW, INSET, topRightW, line * 2 - 2);
+        drawRight(graphics, font, latency, width - INSET, INSET, TEXT_PRIMARY);
+        blitSignalIcon(graphics, linkPercent, width - INSET - linkRowW, INSET + line + 1, linkColour);
+        drawRight(graphics, font, link, width - INSET, INSET + line, linkColour);
 
         // Top centre: the mode, and the field of view for a moment after it changed.
         Component mode = Component.translatable("hud.create_rc.fpv.mode");
-        graphics.drawString(font, mode, (width - font.width(mode)) / 2, INSET, WHITE, true);
+        graphics.drawString(font, mode, (width - font.width(mode)) / 2, INSET, TEXT_PRIMARY, true);
         if (now < fovMessageUntil && camera != null) {
             boolean own = FovOverrides.get(camera.cameraId()) != null;
             Component fov = Component.translatable(own ? "hud.create_rc.fpv.fov.own" : "hud.create_rc.fpv.fov",
                     Math.round(RemoteView.fov()));
-            graphics.drawString(font, fov, (width - font.width(fov)) / 2, INSET + line, WHITE, true);
+            graphics.drawString(font, fov, (width - font.width(fov)) / 2, INSET + line, TEXT_MUTED, true);
         }
 
         // Bottom corners: speed and altitude, clear of the hotbar and the off-hand slot.
@@ -285,35 +322,76 @@ public final class FpvHud {
         Component speedLine = live && speed >= 0
                 ? Component.translatable("hud.create_rc.fpv.speed", String.format(Locale.ROOT, "%.1f", speed))
                 : Component.translatable("hud.create_rc.fpv.speed.unknown");
-        graphics.drawString(font, speedLine, INSET, bottom, WHITE, true);
+        drawScrim(graphics, INSET, bottom, font.width(speedLine), font.lineHeight);
+        graphics.drawString(font, speedLine, INSET, bottom, TEXT_PRIMARY, true);
         RemoteView.Pose pose = live ? RemoteView.pose(delta.getGameTimeDeltaPartialTick(false)) : null;
         Component altitude = pose == null ? Component.translatable("hud.create_rc.fpv.altitude.unknown")
                 : Component.translatable("hud.create_rc.fpv.altitude", Math.round(pose.position().y));
-        drawRight(graphics, font, altitude, width - INSET, bottom, WHITE);
+        int altW = font.width(altitude);
+        drawScrim(graphics, width - INSET - altW, bottom, altW, font.lineHeight);
+        drawRight(graphics, font, altitude, width - INSET, bottom, TEXT_PRIMARY);
 
         // Above the hotbar: the camera keys, when there is another camera to switch to.
         if (live && camera != null && camera.count() > 1) {
             Component hint = Component.translatable("hud.create_rc.fpv.switch",
                     FpvKeys.CAMERA_PREVIOUS.getTranslatedKeyMessage(), FpvKeys.CAMERA_NEXT.getTranslatedKeyMessage());
-            graphics.drawString(font, hint, (width - font.width(hint)) / 2, height - 80, DIM, true);
+            graphics.drawString(font, hint, (width - font.width(hint)) / 2, height - 80, TEXT_MUTED, true);
         }
     }
 
-    /** Thin corner brackets, as on an FPV monitor. */
+    private static void drawScrim(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x - PILL_PAD_X, y - PILL_PAD_Y, x + width + PILL_PAD_X, y + height + PILL_PAD_Y, PILL_BG);
+    }
+
+    private static void blitSignalIcon(GuiGraphics graphics, int percent, int x, int y, int colour) {
+        int u;
+        int v;
+        if (percent >= 95) {
+            u = RcGuiIcons.SIGNAL_4_U;
+            v = RcGuiIcons.SIGNAL_4_V;
+        } else if (percent >= 70) {
+            u = RcGuiIcons.SIGNAL_3_U;
+            v = RcGuiIcons.SIGNAL_3_V;
+        } else if (percent >= 40) {
+            u = RcGuiIcons.SIGNAL_2_U;
+            v = RcGuiIcons.SIGNAL_2_V;
+        } else {
+            u = RcGuiIcons.SIGNAL_1_U;
+            v = RcGuiIcons.SIGNAL_1_V;
+        }
+        RcGuiIcons.blit(graphics, u, v, x, y, colour);
+    }
+
+    /** Optional static corner-dot optical reticle (no artificial horizon or roll indication). */
+    private static void drawReticle(GuiGraphics graphics, int cx, int cy) {
+        graphics.fill(cx, cy, cx + 1, cy + 1, RETICLE_DOT);
+        graphics.fill(cx - 7, cy - 7, cx - 6, cy - 6, RETICLE_DOT);
+        graphics.fill(cx + 6, cy - 7, cx + 7, cy - 6, RETICLE_DOT);
+        graphics.fill(cx - 7, cy + 6, cx - 6, cy + 7, RETICLE_DOT);
+        graphics.fill(cx + 6, cy + 6, cx + 7, cy + 7, RETICLE_DOT);
+    }
+
+    /** Thin copper corner brackets with a subtle 1px shadow, as on an FPV monitor. */
     private static void frame(GuiGraphics graphics, int width, int height) {
         int length = 12;
         int left = MARGIN;
         int top = MARGIN;
         int right = width - MARGIN;
         int bottom = height - MARGIN;
-        graphics.fill(left, top, left + length, top + 1, FRAME);
-        graphics.fill(left, top, left + 1, top + length, FRAME);
-        graphics.fill(right - length, top, right, top + 1, FRAME);
-        graphics.fill(right - 1, top, right, top + length, FRAME);
-        graphics.fill(left, bottom - 1, left + length, bottom, FRAME);
-        graphics.fill(left, bottom - length, left + 1, bottom, FRAME);
-        graphics.fill(right - length, bottom - 1, right, bottom, FRAME);
-        graphics.fill(right - 1, bottom - length, right, bottom, FRAME);
+        drawBrackets(graphics, left + 1, top + 1, right + 1, bottom + 1, length, FRAME_SHADOW);
+        drawBrackets(graphics, left, top, right, bottom, length, FRAME);
+    }
+
+    private static void drawBrackets(GuiGraphics graphics, int left, int top, int right, int bottom, int length,
+                                     int colour) {
+        graphics.fill(left, top, left + length, top + 1, colour);
+        graphics.fill(left, top, left + 1, top + length, colour);
+        graphics.fill(right - length, top, right, top + 1, colour);
+        graphics.fill(right - 1, top, right, top + length, colour);
+        graphics.fill(left, bottom - 1, left + length, bottom, colour);
+        graphics.fill(left, bottom - length, left + 1, bottom, colour);
+        graphics.fill(right - length, bottom - 1, right, bottom, colour);
+        graphics.fill(right - 1, bottom - length, right, bottom, colour);
     }
 
     private static void drawRight(GuiGraphics graphics, Font font, Component text, int right, int y, int colour) {

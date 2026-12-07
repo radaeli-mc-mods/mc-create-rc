@@ -1,10 +1,50 @@
 {
   "variants": {
-    "facing=down": { "model": "create_rc:block/fpv_camera", "x": 90 },
-    "facing=east": { "model": "create_rc:block/fpv_camera", "y": 90 },
-    "facing=north": { "model": "create_rc:block/fpv_camera" },
-    "facing=south": { "model": "create_rc:block/fpv_camera", "y": 180 },
-    "facing=up": { "model": "create_rc:block/fpv_camera", "x": 270 },
-    "facing=west": { "model": "create_rc:block/fpv_camera", "y": 270 }
+    "facing=north,observing=false": {
+      "model": "create_rc:block/fpv_camera"
+    },
+    "facing=north,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing"
+    },
+    "facing=east,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "y": 90
+    },
+    "facing=east,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "y": 90
+    },
+    "facing=south,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "y": 180
+    },
+    "facing=south,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "y": 180
+    },
+    "facing=west,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "y": 270
+    },
+    "facing=west,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "y": 270
+    },
+    "facing=up,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 270
+    },
+    "facing=up,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 270
+    },
+    "facing=down,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 90
+    },
+    "facing=down,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 90
+    }
   }
 }

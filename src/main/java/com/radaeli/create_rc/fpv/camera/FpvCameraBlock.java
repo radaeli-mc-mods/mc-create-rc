@@ -9,7 +9,9 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
@@ -17,23 +19,42 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * The FPV camera. {@link #FACING} is the direction the lens looks, and the lens is placed where the player
  * looks, so a player facing north gets a camera looking north. The identity, field of view and static link
  * live on {@link FpvCameraBlockEntity}; the server index is {@link CameraRegistry}.
  *
- * <p>The placeholder model is the vanilla observer, whose face (its front) marks the lens.
+ * <p>{@link #OBSERVING} lights the front tally LED while at least one active FPV session is viewing this camera.
  */
 public final class FpvCameraBlock extends BaseEntityBlock {
     public static final MapCodec<FpvCameraBlock> CODEC = simpleCodec(FpvCameraBlock::new);
     public static final DirectionProperty FACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+    public static final BooleanProperty OBSERVING = BooleanProperty.create("observing");
+
+    private static final int[][] NORTH_BOXES = {
+            {0, 0, 14, 16, 16, 16},  // rear_bulkhead (flat z=16 for FOV value box)
+            {2, 2, 5, 14, 14, 14},   // slate_body
+            {3, 3, 2, 13, 13, 5},    // copper_collar
+            {5, 5, 0, 11, 11, 2},    // lens_barrel (z >= 0; LENS_OFFSET is z = -1)
+            {4, 14, 7, 12, 16, 12},  // top_handle_rail
+            {14, 8, 9, 16, 15, 11}   // side_vtx_antenna
+    };
+
+    private static final Map<Direction, VoxelShape> SHAPES = buildShapes();
 
     public FpvCameraBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OBSERVING, false));
     }
 
     @Override
@@ -42,8 +63,36 @@ public final class FpvCameraBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
-        builder.add(FACING);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, OBSERVING);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES.getOrDefault(state.getValue(FACING), Shapes.block());
+    }
+
+    private static Map<Direction, VoxelShape> buildShapes() {
+        Map<Direction, VoxelShape> map = new EnumMap<>(Direction.class);
+        for (Direction dir : Direction.values()) {
+            VoxelShape shape = Shapes.empty();
+            for (int[] box : NORTH_BOXES) {
+                shape = Shapes.or(shape, rotateBox(dir, box[0], box[1], box[2], box[3], box[4], box[5]));
+            }
+            map.put(dir, shape);
+        }
+        return map;
+    }
+
+    private static VoxelShape rotateBox(Direction dir, int x1, int y1, int z1, int x2, int y2, int z2) {
+        return switch (dir) {
+            case NORTH -> Block.box(x1, y1, z1, x2, y2, z2);
+            case EAST -> Block.box(16 - z2, y1, x1, 16 - z1, y2, x2);
+            case SOUTH -> Block.box(16 - x2, y1, 16 - z2, 16 - x1, y2, 16 - z1);
+            case WEST -> Block.box(z1, y1, 16 - x2, z2, y2, 16 - x1);
+            case UP -> Block.box(x1, 16 - z2, y1, x2, 16 - z1, y2);
+            case DOWN -> Block.box(x1, z1, 16 - y2, x2, z2, 16 - y1);
+        };
     }
 
     @Nullable

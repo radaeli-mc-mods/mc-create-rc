@@ -3,11 +3,17 @@ package com.radaeli.create_rc.client.fpv;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.pairing.PairableItems;
+import com.radaeli.create_rc.registry.ModContent;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
@@ -29,8 +35,11 @@ public final class FpvClient {
     }
 
     public static void register(IEventBus modBus) {
+        modBus.addListener(FpvClient::onClientSetup);
         modBus.addListener(FpvKeys::onRegisterKeyMappings);
         modBus.addListener(FpvClient::onRegisterReloadListeners);
+        modBus.addListener(FpvGogglesLayer::registerModels);
+        modBus.addListener(FpvGogglesLayer::addLayers);
         modBus.addListener(ReachHud::register);
         modBus.addListener(FpvHud::register);
         NeoForge.EVENT_BUS.addListener(FpvClient::onClientTick);
@@ -38,6 +47,13 @@ public final class FpvClient {
         NeoForge.EVENT_BUS.addListener(FpvClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(FpvClient::onRenderHand);
         NeoForge.EVENT_BUS.addListener(FpvClient::onComputeFov);
+    }
+
+    private static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> ItemProperties.register(
+                ModContent.FPV_GOGGLES.get(),
+                ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "bound"),
+                (stack, level, entity, seed) -> PairableItems.boundRcu(stack) != null ? 1.0F : 0.0F));
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {

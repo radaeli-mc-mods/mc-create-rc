@@ -3,6 +3,7 @@ package com.radaeli.create_rc.gametest;
 import com.radaeli.create_rc.pilot.PilotActivity;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.session.SessionKind;
 import com.radaeli.create_rc.session.SessionService;
 import com.radaeli.create_rc.session.UseIntent;
@@ -38,20 +39,24 @@ public final class PilotRedstoneTests {
         PilotScene.build(helper.startSequence(), rig, pilot, vehicle -> installed[0] = vehicle)
                 .thenExecute(() -> {
                     expectSignal("no pilot", 0, powerNextTo(level, installed[0], rig));
+                    check(!isRcuPowered(level, installed[0], rig), "RCU powered property must be false without pilot");
                     RcuScene.hold(pilot, PilotScene.controller(rig.rcuId()));
                     // A session that has not connected yet does not power the RCU.
                     SessionService.Result opened = SessionService.open(server, pilot,
                             new UseIntent(SessionKind.PILOT, pilot.getUUID(), rig.rcuId(), null));
                     check(opened.succeeded(), "the session was refused: " + opened.outcome());
                     expectSignal("connecting session", 0, powerNextTo(level, installed[0], rig));
+                    check(!isRcuPowered(level, installed[0], rig), "RCU powered property must be false while connecting");
                     // Starting again renews that session, which is what makes it active.
                     check(PilotActivity.start(server, pilot) == SessionService.Outcome.ALREADY_OPEN,
                             "the start did not renew the open session");
                     expectSignal("active pilot", 15, powerNextTo(level, installed[0], rig));
+                    check(isRcuPowered(level, installed[0], rig), "RCU powered property must be true with active pilot");
                 })
                 .thenExecute(() -> {
                     PilotActivity.stop(pilot);
                     expectSignal("pilot switched off", 0, powerNextTo(level, installed[0], rig));
+                    check(!isRcuPowered(level, installed[0], rig), "RCU powered property must return to false");
                 })
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
@@ -92,5 +97,9 @@ public final class PilotRedstoneTests {
     /** What a block next to the RCU reads from it, which is what Redstone passes on to its neighbours. */
     private static int powerNextTo(ServerLevel level, RcuScene.Vehicle vehicle, PilotScene.Rig rig) {
         return level.getBestNeighborSignal(vehicle.inPlot(rig.rcuPos()).above());
+    }
+
+    private static boolean isRcuPowered(ServerLevel level, RcuScene.Vehicle vehicle, PilotScene.Rig rig) {
+        return level.getBlockState(vehicle.inPlot(rig.rcuPos())).getValue(RemoteControlUnitBlock.POWERED);
     }
 }

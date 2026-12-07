@@ -5,6 +5,7 @@ import com.radaeli.create_rc.control.RemoteSignalRouter;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.session.CloseReason;
 import com.radaeli.create_rc.session.InterruptCause;
@@ -16,6 +17,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -221,7 +224,14 @@ public final class PilotLink {
             if (level.isLoaded(pos)
                     && level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit
                     && rcuId.equals(unit.rcuId())) {
-                level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
+                BlockState state = level.getBlockState(pos);
+                boolean powered = PilotOutput.strength(level, pos) > 0;
+                if (state.hasProperty(RemoteControlUnitBlock.POWERED)
+                        && state.getValue(RemoteControlUnitBlock.POWERED) != powered) {
+                    level.setBlock(pos, state.setValue(RemoteControlUnitBlock.POWERED, powered), Block.UPDATE_ALL);
+                } else {
+                    level.updateNeighborsAt(pos, state.getBlock());
+                }
             }
         });
     }

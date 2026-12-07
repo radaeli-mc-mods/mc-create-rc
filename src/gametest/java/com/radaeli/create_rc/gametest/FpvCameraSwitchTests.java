@@ -41,6 +41,10 @@ public final class FpvCameraSwitchTests {
         level.setBlock(pos, ModContent.FPV_CAMERA.get().defaultBlockState().setValue(FpvCameraBlock.FACING, facing), 3);
     }
 
+    private static boolean isObserving(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getValue(FpvCameraBlock.OBSERVING);
+    }
+
     @Nullable
     private static FpvCameraBlockEntity camera(ServerLevel level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof FpvCameraBlockEntity camera ? camera : null;
@@ -107,8 +111,12 @@ public final class FpvCameraSwitchTests {
                     check(order.size() == 3, "the RCU must own three cameras, got " + order.size());
                     UUID id = session[0].id();
                     check(order.get(0).id().equals(FpvService.selectedCamera(id).orElse(null)), "the first camera is not shown");
+                    check(isObserving(level, order.get(0).pos()), "first camera OBSERVING must be true");
+                    check(!isObserving(level, order.get(1).pos()), "second camera OBSERVING must be false");
                     FpvService.activity(observer, FpvPayloads.Activity.Action.CAMERA_NEXT);
                     check(order.get(1).id().equals(FpvService.selectedCamera(id).orElse(null)), "next did not go to the second");
+                    check(!isObserving(level, order.get(0).pos()), "previous camera OBSERVING must turn off on switch");
+                    check(isObserving(level, order.get(1).pos()), "new camera OBSERVING must turn on on switch");
                     FpvService.activity(observer, FpvPayloads.Activity.Action.CAMERA_NEXT);
                     FpvService.activity(observer, FpvPayloads.Activity.Action.CAMERA_NEXT);
                     check(order.get(0).id().equals(FpvService.selectedCamera(id).orElse(null)), "next did not wrap around");
@@ -116,6 +124,11 @@ public final class FpvCameraSwitchTests {
                     check(order.get(2).id().equals(FpvService.selectedCamera(id).orElse(null)),
                             "previous did not wrap to the last");
                     check(session[0].state() == SessionState.ACTIVE, "switching cameras disturbed the session");
+                    FpvService.stop(observer);
+                    check(!isObserving(level, order.get(2).pos()), "camera OBSERVING must turn off when FPV stops");
+                    check(FpvService.start(server, observer, rcu[0], null, true) == SessionService.Outcome.OPENED,
+                            "the view did not reopen");
+                    session[0] = sessionOf(observer);
                 })
                 .thenExecute(() -> {
                     for (BlockPos pos : cameras) {

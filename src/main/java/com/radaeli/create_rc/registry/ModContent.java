@@ -36,7 +36,8 @@ public final class ModContent {
             () -> new RemoteControlUnitBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(2.5F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
 
     public static final DeferredItem<BlockItem> REMOTE_CONTROL_UNIT_ITEM =
             ITEMS.registerSimpleBlockItem(REMOTE_CONTROL_UNIT);
@@ -52,7 +53,8 @@ public final class ModContent {
             () -> new FpvCameraBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.STONE)
                     .strength(3.0F)
-                    .sound(SoundType.STONE)));
+                    .sound(SoundType.STONE)
+                    .noOcclusion()));
 
     public static final DeferredItem<BlockItem> FPV_CAMERA_ITEM = ITEMS.registerSimpleBlockItem(FPV_CAMERA);
 

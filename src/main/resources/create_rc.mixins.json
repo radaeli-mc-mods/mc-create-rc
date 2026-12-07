@@ -16,6 +16,7 @@
     "client.CameraMixin",
     "client.ClientLevelSoundMixin",
     "client.ClientPacketListenerAccessor",
+    "client.CustomHeadLayerMixin",
     "client.GameRendererMixin",
     "client.LevelRendererMixin",
     "client.MinecraftAccessor"

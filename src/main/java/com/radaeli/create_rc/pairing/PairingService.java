@@ -4,10 +4,12 @@ import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 
@@ -41,6 +43,7 @@ public final class PairingService {
         PairingRules.Outcome outcome = PairingRules.decide(current, target, entry.isPresent(), allowed);
         if (outcome == PairingRules.Outcome.CREATED || outcome == PairingRules.Outcome.REPLACED) {
             stack.set(ModContent.RCU_BINDING.get(), new RcuBinding(target));
+            level.playSound(null, pos, ModSounds.PAIRING_BIND.get(), SoundSource.BLOCKS, 0.45F, 1.0F);
         }
         player.displayClientMessage(feedback(outcome, current, target), true);
         return outcome;

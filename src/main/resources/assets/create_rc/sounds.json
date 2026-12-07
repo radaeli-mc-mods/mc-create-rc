@@ -1,0 +1,29 @@
+{
+  "pairing_bind": {
+    "subtitle": "subtitles.create_rc.pairing_bind",
+    "sounds": [
+      {
+        "name": "create_rc:pairing_bind",
+        "volume": 0.45
+      }
+    ]
+  },
+  "fpv_engage": {
+    "subtitle": "subtitles.create_rc.fpv_engage",
+    "sounds": [
+      {
+        "name": "create_rc:fpv_engage",
+        "volume": 0.35
+      }
+    ]
+  },
+  "camera_switch": {
+    "subtitle": "subtitles.create_rc.camera_switch",
+    "sounds": [
+      {
+        "name": "create_rc:camera_switch",
+        "volume": 0.3
+      }
+    ]
+  }
+}

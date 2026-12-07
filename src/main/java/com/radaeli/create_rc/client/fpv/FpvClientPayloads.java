@@ -2,7 +2,12 @@ package com.radaeli.create_rc.client.fpv;
 
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
+import com.radaeli.create_rc.registry.ModSounds;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+import java.util.UUID;
 
 /** Client handlers of the FPV payloads. Everything runs on the client thread, in arrival order. */
 public final class FpvClientPayloads {
@@ -10,11 +15,29 @@ public final class FpvClientPayloads {
     }
 
     public static void start(FpvPayloads.Start payload, IPayloadContext context) {
-        context.enqueueWork(() -> RemoteView.start(payload));
+        context.enqueueWork(() -> {
+            UUID previous = RemoteView.session();
+            RemoteView.start(payload);
+            if (!payload.session().equals(previous)) {
+                Minecraft.getInstance().getSoundManager()
+                        .play(SimpleSoundInstance.forUI(ModSounds.FPV_ENGAGE.get(), 1.0F, 0.35F));
+            }
+        });
     }
 
     public static void camera(FpvPayloads.Camera payload, IPayloadContext context) {
-        context.enqueueWork(() -> RemoteView.camera(payload));
+        context.enqueueWork(() -> {
+            FpvPayloads.CameraView previous = RemoteView.camera();
+            RemoteView.camera(payload);
+            if (previous != null && !previous.cameraId().equals(payload.camera().cameraId())) {
+                Minecraft minecraft = Minecraft.getInstance();
+                float pitch = minecraft.level != null
+                        ? 0.96F + minecraft.level.random.nextFloat() * 0.08F
+                        : 1.0F;
+                minecraft.getSoundManager()
+                        .play(SimpleSoundInstance.forUI(ModSounds.CAMERA_SWITCH.get(), pitch, 0.30F));
+            }
+        });
     }
 
     public static void stop(FpvPayloads.Stop payload, IPayloadContext context) {
