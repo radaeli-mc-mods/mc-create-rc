@@ -17,8 +17,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Pilot sessions as the player experiences them: switching a Linked Controller on starts one, staying in
- * use keeps it alive, and switching off ends it. Every decision is taken here on the server, from the
+ * Pilot sessions as the player experiences them: switching a controller on (a Linked Controller, or a Tweaked
+ * Controller when that mod is installed) starts one, staying in use keeps it alive, and switching off ends it. Every decision is taken here on the server, from the
  * player's inventory and the RCU index. The client's report only says when to look.
  *
  * <p>Server thread only.
@@ -28,25 +28,32 @@ public final class PilotActivity {
     }
 
     /** Handles one report of the client's controller mode. */
-    public static void handle(MinecraftServer server, ServerPlayer player, PilotActivityPayload.Action action) {
-        switch (action) {
-            case START -> feedback(player, start(server, player));
+    public static void handle(MinecraftServer server, ServerPlayer player, PilotActivityPayload payload) {
+        switch (payload.action()) {
+            case START -> feedback(player, start(server, player, payload.kind()));
             case HEARTBEAT -> heartbeat(server, player);
             case STOP -> stop(player);
         }
     }
 
     /**
-     * Opens and activates a pilot session for the controller in use. Returns what happened, for feedback.
-     * Starting a controller of another installation first ends the sessions of the previous one.
+     * Opens and activates a pilot session for the Linked Controller in use. Returns what happened, for feedback.
      */
     public static SessionService.Outcome start(MinecraftServer server, ServerPlayer player) {
+        return start(server, player, ControllerKind.LINKED);
+    }
+
+    /**
+     * Opens and activates a pilot session for the controller of {@code kind} in use; the client says which mode
+     * it switched on. Starting a controller of another installation first ends the sessions of the previous one.
+     */
+    public static SessionService.Outcome start(MinecraftServer server, ServerPlayer player, ControllerKind kind) {
         PilotLink.attach(server);
         UUID playerId = player.getUUID();
         if (player.isSpectator()) {
             return SessionService.Outcome.DENIED;
         }
-        UUID rcuId = ActiveController.boundRcu(player);
+        UUID rcuId = ActiveController.boundRcu(player, kind);
         endPilotsExcept(playerId, rcuId);
         if (rcuId == null) {
             // An unbound controller keeps Create's behaviour; there is nothing to refuse.

@@ -7,6 +7,8 @@ import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.camera.CameraLinkHandler;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
 import com.radaeli.create_rc.fpv.net.FpvNetworking;
+import com.radaeli.create_rc.integration.Integrations;
+import com.radaeli.create_rc.integration.ftbchunks.FtbChunksClaims;
 import com.radaeli.create_rc.loading.LoadingCommands;
 import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.loading.LoadingService;
@@ -65,6 +67,11 @@ public final class CreateRcMod {
         PilotLink.register();
         LoadingService.register();
         FpvService.register();
+        // Optional integrations. Tweaked Controllers is wired by its mixin and Curios by FpvGoggles; both only
+        // when installed. FTB Chunks adds its claims to the authorisation.
+        if (Integrations.ftbChunks()) {
+            FtbChunksClaims.register();
+        }
         modContainer.registerConfig(ModConfig.Type.SERVER, LoadingConfig.SPEC);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);

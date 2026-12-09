@@ -1,0 +1,8 @@
+{
+  "order": 41,
+  "size": 1,
+  "icon": "create_rc:slot/fpv_goggles",
+  "validators": [
+    "curios:tag"
+  ]
+}

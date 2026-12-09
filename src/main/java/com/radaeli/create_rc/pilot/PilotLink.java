@@ -157,7 +157,7 @@ public final class PilotLink {
         if (refusal != null) {
             return Optional.of(reasonFor(refusal, player));
         }
-        if (!session.intent().rcuId().equals(ActiveController.boundRcu(player))) {
+        if (!ActiveController.inUseBoundTo(player, session.intent().rcuId())) {
             return Optional.of(replacementReason(player));
         }
         return Optional.empty();
@@ -167,6 +167,7 @@ public final class PilotLink {
         return switch (refusal) {
             case UNKNOWN_RCU -> CloseReason.RCU_DESTROYED;
             case DENIED -> CloseReason.ACCESS_REVOKED;
+            case PROTECTED -> CloseReason.PROTECTED_AREA;
             case NOT_PAIRED -> replacementReason(player);
             default -> CloseReason.EQUIPMENT_REMOVED;
         };
@@ -174,9 +175,7 @@ public final class PilotLink {
 
     /** The controller in use is another one, or no controller is in use at all. */
     private static CloseReason replacementReason(ServerPlayer player) {
-        return ActiveController.handOf(player) == ActiveControllerRule.Hand.NONE
-                ? CloseReason.EQUIPMENT_REMOVED
-                : CloseReason.ITEM_CHANGED;
+        return ActiveController.holdsAny(player) ? CloseReason.ITEM_CHANGED : CloseReason.EQUIPMENT_REMOVED;
     }
 
     /**

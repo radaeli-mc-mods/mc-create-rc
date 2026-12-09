@@ -11,7 +11,8 @@
     "ChunkMapAccessor",
     "PlayerListMixin",
     "TrackedEntityAccessor",
-    "TrackedEntityMixin"
+    "TrackedEntityMixin",
+    "TweakedControllerServerHandlerMixin"
   ],
   "client": [
     "client.CameraMixin",

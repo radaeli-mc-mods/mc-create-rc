@@ -2,7 +2,7 @@ package com.radaeli.create_rc.pairing;
 
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.registry.ModContent;
-import com.simibubi.create.content.redstone.link.controller.LinkedControllerItem;
+import com.radaeli.create_rc.pilot.ControllerKind;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -10,8 +10,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 /**
- * Items that can be bound to an RCU. Create's Linked Controller and the FPV Goggles. Tweaked Controllers join
- * in phase 8 through an adapter. Only controllers pilot; goggles are pairable but never a controller.
+ * Items that can be bound to an RCU: the controllers of every {@link ControllerKind} and the FPV Goggles. Only
+ * controllers pilot; goggles are pairable but never a controller.
  */
 public final class PairableItems {
     private PairableItems() {
@@ -23,7 +23,7 @@ public final class PairableItems {
 
     /** Whether the item can pilot a vehicle. Goggles never can, even when bound. */
     public static boolean isController(ItemStack stack) {
-        return stack.getItem() instanceof LinkedControllerItem;
+        return ControllerKind.isController(stack);
     }
 
     /** The RCU this item is bound to, or {@code null} when it is unbound or cannot be bound. */

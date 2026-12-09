@@ -15,7 +15,7 @@ O checkout contém uma base mínima: entrada `CreateRcMod`, metadados NeoForge, 
 | Item | Estado observado |
 |---|---|
 | Minecraft / Java | 1.21.1 / 21 em `gradle.properties` |
-| NeoForge | 21.1.236 configurado; compatibilidade com o conjunto de mods ainda precisa ser comprovada |
+| NeoForge | 21.1.265 configurado (era 21.1.236 até a fase 8; o Curios 9.6.1 exige 21.1.265); compatibilidade com o conjunto de mods ainda precisa ser comprovada |
 | Build | Gradle 8.11.1 e ModDevGradle 2.0.144 configurados |
 | Namespace | `com.radaeli.create_rc`; preservar a base `com.radaeli` |
 | Dependências de gameplay | Create, Sable e Create Aeronautics ainda não declarados |
@@ -240,13 +240,13 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 ### Tarefas
 
-- [ ] Implementar adaptador Tweaked Controllers preservando teclado, mouse, gamepad, intensidades analógicas, configuração e ativação/desativação originais.
-- [ ] Reutilizar roteamento comum quando comprovadamente compatível; isolar diferenças no adaptador, sem caminho paralelo de frequências.
-- [ ] Implementar equipamento e detecção dos óculos em slot Curios compatível, incluindo troca/remoção e prevenção de sessões duplicadas entre slots.
-- [ ] Integrar FTB Chunks ao serviço de autorização: interação, propriedade, equipes/alianças, abertura/reconexão e restrições de carregamento.
-- [ ] Revalidar permissões relevantes quando veículo atravessar claims ou quando proteção/equipe mudar, aplicando a política descoberta sem contornar restrições administrativas.
-- [ ] Garantir que classes e recursos opcionais só sejam acessados quando a dependência correspondente estiver disponível.
-- [ ] Executar matriz com nenhuma integração, cada uma isolada e todas juntas; investigar combinações adicionais quando houver interação entre elas.
+- [x] Implementar adaptador Tweaked Controllers preservando teclado, mouse, gamepad, intensidades analógicas, configuração e ativação/desativação originais. *(Captura com gamepad real pendente por falta de hardware; ver `VALIDACAO-FASE-8.md`.)*
+- [x] Reutilizar roteamento comum quando comprovadamente compatível; isolar diferenças no adaptador, sem caminho paralelo de frequências.
+- [x] Implementar equipamento e detecção dos óculos em slot Curios compatível, incluindo troca/remoção e prevenção de sessões duplicadas entre slots. *(Slots de cabeça e um slot dedicado.)*
+- [x] Integrar FTB Chunks ao serviço de autorização: interação, propriedade, equipes/alianças, abertura/reconexão e restrições de carregamento.
+- [x] Revalidar permissões relevantes quando veículo atravessar claims ou quando proteção/equipe mudar, aplicando a política descoberta sem contornar restrições administrativas.
+- [x] Garantir que classes e recursos opcionais só sejam acessados quando a dependência correspondente estiver disponível. *(`OptionalIsolationTest`.)*
+- [x] Executar matriz com nenhuma integração, cada uma isolada e todas juntas; investigar combinações adicionais quando houver interação entre elas. *(GameTests no servidor; cliente e gamepad pendentes, ver `VALIDACAO-FASE-8.md`.)*
 
 **Verificação:** entradas digitais e analógicas com gamepad real; capacete e Curios; claims autorizados/negados e mudanças durante movimento; revogação durante sessão; cliente e servidor sem cada dependência opcional.
 

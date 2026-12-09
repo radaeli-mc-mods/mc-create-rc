@@ -25,8 +25,8 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
- * Renders the 3D Industrial-Iron Dual-Optic FPV Goggles on players wearing them in the helmet slot.
- * Visible in third-person and through remote FPV cameras.
+ * Renders the 3D Industrial-Iron Dual-Optic FPV Goggles on players wearing them in the helmet slot, or in a
+ * Curios slot whose rendering is on. Visible in third-person and through remote FPV cameras.
  */
 public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private static final ModelResourceLocation MODEL_UNBOUND = ModelResourceLocation.standalone(
@@ -58,7 +58,7 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         if (player.isInvisible()) {
             return;
         }
-        ItemStack stack = FpvGoggles.worn(player);
+        ItemStack stack = FpvGoggles.wornVisibly(player);
         if (stack.isEmpty()) {
             return;
         }

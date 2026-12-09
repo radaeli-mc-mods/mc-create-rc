@@ -12,14 +12,14 @@ Coordenadas e SHA-1 ficam em `gradle/pinned-artifacts.properties` e são conferi
 | Sable | 2.0.5 | Modrinth (oficial) | PolyForm Shield | obrigatório |
 | Create Aeronautics | 1.3.2 | Modrinth | Simulated Project License | obrigatório |
 | Create: Tweaked Controllers | 1.21.1-1.2.7 | Modrinth | MIT | opcional |
-| Curios | 9.5.1 | Modrinth | LGPL | opcional |
+| Curios | 9.6.1 (9.5.1 até a fase 7) | Modrinth | LGPL | opcional |
 | FTB Chunks / Library / Teams | 2101.1.24 | CurseMaven | All Rights Reserved | opcional |
 | Architectury | 13.0.11 | Modrinth | (dep. do FTB) | só dev |
 | Sodium / Iris | 0.8.13 / 1.8.14-beta.1 | Modrinth | verificação de renderer | só dev |
 
 Atenção: o JAR local do Sable no workspace difere do oficial 2.0.5; o projeto usa o oficial. Nenhum JAR é redistribuído; nenhum fonte decompilado entra no repositório. Licenças All Rights Reserved (FTB) e PolyForm Shield (Sable) exigem apenas integração por API/dependência opcional, nunca cópia de código.
 
-Ambiente: NeoForge 21.1.236, ModDevGradle 2.0.144, Gradle 8.11.1, Java 21, mappings Mojang. Execuções: `runClient`, `runServer`, `runPocGameTest`, `runPocClient`. Integrações: `-Pintegrations=curios,tweaked|all`.
+Ambiente: NeoForge 21.1.236 (21.1.265 desde a fase 8), ModDevGradle 2.0.144, Gradle 8.11.1, Java 21, mappings Mojang. Execuções: `runClient`, `runServer`, `runPocGameTest`, `runPocClient`. Integrações: `-Pintegrations=curios,tweaked|all`.
 
 ## 2. Linked Controller e sinais (POC 01)
 
@@ -52,7 +52,7 @@ Tracking do Sable atende só jogadores no mesmo mundo e perto; **não serve** es
 ## 5. Integrações opcionais
 
 - Tweaked: ver seção 2. Referências de classe ficam atrás de plugin de mixin e checagem `ModList`; o mod inicia sem ele.
-- Curios e FTB Chunks: dependências resolvem e compilam (`-Pintegrations=all`); **a investigação de proteção do FTB Chunks durante deslocamento e o slot Curios não foi executada** nesta rodada. Fica para a fase 8, com a restrição do PRD de não contornar proteção.
+- Curios e FTB Chunks: dependências resolvem e compilam (`-Pintegrations=all`); **a investigação de proteção do FTB Chunks durante deslocamento e o slot Curios não foi executada** nesta rodada. Fica para a fase 8, com a restrição do PRD de não contornar proteção. Feito na fase 8 (ver `ARQUITETURA.md`, F8-04 a F8-06).
 
 ## 6. Contexto físico + remoto no cliente (POCs 03–05) — NÃO EXECUTADO
 

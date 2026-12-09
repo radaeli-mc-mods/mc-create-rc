@@ -9,15 +9,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Chooses the mixins that depend on the terrain renderer. It runs before the mods are constructed, so it asks the
- * loading list and must not touch game classes.
+ * Chooses the mixins that depend on another mod: the terrain renderer (Sodium or vanilla) and the optional
+ * Create: Tweaked Controllers. It runs before the mods are constructed, so it asks the loading list and must not
+ * touch game classes.
  */
 public final class CreateRcMixinPlugin implements IMixinConfigPlugin {
     private boolean sodium;
+    private boolean tweaked;
 
     @Override
     public void onLoad(String mixinPackage) {
         sodium = LoadingModList.get().getModFileById("sodium") != null;
+        tweaked = LoadingModList.get().getModFileById("create_tweaked_controllers") != null;
     }
 
     @Override
@@ -27,6 +30,9 @@ public final class CreateRcMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith(".SodiumWorldRendererMixin")) {
             return sodium;
+        }
+        if (mixinClassName.endsWith(".TweakedControllerServerHandlerMixin")) {
+            return tweaked;
         }
         return true;
     }

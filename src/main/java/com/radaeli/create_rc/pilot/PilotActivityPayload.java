@@ -8,12 +8,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The client's report on its Linked Controller mode, sent only while a controller is in use. It carries no
- * identity and no access claim: the server reads the controller and the RCU from the player's inventory.
+ * The client's report on its controller mode, sent only while a controller is in use. It carries no identity and
+ * no access claim: the server reads the controller of the given kind and its RCU from the player's inventory.
  *
- * <p>There is no key to press to start: Create's own right-click toggles the mode, and this packet follows it.
+ * <p>There is no key to press to start: the controller mod's own right-click toggles the mode, and this packet
+ * follows it.
  */
-public record PilotActivityPayload(Action action) implements CustomPacketPayload {
+public record PilotActivityPayload(Action action, ControllerKind kind) implements CustomPacketPayload {
     /** How often a client that is still in use repeats its report, in ticks. Provisional (D08). */
     public static final int HEARTBEAT_INTERVAL_TICKS = 10;
 
@@ -26,8 +27,13 @@ public record PilotActivityPayload(Action action) implements CustomPacketPayload
             ordinal -> ordinal >= 0 && ordinal < ACTIONS.length ? ACTIONS[ordinal] : Action.STOP,
             Action::ordinal);
 
-    public static final StreamCodec<ByteBuf, PilotActivityPayload> STREAM_CODEC =
-            ACTION_CODEC.map(PilotActivityPayload::new, PilotActivityPayload::action);
+    private static final StreamCodec<ByteBuf, ControllerKind> KIND_CODEC =
+            ByteBufCodecs.VAR_INT.map(ControllerKind::byOrdinal, ControllerKind::ordinal);
+
+    public static final StreamCodec<ByteBuf, PilotActivityPayload> STREAM_CODEC = StreamCodec.composite(
+            ACTION_CODEC, PilotActivityPayload::action,
+            KIND_CODEC, PilotActivityPayload::kind,
+            PilotActivityPayload::new);
 
     public enum Action {
         /** The controller was switched on, or another controller was taken up. Opens a session if it can. */

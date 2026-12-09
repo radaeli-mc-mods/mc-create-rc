@@ -1,6 +1,6 @@
 # Create: RC
 
-Reusable minimal project foundation for NeoForge 21.1.236 and Minecraft 1.21.1.
+Reusable minimal project foundation for NeoForge 21.1.265 and Minecraft 1.21.1.
 
 ## Start a new project
 

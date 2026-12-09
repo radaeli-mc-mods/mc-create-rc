@@ -564,6 +564,7 @@ public final class FpvService {
         return switch (refusal) {
             case UNKNOWN_RCU -> CloseReason.RCU_DESTROYED;
             case DENIED -> CloseReason.ACCESS_REVOKED;
+            case PROTECTED -> CloseReason.PROTECTED_AREA;
             case NOT_PAIRED -> CloseReason.ITEM_CHANGED;
             default -> CloseReason.EQUIPMENT_REMOVED;
         };

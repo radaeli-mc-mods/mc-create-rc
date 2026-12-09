@@ -48,8 +48,10 @@ public final class SessionService {
         ALREADY_OPEN("message.create_rc.session.already_open"),
         /** The installation has no FPV camera to observe. */
         NO_CAMERA("message.create_rc.session.no_camera"),
-        /** FPV needs the goggles worn in the helmet slot. */
-        NO_GOGGLES("message.create_rc.session.no_goggles");
+        /** FPV needs the goggles worn: helmet slot, or a Curios goggles or head slot. */
+        NO_GOGGLES("message.create_rc.session.no_goggles"),
+        /** A territorial policy (FTB Chunks) does not let the player use the installation where it is. */
+        PROTECTED("message.create_rc.session.protected");
 
         private final String translationKey;
 
@@ -167,12 +169,15 @@ public final class SessionService {
             return Outcome.DENIED;
         }
         ServerLevel level = RcuRegistry.levelOf(server, entry);
-        if (level != null && !PermissionService.allowsExternally(player, level, RcuRegistry.blockPosOf(entry))) {
+        if (level != null && !PermissionService.serverRulesAllow(player, level, RcuRegistry.blockPosOf(entry))) {
             return Outcome.DENIED;
         }
+        if (!PermissionService.claimsAllow(server, player, entry)) {
+            return Outcome.PROTECTED;
+        }
         if (intent.kind() == SessionKind.FPV) {
-            // The diagnostic command needs no equipment (plan phase 5). Otherwise the goggles must be worn in the
-            // helmet slot and bound to this installation; a controller is not needed (PRD 10.2).
+            // The diagnostic command needs no equipment (plan phase 5). Otherwise the goggles must be worn (helmet
+            // slot, or a Curios slot when installed) and bound to this installation; no controller needed (PRD 10.2).
             if (intent.diagnostic()) {
                 return null;
             }
@@ -197,6 +202,7 @@ public final class SessionService {
         return switch (refusal) {
             case UNKNOWN_RCU -> CloseReason.RCU_DESTROYED;
             case DENIED -> CloseReason.ACCESS_REVOKED;
+            case PROTECTED -> CloseReason.PROTECTED_AREA;
             default -> CloseReason.EQUIPMENT_REMOVED;
         };
     }

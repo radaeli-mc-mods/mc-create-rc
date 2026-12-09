@@ -8,7 +8,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Registers the payloads of the pilot control. The server handles them on its own thread. */
 public final class PilotNetworking {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
 
     private PilotNetworking() {
     }
@@ -23,6 +23,6 @@ public final class PilotNetworking {
         if (!(context.player() instanceof ServerPlayer player)) {
             return;
         }
-        context.enqueueWork(() -> PilotActivity.handle(player.getServer(), player, payload.action()));
+        context.enqueueWork(() -> PilotActivity.handle(player.getServer(), player, payload));
     }
 }

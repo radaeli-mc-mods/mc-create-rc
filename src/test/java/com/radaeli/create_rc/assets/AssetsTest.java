@@ -93,6 +93,24 @@ final class AssetsTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void curiosGogglesSlotHasIconTagsAndName() throws IOException {
+        Path data = Path.of("src", "main", "resources", "data");
+        Map<String, Object> slot = asObject(readJson(data.resolve("create_rc/curios/slots/fpv_goggles.json")));
+        assertEquals("create_rc:slot/fpv_goggles", slot.get("icon"));
+        assertPngSize("textures/slot/fpv_goggles.png", 16, 16);
+        Map<String, Object> entities = asObject(readJson(data.resolve("create_rc/curios/entities/fpv_goggles.json")));
+        assertEquals(List.of("player"), entities.get("entities"));
+        assertEquals(List.of("fpv_goggles"), entities.get("slots"));
+        for (String tag : List.of("fpv_goggles", "head")) {
+            Map<String, Object> values = asObject(readJson(data.resolve("curios/tags/item/" + tag + ".json")));
+            assertEquals(List.of("create_rc:fpv_goggles"), values.get("values"), "curios:" + tag);
+        }
+        Map<String, Object> en = asObject(readJson(ASSETS.resolve("lang/en_us.json")));
+        assertTrue(en.containsKey("curios.identifier.fpv_goggles"), "slot name for the Curios screen");
+    }
+
+    @Test
     void langFilesHaveExactKeyParity() throws IOException {
         Map<String, Object> en = asObject(readJson(ASSETS.resolve("lang/en_us.json")));
         Map<String, Object> pt = asObject(readJson(ASSETS.resolve("lang/pt_br.json")));

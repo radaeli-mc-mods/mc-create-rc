@@ -113,11 +113,13 @@ def extractNestedJars = requiredMods.collect { name ->
     task
 }
 
+// Optional integrations are compile-visible to every source set. Only the classes in
+// com.radaeli.create_rc.integration and the mixins applied when the mod is installed may
+// reference them; OptionalIsolationTest checks the compiled classes for it.
+def compiledOptional = ['tweaked', 'curios', 'architectury', 'ftblibrary', 'ftbteams', 'ftbchunks']
+
 dependencies {
-    // Optional integrations: always compile-visible to the POC source set only,
-    // never to main, so a mandatory class cannot reference them by accident.
-    pocCompileOnly files(pinned('tweaked'))
-    pocCompileOnly files(pinned('curios'))
+    compiledOptional.each { compileOnly files(pinned(it)) }
     runtimeOptional.each { localRuntime files(pinned(it)) }
 }
 
@@ -256,4 +258,5 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    systemProperty 'createRc.mainClasses', sourceSets.main.output.classesDirs.asPath
 }

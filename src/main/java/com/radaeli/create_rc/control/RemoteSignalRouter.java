@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Carries the inputs of remote pilots to the Redstone Link receivers of one sublevel, in any dimension.
@@ -28,6 +29,10 @@ import java.util.UUID;
  * neighbours. Instead the contribution is merged into the value at the moment Create delivers it to a
  * receiver that belongs to the target sublevel, using the strongest value like Create does. The pilot's
  * own local input and every other network are left as Create computes them.
+ *
+ * <p>Inputs arrive on a {@link Channel}: on/off buttons (Linked Controller, Tweaked buttons) and analog axes
+ * (Tweaked axes, 0..15). A button and an axis on the same frequency are kept apart, so releasing one never
+ * clears the other, and the receiver sees the strongest of them, as Create would with two transmitters.
  *
  * <p>Server thread only. {@link #combine} runs on every delivery, so it returns at once when nothing is bound.
  */
@@ -39,10 +44,18 @@ public final class RemoteSignalRouter {
     private record Binding(UUID player, Target target) {
     }
 
+    /** Where an input comes from. Each controller kind sends its buttons and axes in separate packets. */
+    public enum Channel { BUTTON, AXIS }
+
+    private record Key(Channel channel, Couple<Frequency> frequency) {
+    }
+
+    private static final Channel[] CHANNELS = Channel.values();
+
     public static final RemoteSignalRouter INSTANCE = new RemoteSignalRouter();
 
     private final Map<UUID, Binding> bindings = new HashMap<>();
-    private final RemoteInputBook<Couple<Frequency>> inputs = new RemoteInputBook<>();
+    private final RemoteInputBook<Key> inputs = new RemoteInputBook<>();
 
     private RemoteSignalRouter() {
     }
@@ -67,7 +80,7 @@ public final class RemoteSignalRouter {
             return;
         }
         bindings.put(session, new Binding(previous.player(), target));
-        Set<Couple<Frequency>> keys = inputs.keys(session);
+        Set<Couple<Frequency>> keys = frequencies(inputs.keys(session));
         refresh(server, previous.target(), keys);
         refresh(server, target, keys);
     }
@@ -75,7 +88,7 @@ public final class RemoteSignalRouter {
     /** Ends the routing of {@code session}: its inputs are removed and the receivers recomputed at once. */
     public void unbind(MinecraftServer server, UUID session) {
         Binding removed = bindings.remove(session);
-        Set<Couple<Frequency>> keys = inputs.close(session);
+        Set<Couple<Frequency>> keys = frequencies(inputs.close(session));
         if (removed != null) {
             refresh(server, removed.target(), keys);
         }
@@ -86,18 +99,37 @@ public final class RemoteSignalRouter {
         return bindings.containsKey(session);
     }
 
-    /** Records the inputs of a pilot from Create's own packet handling, for each of their bound sessions. */
+    /** Records the presses of a Linked Controller from Create's own packet handling. */
     public void accept(MinecraftServer server, UUID player, List<Couple<Frequency>> frequencies, boolean pressed) {
-        long now = server.getTickCount();
         int strength = pressed ? RemoteInputBook.MAX_STRENGTH : 0;
+        accept(server, player, Channel.BUTTON, frequencies, index -> strength);
+    }
+
+    /**
+     * Records inputs that each carry their own value, for each bound session of {@code player}: buttons as 0 or
+     * 15, axes as 0..15. {@code strengths} must have one value per frequency; extra frequencies are ignored.
+     */
+    public void accept(MinecraftServer server, UUID player, Channel channel, List<Couple<Frequency>> frequencies,
+                       List<Integer> strengths) {
+        int count = Math.min(frequencies.size(), strengths.size());
+        accept(server, player, channel, frequencies.subList(0, count), strengths::get);
+    }
+
+    private void accept(MinecraftServer server, UUID player, Channel channel, List<Couple<Frequency>> frequencies,
+                        IntUnaryOperator strengthAt) {
+        if (bindings.isEmpty()) {
+            return;
+        }
+        long now = server.getTickCount();
         for (UUID session : new ArrayList<>(bindings.keySet())) {
             Binding binding = bindings.get(session);
             if (binding == null || !binding.player().equals(player)) {
                 continue;
             }
             Set<Couple<Frequency>> changed = new HashSet<>();
-            for (Couple<Frequency> frequency : frequencies) {
-                if (inputs.accept(session, frequency, strength, now)) {
+            for (int i = 0; i < frequencies.size(); i++) {
+                Couple<Frequency> frequency = frequencies.get(i);
+                if (inputs.accept(session, new Key(channel, frequency), strengthAt.applyAsInt(i), now)) {
                     changed.add(frequency);
                 }
             }
@@ -107,11 +139,11 @@ public final class RemoteSignalRouter {
 
     /** Expires inputs that were not refreshed within {@link RemoteInputBook#TIMEOUT_TICKS}. Once per tick. */
     public void tick(MinecraftServer server) {
-        Map<UUID, Set<Couple<Frequency>>> expired = inputs.expire(server.getTickCount());
+        Map<UUID, Set<Key>> expired = inputs.expire(server.getTickCount());
         expired.forEach((session, keys) -> {
             Binding binding = bindings.get(session);
             if (binding != null) {
-                refresh(server, binding.target(), keys);
+                refresh(server, binding.target(), frequencies(keys));
             }
         });
     }
@@ -141,7 +173,9 @@ public final class RemoteSignalRouter {
             if (!target.subLevelId().equals(containing)) {
                 continue;
             }
-            strength = Math.max(strength, inputs.strongest(entry.getKey(), frequency));
+            for (Channel channel : CHANNELS) {
+                strength = Math.max(strength, inputs.strongest(entry.getKey(), new Key(channel, frequency)));
+            }
         }
         return strength;
     }
@@ -155,6 +189,14 @@ public final class RemoteSignalRouter {
     public void clear() {
         bindings.clear();
         inputs.clear();
+    }
+
+    private static Set<Couple<Frequency>> frequencies(Set<Key> keys) {
+        Set<Couple<Frequency>> frequencies = new HashSet<>();
+        for (Key key : keys) {
+            frequencies.add(key.frequency());
+        }
+        return frequencies;
     }
 
     private static UUID containingSubLevel(ServerLevel level, IRedstoneLinkable linkable) {

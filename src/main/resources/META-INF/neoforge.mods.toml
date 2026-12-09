@@ -11,7 +11,8 @@ authors="${mod_authors}"
 description='''${mod_description}'''
 
 # Mixins into Create's Linked Controller and Redstone Link network. Create is a required dependency,
-# so the targets always exist. The one mixin into an optional mod (Sodium) is applied only when it is installed.
+# so the targets always exist. The mixins into optional mods (Sodium, Create: Tweaked Controllers) are applied
+# only when that mod is installed (CreateRcMixinPlugin).
 [[mixins]]
 config="create_rc.mixins.json"
 
@@ -57,7 +58,7 @@ versionRange="${r_ui_lib_version_range}"
 ordering="AFTER"
 side="CLIENT"
 
-# Optional integrations: declared for load ordering only.
+# Optional integrations. Each one is used only when installed (com.radaeli.create_rc.integration).
 [[dependencies.${mod_id}]]
 modId="create_tweaked_controllers"
 type="optional"
@@ -68,7 +69,7 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="curios"
 type="optional"
-versionRange="[9.5.1,)"
+versionRange="[9.6.1,)"
 ordering="AFTER"
 side="BOTH"
 

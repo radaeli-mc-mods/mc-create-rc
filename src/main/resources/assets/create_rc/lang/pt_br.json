@@ -152,5 +152,8 @@
   "screen.create_rc.rcu_access.feedback.revoked_closed": "Revogado: %s sessão(ões)",
   "subtitles.create_rc.pairing_bind": "Vínculo com RCU criado",
   "subtitles.create_rc.fpv_engage": "Óculos FPV ativados",
-  "subtitles.create_rc.camera_switch": "Câmera FPV alternada"
+  "subtitles.create_rc.camera_switch": "Câmera FPV alternada",
+  "curios.identifier.fpv_goggles": "Óculos FPV",
+  "message.create_rc.session.protected": "A instalação está em um território protegido",
+  "message.create_rc.fpv.reason.protected_area": "a instalação entrou em um território protegido"
 }
