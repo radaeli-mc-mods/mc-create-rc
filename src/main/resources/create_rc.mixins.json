@@ -20,6 +20,8 @@
     "client.ClientPacketListenerAccessor",
     "client.CustomHeadLayerMixin",
     "client.GameRendererMixin",
+    "client.HumanoidModelMixin",
+    "client.ItemInHandLayerMixin",
     "client.LevelRendererMixin",
     "client.MinecraftAccessor",
     "client.SodiumWorldRendererMixin",

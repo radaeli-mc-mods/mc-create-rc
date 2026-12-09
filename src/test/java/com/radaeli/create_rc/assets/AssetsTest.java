@@ -30,15 +30,20 @@ final class AssetsTest {
         assertModel1to1("models/block/remote_control_unit_powered.json", 64);
         assertModel1to1("models/block/fpv_camera.json", 64);
         assertModel1to1("models/block/fpv_camera_observing.json", 64);
-        assertModel1to1("models/item/fpv_goggles_worn.json", 64);
-        assertModel1to1("models/item/fpv_goggles_worn_bound.json", 64);
+        for (String part : List.of("strap", "optic")) {
+            assertModel1to1("models/item/fpv_goggles_worn_" + part + ".json", 64);
+            assertModel1to1("models/item/fpv_goggles_worn_" + part + "_bound.json", 64);
+        }
     }
 
     @Test
     void poweredAndObservingVariantsOnlySwapTextures() throws IOException {
         assertOnlySwapsTexture("models/block/remote_control_unit.json", "models/block/remote_control_unit_powered.json");
         assertOnlySwapsTexture("models/block/fpv_camera.json", "models/block/fpv_camera_observing.json");
-        assertOnlySwapsTexture("models/item/fpv_goggles_worn.json", "models/item/fpv_goggles_worn_bound.json");
+        for (String part : List.of("strap", "optic")) {
+            assertOnlySwapsTexture("models/item/fpv_goggles_worn_" + part + ".json",
+                    "models/item/fpv_goggles_worn_" + part + "_bound.json");
+        }
     }
 
     @Test

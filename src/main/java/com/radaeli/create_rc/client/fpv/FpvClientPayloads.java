@@ -18,9 +18,9 @@ public final class FpvClientPayloads {
         context.enqueueWork(() -> {
             UUID previous = RemoteView.session();
             RemoteView.start(payload);
-            if (!payload.session().equals(previous)) {
-                Minecraft.getInstance().getSoundManager()
-                        .play(SimpleSoundInstance.forUI(ModSounds.FPV_ENGAGE.get(), 1.0F, 0.35F));
+            // While the goggles are still coming down, the engage sound waits for them to lock over the eyes.
+            if (!payload.session().equals(previous) && !GogglesPoses.engageWhenDown()) {
+                playEngage();
             }
         });
     }
@@ -46,6 +46,14 @@ public final class FpvClientPayloads {
 
     public static void reachStatus(FpvPayloads.ReachStatus payload, IPayloadContext context) {
         context.enqueueWork(() -> ReachHud.update(payload));
+    }
+
+    static void playEngage() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.FPV_ENGAGE.get(), 1.0F, 0.35F));
+    }
+
+    public static void goggles(FpvPayloads.GogglesPose payload, IPayloadContext context) {
+        context.enqueueWork(() -> GogglesPoses.apply(payload.player(), payload.motion()));
     }
 
     public static void status(FpvPayloads.Status payload, IPayloadContext context) {

@@ -63,6 +63,7 @@ public final class FpvClient {
         cameraKeys();
         RemoteView.tick();
         FpvHud.tick();
+        GogglesPoses.tick();
         warmRenderer();
         if (!RemoteView.isOpen() && !FpvHud.hasSession()) {
             heartbeatCountdown = 0;
@@ -143,7 +144,12 @@ public final class FpvClient {
      * a start that was already on its way for it is not shown.
      */
     private static void toggle() {
-        if (RemoteView.isOpen() || FpvHud.hasSession()) {
+        boolean stopping = RemoteView.isOpen() || FpvHud.hasSession();
+        // The goggles play their motion first; a key pressed while they still move is ignored.
+        if (!GogglesPoses.toggle(stopping)) {
+            return;
+        }
+        if (stopping) {
             RemoteView.cancelLocally();
             FpvHud.dismiss();
         } else {
@@ -166,14 +172,17 @@ public final class FpvClient {
         RemoteView.expectView();
         ReachHud.clear();
         FpvHud.clear();
+        GogglesPoses.clear();
         heartbeatCountdown = 0;
         echoCountdown = 0;
     }
 
-    /** The camera has no hands in view. */
+    /** The camera has no hands in view; otherwise the free hand may be handling the goggles. */
     private static void onRenderHand(RenderHandEvent event) {
         if (RemoteView.isRendering()) {
             event.setCanceled(true);
+        } else {
+            GogglesArms.renderFirstPerson(event);
         }
     }
 

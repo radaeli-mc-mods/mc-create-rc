@@ -6,6 +6,7 @@ import com.radaeli.create_rc.fpv.FpvCommands;
 import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.camera.CameraLinkHandler;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
+import com.radaeli.create_rc.fpv.goggles.GogglesPoseService;
 import com.radaeli.create_rc.fpv.net.FpvNetworking;
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.integration.ftbchunks.FtbChunksClaims;
@@ -54,6 +55,9 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(LoadingService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(FpvService::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(GogglesPoseService::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(GogglesPoseService::onStartTracking);
+        NeoForge.EVENT_BUS.addListener(GogglesPoseService::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(FpvService::onContainerOpen);
         NeoForge.EVENT_BUS.addListener(RemoteReach::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
@@ -67,6 +71,7 @@ public final class CreateRcMod {
         PilotLink.register();
         LoadingService.register();
         FpvService.register();
+        GogglesPoseService.register();
         // Optional integrations. Tweaked Controllers is wired by its mixin and Curios by FpvGoggles; both only
         // when installed. FTB Chunks adds its claims to the authorisation.
         if (Integrations.ftbChunks()) {
@@ -94,6 +99,7 @@ public final class CreateRcMod {
         PilotLink.onServerStopping();
         LoadingService.onServerStopping(event.getServer());
         FpvService.onServerStopping(event.getServer());
+        GogglesPoseService.onServerStopping();
         CameraRegistry.onServerStopping();
         RemoteReach.onServerStopping();
     }

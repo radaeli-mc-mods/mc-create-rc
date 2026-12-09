@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.fpv.net;
 
+import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -220,6 +221,23 @@ public final class FpvPayloads {
         public static final Type<Echo> TYPE = new Type<>(id("fpv_echo"));
         public static final StreamCodec<FriendlyByteBuf, Echo> STREAM_CODEC =
                 StreamCodec.of((buf, value) -> buf.writeLong(value.sentAt()), buf -> new Echo(buf.readLong()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to every client that sees {@code player}, the player included: the player's goggles move (PRD 10.2,
+     * the lowering and raising animations), or are already in a position when the player comes into sight.
+     */
+    public record GogglesPose(UUID player, GogglesMotion motion) implements CustomPacketPayload {
+        public static final Type<GogglesPose> TYPE = new Type<>(id("fpv_goggles_pose"));
+        public static final StreamCodec<ByteBuf, GogglesPose> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, GogglesPose::player,
+                ByteBufCodecs.idMapper(id -> GogglesMotion.values()[id], GogglesMotion::ordinal), GogglesPose::motion,
+                GogglesPose::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -1,0 +1,126 @@
+package com.radaeli.create_rc.fpv.goggles;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+final class GogglesRigTest {
+    private static final float EPSILON = 1.0E-3F;
+
+    @Test
+    void theGripIsInFrontOfTheEyesWhenDown() {
+        float[] grip = GogglesRig.gripInHead(1F, true);
+        assertTrue(grip[2] < -4F, "in front of the face");
+        assertTrue(grip[1] < -2F && grip[1] > -6F, "at eye level");
+        assertTrue(grip[0] < -4F, "outside the head, on the right");
+        assertTrue(GogglesRig.gripInHead(1F, false)[0] > 4F, "the left hand holds the left side");
+    }
+
+    @Test
+    void atRestTheOpticIsOnTheForehead() {
+        float[] grip = GogglesRig.gripInHead(0F, true);
+        assertTrue(grip[1] < -6F, "above the eyes");
+        assertTrue(grip[2] < -4F, "still in front of the head");
+        assertEquals(GogglesRig.REST_ANGLE_DEGREES, GogglesRig.opticAngleDegrees(0F), EPSILON);
+        assertEquals(0F, GogglesRig.opticAngleDegrees(1F), EPSILON);
+    }
+
+    @Test
+    void armAnglesPointTheArmWhereAsked() {
+        float[][] directions = {{0F, -1F, -1F}, {0.3F, -0.8F, -0.5F}, {-0.2F, 0.1F, -1F}, {0F, 1F, 0F}, {1F, -1F, 0.2F}};
+        for (float[] direction : directions) {
+            float length = (float) Math.sqrt(direction[0] * direction[0] + direction[1] * direction[1]
+                    + direction[2] * direction[2]);
+            float[] angles = GogglesRig.armAngles(direction[0], direction[1], direction[2]);
+            float[] drawn = GogglesRig.armDirection(angles[0], angles[1]);
+            assertArrayEquals(new float[]{direction[0] / length, direction[1] / length, direction[2] / length}, drawn,
+                    EPSILON);
+        }
+    }
+
+    @Test
+    void reachingForwardIsTheVanillaForwardArm() {
+        float[] angles = GogglesRig.armAngles(0F, 0F, -1F);
+        assertEquals((float) (-Math.PI / 2D), angles[0], EPSILON);
+        assertEquals(0F, angles[1], EPSILON);
+    }
+
+    @Test
+    void thirdPersonReachFollowsTheHead() {
+        float[] shoulder = {-5F, 2F, 0F};
+        float[] still = GogglesRig.reachInThirdPerson(1F, true, new float[]{0F, 0F, 0F}, new float[3], shoulder);
+        float[] lookingUp = GogglesRig.reachInThirdPerson(1F, true, new float[]{0F, 0F, -0.8F}, new float[3], shoulder);
+        assertTrue(still[0] < -1.5F, "the arm is raised towards the face");
+        assertTrue(lookingUp[0] < still[0], "looking up raises the arm further");
+    }
+
+    @Test
+    void viewMappingRoundTrips() {
+        for (float pitch : new float[]{-1.2F, -0.3F, 0F, 0.4F, 1.3F}) {
+            float[] root = {-5F, 2F, -3F};
+            assertArrayEquals(root, GogglesRig.viewToRoot(GogglesRig.rootToView(root, pitch), pitch), EPSILON);
+        }
+    }
+
+    @Test
+    void theEyeIsTheCameraAndTheShoulderIsBelowAndAside() {
+        float[] eye = GogglesRig.rootToView(new float[]{0F, GogglesRig.EYE_Y, 0F}, 0F);
+        assertArrayEquals(new float[]{0F, 0F, 0F}, eye, EPSILON);
+        float[] shoulder = GogglesRig.rootToView(new float[]{-GogglesRig.SHOULDER_X, GogglesRig.SHOULDER_Y, 0F}, 0F);
+        assertTrue(shoulder[0] > 0F, "the right shoulder is on the right of the screen");
+        assertTrue(shoulder[1] < 0F, "below the eye");
+        assertEquals(0F, shoulder[2], EPSILON);
+    }
+
+    @Test
+    void firstPersonPalmLandsOnTheAskedScreenPoint() {
+        float aspect = 16F / 9F;
+        double tan = Math.tan(Math.toRadians(GogglesRig.HAND_FOV_DEGREES) / 2D);
+        for (boolean right : new boolean[]{true, false}) {
+            for (float curtain = 0F; curtain <= 1F; curtain += 0.125F) {
+                float ndcX = GogglesRig.palmScreenX(right);
+                float ndcY = GogglesRig.palmScreenY(curtain);
+                float[] angles = GogglesRig.reachInFirstPerson(right, ndcX, ndcY, aspect);
+                float[] shoulder = GogglesRig.firstPersonShoulder(right);
+                float[] direction = GogglesRig.armDirection(angles[0], angles[1]);
+                float[] palmRoot = {shoulder[0] + direction[0] * GogglesRig.ARM_LENGTH,
+                        shoulder[1] + direction[1] * GogglesRig.ARM_LENGTH,
+                        shoulder[2] + direction[2] * GogglesRig.ARM_LENGTH};
+                float[] palm = GogglesRig.rootToView(palmRoot, 0F);
+                assertTrue(palm[2] < 0F, "in front of the camera");
+                double screenX = palm[0] / -palm[2] / (tan * aspect);
+                double screenY = palm[1] / -palm[2] / tan;
+                String at = (right ? "right" : "left") + " arm, curtain " + curtain;
+                assertEquals(ndcX, screenX, 0.02, "x, " + at);
+                assertEquals(ndcY, screenY, 0.02, "y, " + at);
+            }
+        }
+    }
+
+    @Test
+    void theFirstPersonShoulderIsOffScreenAndTheHangingArmToo() {
+        float aspect = 16F / 9F;
+        double tan = Math.tan(Math.toRadians(GogglesRig.HAND_FOV_DEGREES) / 2D);
+        float[] shoulder = GogglesRig.rootToView(GogglesRig.firstPersonShoulder(true), 0F);
+        assertTrue(shoulder[0] / -shoulder[2] / (tan * aspect) > 1D, "outside the right edge");
+        float[] hand = GogglesRig.rootToView(new float[]{GogglesRig.firstPersonShoulder(true)[0],
+                GogglesRig.firstPersonShoulder(true)[1] + GogglesRig.ARM_LENGTH, GogglesRig.firstPersonShoulder(true)[2]},
+                0F);
+        assertTrue(hand[1] / -hand[2] / tan < -1D, "the hanging hand is below the screen");
+    }
+
+    @Test
+    void thePalmRidesTheLowerEdgeOfTheGoggles() {
+        assertTrue(GogglesRig.palmScreenY(0F) > 1F, "above the screen before the goggles come down");
+        assertEquals(-1F, GogglesRig.palmScreenY(1F), EPSILON);
+        float previous = GogglesRig.palmScreenY(0F);
+        for (float c = 0.05F; c <= 1F; c += 0.05F) {
+            float y = GogglesRig.palmScreenY(c);
+            assertTrue(y < previous);
+            assertTrue(y >= 1F - 2F * c - EPSILON, "never below the edge");
+            previous = y;
+        }
+    }
+}

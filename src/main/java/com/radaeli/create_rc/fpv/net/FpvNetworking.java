@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * never loads the client package (plan phase 5: rendering code stays off the server).
  */
 public final class FpvNetworking {
-    private static final String PROTOCOL_VERSION = "6";
+    private static final String PROTOCOL_VERSION = "7";
 
     private FpvNetworking() {
     }
@@ -39,6 +39,8 @@ public final class FpvNetworking {
                 client ? FpvClientPayloads::reachStatus : ignored());
         registrar.playToClient(FpvPayloads.Status.TYPE, FpvPayloads.Status.STREAM_CODEC,
                 client ? FpvClientPayloads::status : ignored());
+        registrar.playToClient(FpvPayloads.GogglesPose.TYPE, FpvPayloads.GogglesPose.STREAM_CODEC,
+                client ? FpvClientPayloads::goggles : ignored());
         registrar.playBidirectional(FpvPayloads.Echo.TYPE, FpvPayloads.Echo.STREAM_CODEC,
                 new DirectionalPayloadHandler<>(client ? FpvClientPayloads::echo : ignored(), FpvNetworking::echo));
         registrar.playToServer(FpvPayloads.Activity.TYPE, FpvPayloads.Activity.STREAM_CODEC,

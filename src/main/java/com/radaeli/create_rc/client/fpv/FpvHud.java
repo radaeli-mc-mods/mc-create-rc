@@ -64,6 +64,11 @@ public final class FpvHud {
     private static final int SIGNAL_PLATE_BG = 0xDC141110;
     private static final int SIGNAL_PLATE_BORDER = 0xFF362C27;
     private static final int RETICLE_DOT = 0x66F4EDE2;
+    /* The goggles coming down in first person. */
+    private static final int RIM_DARK = 0xFF1C1714;
+    private static final int RIM_EDGE = 0xFF8A5A40;
+    private static final int CURTAIN_RIM = 5;
+    private static final int CURTAIN_SHADOW = 16;
     private static final int MARGIN = 6;
     private static final int INSET = 10;
     private static final int ICON_GAP = 3;
@@ -197,10 +202,50 @@ public final class FpvHud {
 
     /* The signal screen. */
 
+    /**
+     * The signal screen, or, while the local player's goggles move, the part of it the goggles cover: the screen
+     * comes down from the top with them and goes back up with them (first-person half of the goggles motion).
+     */
     private static void renderSignal(GuiGraphics graphics, DeltaTracker delta) {
-        if (!coversView()) {
+        float curtain = GogglesPoses.ownCurtain();
+        boolean covers = coversView();
+        if (curtain < 0F || curtain >= 1F && covers) {
+            if (covers) {
+                drawSignal(graphics);
+            }
             return;
         }
+        if (curtain >= 1F && session != null) {
+            // The goggles are over the eyes and the live image is behind them.
+            return;
+        }
+        if (curtain > 0F) {
+            drawCurtain(graphics, curtain);
+        }
+    }
+
+    /** The goggles' screen down to {@code curtain} of the height, moving with them, and their lower rim. */
+    private static void drawCurtain(GuiGraphics graphics, float curtain) {
+        Minecraft minecraft = Minecraft.getInstance();
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+        int edge = Math.round(height * curtain);
+        graphics.enableScissor(0, 0, width, edge);
+        graphics.fill(0, 0, width, edge, 0xFF000000);
+        if (updateNoise(minecraft)) {
+            graphics.blit(STATIC_TEXTURE, 0, edge - height, width, height, 0F, 0F, NOISE_WIDTH, NOISE_HEIGHT,
+                    NOISE_WIDTH, NOISE_HEIGHT);
+        }
+        graphics.disableScissor();
+        // The rim, with the nose bridge in the middle, and its shadow on the world below.
+        int bridge = Math.max(8, width / 24);
+        graphics.fillGradient(0, edge, width, edge + CURTAIN_SHADOW, 0x70000000, 0x00000000);
+        graphics.fill(0, edge - CURTAIN_RIM, width, edge, RIM_DARK);
+        graphics.fill(width / 2 - bridge, edge - CURTAIN_RIM, width / 2 + bridge, edge + CURTAIN_RIM / 2, RIM_DARK);
+        graphics.fill(0, edge - CURTAIN_RIM, width, edge - CURTAIN_RIM + 1, RIM_EDGE);
+    }
+
+    private static void drawSignal(GuiGraphics graphics) {
         Minecraft minecraft = Minecraft.getInstance();
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
@@ -257,7 +302,8 @@ public final class FpvHud {
 
     private static void renderHud(GuiGraphics graphics, DeltaTracker delta) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.player == null) {
+        // The HUD is inside the goggles: it shows once they are over the eyes.
+        if (minecraft.options.hideGui || minecraft.player == null || GogglesPoses.holdsOwnView()) {
             return;
         }
         Font font = minecraft.font;

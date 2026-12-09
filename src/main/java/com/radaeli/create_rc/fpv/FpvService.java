@@ -4,6 +4,7 @@ import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
+import com.radaeli.create_rc.fpv.goggles.GogglesPoseService;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
 import com.radaeli.create_rc.loading.LoadingConfig;
@@ -150,11 +151,13 @@ public final class FpvService {
             tell(player, Component.translatable(FpvGoggles.worn(player).isEmpty()
                     ? SessionService.Outcome.NO_GOGGLES.translationKey()
                     : "message.create_rc.fpv.unbound_goggles"));
+            GogglesPoseService.refused(player);
             return;
         }
         SessionService.Outcome outcome = start(current, player, rcu, null, false);
         if (outcome != SessionService.Outcome.OPENED) {
             tell(player, Component.translatable(outcome.translationKey()));
+            GogglesPoseService.refused(player);
         }
     }
 
@@ -258,6 +261,11 @@ public final class FpvService {
     public static boolean isObserving(UUID player, UUID rcuId) {
         return sessionsOf(player).stream().anyMatch(session -> session.state() == SessionState.ACTIVE
                 && session.intent().rcuId().equals(rcuId));
+    }
+
+    /** Whether the player has an FPV session in any state, so their goggles are over the eyes. */
+    public static boolean hasSession(UUID player) {
+        return sessionsOf(player).stream().anyMatch(session -> session.state() != SessionState.CLOSED);
     }
 
     /** The installation the player has an FPV session on, in any state; empty without one. */

@@ -25,6 +25,7 @@
         "clear": true
       }
     },
+    
     {
       "label": "Create: RC: Run NeoForge Client",
       "type": "process",
@@ -33,6 +34,7 @@
         "--no-daemon",
         "--no-parallel",
         "runClient",
+        "-Pintegrations=tweaked,curios,ftbchunks",
         "--console=plain"
       ],
       "options": {

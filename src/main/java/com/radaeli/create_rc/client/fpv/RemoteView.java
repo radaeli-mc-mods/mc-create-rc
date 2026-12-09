@@ -435,8 +435,9 @@ public final class RemoteView {
         LevelRenderer levelRenderer = renderer;
         Minecraft minecraft = Minecraft.getInstance();
         ClientPacketListener connection = minecraft.getConnection();
+        // While the goggles come down, the player still sees their own surroundings below them.
         if (current == null || levelRenderer == null || swap != null || minecraft.level == null || connection == null
-                || pose(current, 0.0F) == null) {
+                || GogglesPoses.holdsOwnView() || pose(current, 0.0F) == null) {
             return false;
         }
         releaseMainCompileBuffers(minecraft);
