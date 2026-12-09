@@ -188,8 +188,10 @@ public final class FpvPayloads {
      * @param speed    the speed of the installation's sublevel in blocks per second, from its physical state;
      *                 negative for a static installation or when unknown
      * @param piloting the same player has an active pilot session on this installation
+     * @param transitionMillis the least time the transition into this session stays on screen
      */
-    public record Status(UUID session, int signal, float speed, boolean piloting) implements CustomPacketPayload {
+    public record Status(UUID session, int signal, float speed, boolean piloting, int transitionMillis)
+            implements CustomPacketPayload {
         public static final int INTERVAL_TICKS = 5;
         public static final Type<Status> TYPE = new Type<>(id("fpv_status"));
         public static final StreamCodec<FriendlyByteBuf, Status> STREAM_CODEC = StreamCodec.of(
@@ -198,8 +200,10 @@ public final class FpvPayloads {
                     buf.writeVarInt(value.signal());
                     buf.writeFloat(value.speed());
                     buf.writeBoolean(value.piloting());
+                    buf.writeVarInt(value.transitionMillis());
                 },
-                buf -> new Status(buf.readUUID(), buf.readVarInt(), buf.readFloat(), buf.readBoolean()));
+                buf -> new Status(buf.readUUID(), buf.readVarInt(), buf.readFloat(), buf.readBoolean(),
+                        buf.readVarInt()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

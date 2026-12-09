@@ -33,10 +33,12 @@ import java.util.UUID;
  * real: latency is an echo through the FPV channel ({@link EchoLatency}), the link is the share of the streamed
  * area that arrived ({@link StreamCoverage}), speed is the sublevel's rigid body, altitude is the lens's height.
  *
- * <p>The signal screen covers the player's own view while the session waits for an image: connecting, loading,
- * or reconnecting. Its background is a faint static, constant and unrelated to the connection's quality: an
- * exception to PRD 12.3 approved by the user on 2026-12-06, limited to a screen that has no image to degrade.
- * The live image is never altered.
+ * <p>The signal screen is the fixed transition into every view: it covers the player's own view for at least the
+ * time the server asks ({@link FpvPayloads.Status#transitionMillis()}), and for longer while the session waits
+ * for an image: connecting, loading, or reconnecting. The minimum applies when a session appears only, so a
+ * short gap in a view already shown never covers it for that long. Its background is a faint static, constant
+ * and unrelated to the connection's quality: an exception to PRD 12.3 approved by the user on 2026-12-06,
+ * limited to a screen that shows no image. The live image is never altered.
  */
 public final class FpvHud {
     private static final ResourceLocation HUD_LAYER = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "fpv_hud");
@@ -80,6 +82,8 @@ public final class FpvHud {
     private static float speed = -1F;
     private static boolean piloting;
     private static long statusAt;
+    /** Until then the transition into the current session stays up, even with the image ready. */
+    private static long transitionUntil;
     /** The player turned FPV off: what the server still says about that session is not shown. */
     private static boolean dismissed;
     private static long lostUntil;
@@ -121,6 +125,7 @@ public final class FpvHud {
         if (!payload.session().equals(session)) {
             LATENCY.reset();
             linkPercent = -1;
+            transitionUntil = Util.getMillis() + payload.transitionMillis();
         }
         session = payload.session();
         signal = next;
@@ -159,7 +164,12 @@ public final class FpvHud {
 
     /** Whether the signal screen replaces the player's own view now. */
     public static boolean coversView() {
-        return session != null && (signal.coversView() || signal == FpvSignal.CONNECTED && !RemoteView.isReady());
+        // A missing camera gives the player's own view back at once (PRD 15.3), in the transition too.
+        if (session == null || signal == FpvSignal.CAMERA_UNAVAILABLE) {
+            return false;
+        }
+        return signal.coversView() || Util.getMillis() < transitionUntil
+                || signal == FpvSignal.CONNECTED && !RemoteView.isReady();
     }
 
     /**
@@ -263,7 +273,7 @@ public final class FpvHud {
         }
         frame(graphics, width, height);
         FpvPayloads.CameraView camera = RemoteView.camera();
-        boolean live = signal == FpvSignal.CONNECTED && RemoteView.isReady();
+        boolean live = signal == FpvSignal.CONNECTED && !coversView();
         if (live && ClientConfig.showReticle()) {
             drawReticle(graphics, width / 2, height / 2);
         }

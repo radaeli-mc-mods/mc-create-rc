@@ -181,7 +181,7 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-5.md`). 
 - Partículas enviadas pelo servidor (`ClientboundLevelParticlesPacket` fora de `PlayerList.broadcast`) não são transmitidas.
 - Dados sobrepostos entre a região do corpo e a região remota não são reaproveitados: chunks em comum são enviados duas vezes.
 - `ChunkHolder` só registra mudanças de bloco em chunks que tickam; numa região que só o observador vê, sem ticket, mudanças podem não chegar.
-- Compatibilidade com Sodium, Iris e outros renderizadores não foi avaliada.
+- Sodium substitui `LevelRenderer.setupRender`, e um mixin ali impedia o client de iniciar (corrigido em 2026-12-07). `CreateRcMixinPlugin` aplica `VanillaSectionGridMixin` só sem Sodium e `SodiumWorldRendererMixin` só com ele, para manter o raio transmitido como distância de renderização. Com Sodium 0.8.12 e Iris 1.8.14-beta.1 o client inicia e entra no mundo; a imagem do FPV foi validada em jogo com o shader Complementary Reimagined r5.9 + Euphoria 1.10.0 + SLSmart 0.5.2 (2026-12-07). Outros renderizadores e shaders não foram avaliados.
 - O ouvinte de som segue a câmera principal; preservação do som de dano e ajustes de áudio ficam para a fase 7 (feito, F7-05).
 - Seleção de câmera pelo jogador (teclas) e ajuste de FOV ficam para a fase 7 (feito, F7-02 a F7-04).
 
@@ -224,6 +224,7 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-7.md`). 
 | F7-08 | Tela de sinal com chiado visual leve: textura dinâmica 192×108 de ruído cinza escuro (níveis 14–40), redesenhada a cada dois quadros, com uma faixa um pouco mais clara descendo devagar. **Exceção ao PRD 12.3 aprovada pelo usuário em 2026-12-06**, limitada à tela sem imagem: intensidade constante, nunca sobre a imagem ao vivo, sem relação com ping, distância ou qualidade. Sem chiado sonoro. | Usuário |
 | F7-09 | O HUD provisório de alcance (R-05/R-06) virou diagnóstico desligado por padrão (`debug.reachHud` em `create_rc-client.toml`), desenhado abaixo das linhas do HUD. | Usuário |
 | F7-10 | Ordem das câmeras: continua por id (F5-03), estável em movimento e recarregamento; uma câmera nova pode entrar no meio da numeração. Sem limite administrativo de câmeras. | Usuário |
+| F7-11 | A tela de sinal é a transição fixa de entrada no FPV: aparece em toda sessão nova e dura no mínimo 2 s, ou mais enquanto a imagem não chega. O mínimo vale só na entrada: reconexões e falhas curtas durante a visão não são esticadas, para não cegar quem pilota. `CAMERA_UNAVAILABLE`, o fim da sessão e a tecla FPV a encerram na hora. O valor vem do servidor no `Status`; `/create_rc fpv transition [segundos]` (0 a 60) o altera só em memória, até o servidor parar. | Usuário |
 
 ### Limitações desta fase
 
@@ -231,7 +232,7 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-7.md`). 
 - A unidade da velocidade do Sable (blocos/s) vem do motor de física e não foi conferida em jogo.
 - O som por entidade (`playSeededSound` com entidade) roteado para o corpo não passa pelo `PlayLevelSoundEvent` do NeoForge; sons que seguem tocando normalmente passam.
 - Sons tocados direto no gerenciador de som (laços de entidades, jukebox) não são filtrados; ficam longe do listener e normalmente não são ouvidos.
-- Compatibilidade com Sodium/Iris continua não avaliada.
+- Com Sodium/Iris, a imagem do FPV foi validada em jogo (ver a fase 5).
 
 ## Alcance dos links remotos
 

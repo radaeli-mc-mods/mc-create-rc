@@ -70,7 +70,20 @@ public final class FpvService {
 
     private static MinecraftServer server;
 
+    public static final int DEFAULT_TRANSITION_MILLIS = 2_000;
+    /** The least time the signal screen stays up when a view opens. Kept in memory only. */
+    private static int transitionMillis = DEFAULT_TRANSITION_MILLIS;
+
     private FpvService() {
+    }
+
+    public static int transitionMillis() {
+        return transitionMillis;
+    }
+
+    /** Applies to the views opened from now on, until the server stops. */
+    public static void setTransitionMillis(int millis) {
+        transitionMillis = Math.max(0, millis);
     }
 
     /** Connects to the FPV session manager. Called once, from the mod constructor. */
@@ -257,6 +270,7 @@ public final class FpvService {
         SELECTED.clear();
         SHOWN.clear();
         PENDING_INDEX.clear();
+        transitionMillis = DEFAULT_TRANSITION_MILLIS;
         server = null;
     }
 
@@ -396,6 +410,8 @@ public final class FpvService {
         }
         int radius = Math.max(2, Math.min(LoadingConfig.fpvViewDistance(), player.requestedViewDistance()));
         FpvPayloads.CameraView shown = view(camera, index, cameras.size());
+        // Before the view, so the transition is already up when the first remote frame could be drawn.
+        sendStatus(current, player, session);
         PacketDistributor.sendToPlayer(player, new FpvPayloads.Start(id, level.dimension(),
                 level.dimensionTypeRegistration().unwrapKey().orElseThrow(),
                 BiomeManager.obfuscateSeed(level.getSeed()), radius, shown));
@@ -460,7 +476,7 @@ public final class FpvService {
         boolean piloting = SessionRegistry.pilot().anyMatch(pilot -> pilot.state() == SessionState.ACTIVE
                 && pilot.intent().playerId().equals(player) && pilot.intent().rcuId().equals(rcu));
         float speed = signal == FpvSignal.CONNECTED ? speedOf(current, session) : -1F;
-        return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting);
+        return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting, transitionMillis);
     }
 
     private static void sendStatus(MinecraftServer current, ServerPlayer player, Session session) {

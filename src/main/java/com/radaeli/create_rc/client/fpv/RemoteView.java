@@ -106,6 +106,7 @@ public final class RemoteView {
     private static LevelRenderer renderer;
     /** Radius, in chunks, the server streams to the open view; the remote renderer never reaches further. */
     private static int viewRadius = 2;
+    private static boolean installing;
     private static int rendererWidth;
     private static int rendererHeight;
     @Nullable
@@ -197,6 +198,14 @@ public final class RemoteView {
         return Math.min(renderDistance, viewRadius);
     }
 
+    /**
+     * Whether the remote renderer is the one working: during a remote frame, or while it receives its level.
+     * For code that cannot tell which {@code LevelRenderer} it serves (Sodium's world renderer).
+     */
+    public static boolean isRemoteContext() {
+        return installing || isRendering();
+    }
+
     /** Builds the remote renderer ahead of the first view. Does nothing when it already exists. */
     public static void prewarm() {
         renderer(Minecraft.getInstance());
@@ -261,7 +270,12 @@ public final class RemoteView {
         viewRadius = Math.max(2, start.radius());
         ClientLevel level = new ClientLevel(connection, data, start.dimension(), type, start.radius(), start.radius(),
                 minecraft::getProfiler, levelRenderer, false, start.seedHash());
-        levelRenderer.setLevel(level);
+        installing = true;
+        try {
+            levelRenderer.setLevel(level);
+        } finally {
+            installing = false;
+        }
         active = new Active(start.session(), level, start.camera());
         LOGGER.debug("Remote view {} opened in {}", start.session(), start.dimension().location());
     }

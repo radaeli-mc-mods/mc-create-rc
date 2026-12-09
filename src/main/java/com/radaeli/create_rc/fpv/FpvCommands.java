@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.fpv;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -22,9 +23,12 @@ import static net.minecraft.commands.Commands.literal;
 
 /**
  * {@code /create_rc fpv}: the diagnostic path of phase 5, for operators. {@code view} opens an FPV session
- * without goggles (they arrive in phase 6), {@code stop} ends it, {@code status} shows what is being streamed.
+ * without goggles (they arrive in phase 6), {@code stop} ends it, {@code status} shows what is being streamed,
+ * {@code transition [seconds]} shows or changes the minimum time of the transition screen, until the server stops.
  */
 public final class FpvCommands {
+    private static final int MAX_TRANSITION_SECONDS = 60;
+
     private FpvCommands() {
     }
 
@@ -39,7 +43,27 @@ public final class FpvCommands {
                                                 .executes(context -> view(context,
                                                         IntegerArgumentType.getInteger(context, "index"))))))
                         .then(literal("stop").executes(FpvCommands::stop))
-                        .then(literal("status").executes(FpvCommands::status))));
+                        .then(literal("status").executes(FpvCommands::status))
+                        .then(literal("transition")
+                                .executes(FpvCommands::transition)
+                                .then(argument("seconds", DoubleArgumentType.doubleArg(0, MAX_TRANSITION_SECONDS))
+                                        .executes(FpvCommands::setTransition)))));
+    }
+
+    private static int transition(CommandContext<CommandSourceStack> context) {
+        double seconds = FpvService.transitionMillis() / 1000.0;
+        context.getSource().sendSuccess(
+                () -> Component.translatable("command.create_rc.fpv.transition", seconds), false);
+        return 1;
+    }
+
+    private static int setTransition(CommandContext<CommandSourceStack> context) {
+        FpvService.setTransitionMillis(
+                (int) Math.round(DoubleArgumentType.getDouble(context, "seconds") * 1000.0));
+        double seconds = FpvService.transitionMillis() / 1000.0;
+        context.getSource().sendSuccess(
+                () -> Component.translatable("command.create_rc.fpv.transition", seconds), true);
+        return 1;
     }
 
     private static int view(CommandContext<CommandSourceStack> context, Integer index) throws CommandSyntaxException {

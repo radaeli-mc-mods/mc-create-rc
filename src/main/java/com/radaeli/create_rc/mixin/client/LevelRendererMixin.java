@@ -10,40 +10,20 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Vanilla centres two things of the level renderer on the player's body instead of the camera: the grid of
- * render sections ({@code ViewArea}) and the dark lower half of the sky. While a remote frame is rendered the
- * body may be far from the camera, so both follow the camera instead; otherwise nothing past the player's own
- * render distance could ever be built or drawn, and the remote world would look like the void.
+ * The parts of the remote frame that hold with any terrain renderer. Vanilla centres the dark lower half of the
+ * sky on the player's body, so while a remote frame is rendered it follows the camera. The remote renderer also
+ * works within the radius the server streams, not the player's render distance: its section grid (built in
+ * {@code allChanged}), entity view scale and fog colour use the clamped value.
  *
- * <p>The remote renderer also works within the radius the server streams, not the player's render distance:
- * its section grid (built in {@code allChanged}, checked every frame in {@code setupRender}), entity view scale
- * and fog colour use the clamped value. The grid size and the per-frame check must read the same value, or the
- * renderer would rebuild itself every frame.
+ * <p>{@code setupRender} is handled elsewhere, because Sodium replaces it: {@link VanillaSectionGridMixin}
+ * without Sodium, {@link SodiumWorldRendererMixin} with it.
  */
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererMixin {
-    @ModifyExpressionValue(method = {"allChanged", "setupRender", "renderLevel"},
+    @ModifyExpressionValue(method = {"allChanged", "renderLevel"},
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;getEffectiveRenderDistance()I"))
     private int createRc$remoteRenderDistance(int original) {
         return RemoteView.isRemoteRenderer(this) ? RemoteView.clampRenderDistance(original) : original;
-    }
-
-    @ModifyExpressionValue(method = "setupRender",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
-    private double createRc$sectionGridX(double original, @Local(argsOnly = true) Camera camera) {
-        return RemoteView.isRendering() ? camera.getPosition().x : original;
-    }
-
-    @ModifyExpressionValue(method = "setupRender",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
-    private double createRc$sectionGridY(double original, @Local(argsOnly = true) Camera camera) {
-        return RemoteView.isRendering() ? camera.getPosition().y : original;
-    }
-
-    @ModifyExpressionValue(method = "setupRender",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
-    private double createRc$sectionGridZ(double original, @Local(argsOnly = true) Camera camera) {
-        return RemoteView.isRendering() ? camera.getPosition().z : original;
     }
 
     @ModifyExpressionValue(method = "renderSky",

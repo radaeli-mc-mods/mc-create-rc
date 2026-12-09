@@ -58,7 +58,7 @@ Nada do lado do cliente pode rodar num GameTest: nível remoto, aplicação dos 
 - **Partículas do servidor** não são transmitidas.
 - **Dados sobrepostos** entre a região do corpo e a remota não são reaproveitados.
 - **Mudanças de bloco** numa região sem ticket que só o observador vê podem não chegar, porque `ChunkHolder` só as registra em chunks que tickam.
-- **Renderizadores alternativos** (Sodium, Iris) não avaliados.
+- **Renderizadores alternativos:** com Sodium 0.8.12 e Iris 1.8.14-beta.1 o client inicia (correção de 2026-12-07); a imagem do FPV foi validada em jogo com o shader Complementary Reimagined r5.9 + Euphoria 1.10.0 + SLSmart 0.5.2. Outros shaders não foram avaliados.
 - **Áudio:** o ouvinte segue a câmera principal; o tratamento do som de dano é da fase 7.
 - **Óculos:** o caminho de diagnóstico não substitui a interação final, que é a fase 6.
 - **Recursos provisórios:** a câmera usa o modelo do observer.

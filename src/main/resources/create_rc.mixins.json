@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.radaeli.create_rc.mixin",
+  "plugin": "com.radaeli.create_rc.CreateRcMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LinkedControllerServerHandlerMixin",
@@ -19,7 +20,9 @@
     "client.CustomHeadLayerMixin",
     "client.GameRendererMixin",
     "client.LevelRendererMixin",
-    "client.MinecraftAccessor"
+    "client.MinecraftAccessor",
+    "client.SodiumWorldRendererMixin",
+    "client.VanillaSectionGridMixin"
   ],
   "injectors": {
     "defaultRequire": 1

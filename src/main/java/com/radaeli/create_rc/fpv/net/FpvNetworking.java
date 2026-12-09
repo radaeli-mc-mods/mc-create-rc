@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * never loads the client package (plan phase 5: rendering code stays off the server).
  */
 public final class FpvNetworking {
-    private static final String PROTOCOL_VERSION = "5";
+    private static final String PROTOCOL_VERSION = "6";
 
     private FpvNetworking() {
     }

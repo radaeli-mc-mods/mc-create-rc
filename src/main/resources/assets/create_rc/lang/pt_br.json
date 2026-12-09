@@ -55,6 +55,7 @@
   "tooltip.create_rc.pairing.bound": "RCU vinculado: %s",
   "tooltip.create_rc.pairing.unbound": "Sem RCU vinculado (Shift + clique direito em um RCU)",
   "message.create_rc.session.no_camera": "A instalação não tem câmera FPV.",
+  "command.create_rc.fpv.transition": "Tela de transição do FPV: no mínimo %s s (até o servidor parar).",
   "command.create_rc.fpv.stopped": "Visão FPV encerrada.",
   "command.create_rc.fpv.totals": "FPV: %s sessão(ões), %s visão(ões) transmitida(s), %s câmera(s) conhecida(s)",
   "command.create_rc.fpv.entry": "%s %s câmera %s: %s chunk(s), %s sublevel(s), %s entidade(s)",

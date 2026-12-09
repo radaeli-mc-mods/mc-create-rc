@@ -45,6 +45,7 @@
 
 - **HUD:** posições, legibilidade em diferentes GUI scales e resoluções, cores dos estados, `CTRL` com pilotagem real, `SPD` em voo (a unidade do Sable, blocos/s, não foi conferida), `ALT`, latência e `LINK %`.
 - **Tela de sinal:** aparecer ao ligar o FPV, durante o carregamento e na reconexão; sumir quando a imagem chega; o chiado leve e a faixa; a dica de saída com a tecla configurada.
+- **Transição fixa (F7-11):** aparecer em toda entrada no FPV por pelo menos 2 s, mesmo com a imagem pronta na hora, sem a imagem piscar antes dela; durar mais quando a sincronização demora; `/create_rc fpv transition` mostra o valor e `transition <segundos>` o muda na próxima entrada.
 - **Teclas:** `←`/`→` trocando de câmera com dois observadores em câmeras diferentes; `-`/`=`/`0` no FOV, o aviso "FOV" no HUD e o arquivo `config/create_rc-camera-fov.json`.
 - **Caixa de valor no bloco:** abrir com a chave inglesa na face de trás, inclusive numa câmera em sublevel.
 - **Áudio:** sons do veículo remoto na mesma dimensão e em outra; som de dano do corpo durante o FPV; silêncio do entorno do corpo; volta do áudio ao sair.
