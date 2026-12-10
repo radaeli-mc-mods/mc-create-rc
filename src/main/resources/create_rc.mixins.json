@@ -24,6 +24,9 @@
     "client.ItemInHandLayerMixin",
     "client.LevelRendererMixin",
     "client.MinecraftAccessor",
+    "client.SableRenderDataAccessor",
+    "client.SableSubLevelCompileMixin",
+    "client.SectionRenderDispatcherAccessor",
     "client.SodiumWorldRendererMixin",
     "client.VanillaSectionGridMixin"
   ],

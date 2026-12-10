@@ -9,13 +9,21 @@ import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
 import com.radaeli.create_rc.mixin.client.ClientPacketListenerAccessor;
 import com.radaeli.create_rc.mixin.client.MinecraftAccessor;
+import com.radaeli.create_rc.mixin.client.SableRenderDataAccessor;
+import com.radaeli.create_rc.mixin.client.SectionRenderDispatcherAccessor;
+import dev.ryanhcode.sable.api.sublevel.ClientSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.network.tcp.SableTCPPacket;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.render.vanilla.VanillaChunkedSubLevelRenderData;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -577,6 +585,7 @@ public final class RemoteView {
         if (swap != null) {
             endRender();
         }
+        releaseSubLevels(current);
         LevelRenderer levelRenderer = renderer;
         if (levelRenderer != null) {
             try {
@@ -589,5 +598,49 @@ public final class RemoteView {
         }
         NeoForge.EVENT_BUS.post(new LevelEvent.Unload(current.level));
         LOGGER.debug("Remote view {} closed", current.session);
+    }
+
+    /**
+     * Frees what Sable built for the remote copies of the vehicles. Dropping the level is not enough: their render
+     * data holds GPU buffers until it is closed. They are removed as when the server stops tracking them, with
+     * the remote level swapped in. Sable's shared compiler (Sodium) is also pointed away from the remote level,
+     * which it would otherwise keep in memory, chunks and all.
+     */
+    private static void releaseSubLevels(Active current) {
+        ClientSubLevelContainer container = SubLevelContainer.getContainer(current.level);
+        if (container == null) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientPacketListener connection = minecraft.getConnection();
+        ClientLevel physical = minecraft.level;
+        ClientLevel listening = connection == null ? null : connection.getLevel();
+        Set<SectionRenderDispatcher> dispatchers = new HashSet<>();
+        if (connection != null) {
+            ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
+        }
+        minecraft.level = current.level;
+        try {
+            for (ClientSubLevel subLevel : List.copyOf(container.getAllSubLevels())) {
+                if (subLevel.getRenderData() instanceof VanillaChunkedSubLevelRenderData data) {
+                    dispatchers.add(((SableRenderDataAccessor) (Object) data).createRc$dispatcher());
+                }
+                try {
+                    container.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
+                } catch (RuntimeException failure) {
+                    LOGGER.warn("A remote sublevel did not close cleanly", failure);
+                }
+            }
+        } finally {
+            if (connection != null) {
+                ((ClientPacketListenerAccessor) connection).createRc$setLevel(listening);
+            }
+            minecraft.level = physical;
+        }
+        for (SectionRenderDispatcher dispatcher : dispatchers) {
+            if (((SectionRenderDispatcherAccessor) dispatcher).createRc$level() == current.level) {
+                dispatcher.setLevel(physical);
+            }
+        }
     }
 }

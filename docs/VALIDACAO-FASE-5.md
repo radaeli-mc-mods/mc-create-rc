@@ -52,6 +52,32 @@ Nada do lado do cliente pode rodar num GameTest: nível remoto, aplicação dos 
 1. **Nomes de símbolos do Sable.** Os codecs dos pacotes do Sable se chamam `CODEC`, e `SubLevelPlayerChunkSender` fica em `sublevel.plot`. Corrigido antes do primeiro build.
 2. **Nenhum defeito encontrado pelos GameTests** no código do servidor. Os três testes de sessão FPV passaram na primeira execução.
 
+### Blocos invisíveis na contraption depois de fechar a vista (2026-12-10)
+
+Relatado em jogo: depois de fechar o FPV, blocos novos numa contraption montada não eram desenhados (o contorno aparecia ao mirar) até abrir o FPV de novo. Causa e correção em `ARQUITETURA.md`, F5-15.
+
+Reproduzido com um driver temporário no cliente de desenvolvimento (não incluído no repositório), que montava a contraption, abria e fechava a vista, colocava um vidro e lia a seção compilada pelo Sable:
+
+| Cliente | Sem a correção | Com a correção |
+|---|---|---|
+| Sodium 0.8.12 e Iris 1.8.14 | bloco existe no cliente, mas não é desenhado | desenhado |
+| Sem Sodium | desenhado | desenhado |
+
+Nos quatro casos, blocos colocados antes de abrir a vista e durante a vista (dentro dela) eram desenhados. Não há teste automatizado no repositório para este caso: os GameTests rodam sem cliente.
+
+### Memória não liberada ao fechar a vista (2026-12-10)
+
+Visto na mesma investigação: as cópias remotas dos sublevels não eram removidas, então seus buffers de GPU ficavam abertos e cada nível remoto descartado continuava na memória. Correção em `ARQUITETURA.md`, F5-16.
+
+Medido com o mesmo tipo de driver temporário, abrindo e fechando a vista três vezes numa contraption mínima (uma seção, 7 buffers por cópia), com e sem Sodium:
+
+| Depois de três aberturas | Antes | Depois |
+|---|---|---|
+| Buffers de GPU das cópias ainda abertos | 7 por abertura | 0 |
+| Níveis remotos ainda na memória | 3 de 3 | 0 de 3 |
+
+A medição "antes" foi feita com Sodium. Depois da correção, a contraption continuou desenhando blocos novos, e sair do mundo com a vista aberta também não deixou buffers abertos. Memória de vídeo em MB e sessões longas não foram medidas.
+
 ## Limitações conhecidas
 
 - **Sem cliente real.** É o ponto principal a validar em jogo: o contexto remoto, a renderização e a pose. Os mixins de cliente (`CameraMixin`, `GameRendererMixin`, `MinecraftAccessor`, `ClientPacketListenerAccessor`) foram conferidos contra o código-fonte do 1.21.1, mas não foram carregados.
