@@ -116,6 +116,70 @@ final class AssetsTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void transmitterPartsKeepOneToOneTexelsAndOnlySwapTexturesWhenLit() throws IOException {
+        List<String> parts = List.of("body", "stick_l", "stick_r", "ant_section_1", "ant_section_2", "ant_section_3",
+                "ant_section_4", "ant_tip");
+        assertPngSize("textures/item/intermediate_controller.png", 64, 64);
+        assertPngSize("textures/item/intermediate_controller_bound.png", 64, 64);
+        assertPngSize("textures/entity/transmitter_strap.png", 16, 16);
+        int cubes = 0;
+        for (String part : parts) {
+            String path = "models/item/intermediate_controller/" + part + ".json";
+            assertUvOneToOne(path, 64);
+            assertOnlySwapsTexture(path, "models/item/intermediate_controller/" + part + "_bound.json");
+            cubes += ((List<Object>) asObject(readJson(ASSETS.resolve(path))).get("elements")).size();
+        }
+        assertTrue(cubes <= 30, "T2 cube budget (DESIGN-CONTROLE): " + cubes);
+        assertUvOneToOne("models/item/intermediate_controller.json", 64);
+        Map<String, Object> inventory = asObject(readJson(ASSETS.resolve("models/item/intermediate_controller.json")));
+        assertEquals(cubes, ((List<Object>) inventory.get("elements")).size(), "the inventory model has every cube");
+        Path data = Path.of("src", "main", "resources", "data");
+        assertEquals(List.of("create_rc:intermediate_controller"),
+                asObject(readJson(data.resolve("curios/tags/item/body.json"))).get("values"));
+        assertEquals(List.of("body"),
+                asObject(readJson(data.resolve("create_rc/curios/entities/transmitter.json"))).get("slots"));
+    }
+
+    /** Like {@link #assertModel1to1} for animated parts, whose cubes may sit on half texels or outside 0..16. */
+    @SuppressWarnings("unchecked")
+    private static void assertUvOneToOne(String modelRelPath, int atlas) throws IOException {
+        Map<String, Object> model = asObject(readJson(ASSETS.resolve(modelRelPath)));
+        double unitPerUv = atlas / 16.0;
+        for (Object item : (List<Object>) model.get("elements")) {
+            Map<String, Object> el = asObject(item);
+            List<Object> from = (List<Object>) el.get("from");
+            List<Object> to = (List<Object>) el.get("to");
+            double dx = ((Number) to.get(0)).doubleValue() - ((Number) from.get(0)).doubleValue();
+            double dy = ((Number) to.get(1)).doubleValue() - ((Number) from.get(1)).doubleValue();
+            double dz = ((Number) to.get(2)).doubleValue() - ((Number) from.get(2)).doubleValue();
+            for (int i = 0; i < 3; i++) {
+                for (List<Object> corner : List.of(from, to)) {
+                    double v = ((Number) corner.get(i)).doubleValue();
+                    assertTrue(v >= -16 && v <= 32, modelRelPath + " " + el.get("name") + ": Minecraft refuses cubes outside -16..32");
+                }
+            }
+            Map<String, Object> faces = asObject(el.get("faces"));
+            assertEquals(6, faces.size(), "Every cube must define all 6 faces: " + el.get("name"));
+            for (Map.Entry<String, Object> fe : faces.entrySet()) {
+                List<Object> uv = (List<Object>) asObject(fe.getValue()).get("uv");
+                double w = Math.abs(((Number) uv.get(2)).doubleValue() - ((Number) uv.get(0)).doubleValue()) * unitPerUv;
+                double h = Math.abs(((Number) uv.get(3)).doubleValue() - ((Number) uv.get(1)).doubleValue()) * unitPerUv;
+                double ew = switch (fe.getKey()) {
+                    case "east", "west" -> dz;
+                    default -> dx;
+                };
+                double eh = switch (fe.getKey()) {
+                    case "up", "down" -> dz;
+                    default -> dy;
+                };
+                assertEquals(ew, w, 1e-6, modelRelPath + " " + el.get("name") + "." + fe.getKey() + " width");
+                assertEquals(eh, h, 1e-6, modelRelPath + " " + el.get("name") + "." + fe.getKey() + " height");
+            }
+        }
+    }
+
+    @Test
     void langFilesHaveExactKeyParity() throws IOException {
         Map<String, Object> en = asObject(readJson(ASSETS.resolve("lang/en_us.json")));
         Map<String, Object> pt = asObject(readJson(ASSETS.resolve("lang/pt_br.json")));

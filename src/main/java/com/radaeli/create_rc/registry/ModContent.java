@@ -6,6 +6,8 @@ import com.radaeli.create_rc.fpv.goggles.FpvGogglesItem;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.transmitter.TransmitterItem;
+import com.radaeli.create_rc.transmitter.TransmitterTier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
@@ -65,6 +67,11 @@ public final class ModContent {
 
     public static final DeferredItem<FpvGogglesItem> FPV_GOGGLES =
             ITEMS.register("fpv_goggles", () -> new FpvGogglesItem(new Item.Properties().stacksTo(1)));
+
+    /** The T2 transmitter (DESIGN-CONTROLE.md); the id is provisional. */
+    public static final DeferredItem<TransmitterItem> INTERMEDIATE_CONTROLLER = ITEMS.register(
+            TransmitterTier.INTERMEDIATE.modelId(),
+            () -> new TransmitterItem(TransmitterTier.INTERMEDIATE, new Item.Properties().stacksTo(1)));
 
     /** The RCU bound to a controller. Saved with the item and synchronised so the tooltip can show it. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<RcuBinding>> RCU_BINDING =

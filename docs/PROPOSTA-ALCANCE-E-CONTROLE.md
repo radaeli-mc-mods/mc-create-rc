@@ -135,6 +135,8 @@ Valores decididos: 512, 2048, 4096 e infinito. O primeiro tier já fica bem acim
 | Intermediário | Gamepad com 2 sticks | 16 | 2 sticks e 2 gatilhos (10 direções) | Linked Controller; Tweaked inteiro (15 botões e 10 direções) |
 | Avançado | Layout de gamepad completo e uma aba retrátil com keypad genérico | 22 no corpo e 40 no keypad | 2 sticks e 2 gatilhos | Linked Controller, Tweaked inteiro, Typewriter até 62 teclas (corpo e keypad) |
 
+O desenho de cada tier (layout, antenas, mecanismo do keypad) está decidido em `DESIGN-CONTROLE.md`; no avançado o keypad abre em duas abas laterais, não desliza.
+
 Contagens decididas. Com elas, cada tier absorve por completo o controle que o jogador provavelmente usava antes: o básico cobre o Linked Controller, o intermediário cobre o Tweaked e o avançado cobre uma Typewriter grande.
 
 **Fontes de entrada, desde o básico:** teclado (com passos e spring-back do Aeroworks para os eixos), mouse opcional para o joystick e gamepad por GLFW quando houver um ligado. Ter gamepad não depende do tier: o tier define canais, não o dispositivo.

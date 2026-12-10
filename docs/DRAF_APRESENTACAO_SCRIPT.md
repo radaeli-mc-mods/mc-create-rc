@@ -1,0 +1,7 @@
+-> Apresentacao
+-> Oculos
+-> Pilotagem
+-> Sai do range e crashing sem bateria
+-> Vai ate o local do crashing
+-> Recarrega
+-> Upgrades de bateria e de alcance

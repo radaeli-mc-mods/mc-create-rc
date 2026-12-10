@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.client.transmitter.TransmitterArms;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
@@ -177,11 +178,14 @@ public final class FpvClient {
         echoCountdown = 0;
     }
 
-    /** The camera has no hands in view; otherwise the free hand may be handling the goggles. */
+    /**
+     * The camera has no hands in view; otherwise the transmitter may be in view with the hands on it (and the right
+     * one may leave it for the goggles), or the free hand may be handling the goggles.
+     */
     private static void onRenderHand(RenderHandEvent event) {
         if (RemoteView.isRendering()) {
             event.setCanceled(true);
-        } else {
+        } else if (!TransmitterArms.renderFirstPerson(event)) {
             GogglesArms.renderFirstPerson(event);
         }
     }

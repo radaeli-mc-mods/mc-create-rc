@@ -1,0 +1,64 @@
+package com.radaeli.create_rc.transmitter;
+
+import com.radaeli.create_rc.integration.Integrations;
+import com.radaeli.create_rc.integration.curios.CuriosTransmitter;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Equipable;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+/**
+ * The mod's own remote controller, a radio transmitter hung from the neck by a strap. It is worn in the vanilla
+ * chestplate slot or, with Curios, in a {@code body} slot, and is used while worn: the interaction key brings it up
+ * to the chest and opens the antenna (see {@link TransmitterMotion}).
+ *
+ * <p>Using it from the hand puts it on, with the strap animation: the chestplate slot when it is free, otherwise a
+ * free Curios body slot, otherwise it swaps with the chestplate like any armour. Held, it hangs from the hand by its
+ * side exactly as the first frame of that animation has it (display transforms from
+ * blockbench/transmitter-t2/held-display.mjs, {@link TransmitterRig#inHand}).
+ */
+public final class TransmitterItem extends Item implements Equipable {
+    private final TransmitterTier tier;
+
+    public TransmitterItem(TransmitterTier tier, Properties properties) {
+        super(properties);
+        this.tier = tier;
+    }
+
+    public TransmitterTier tier() {
+        return tier;
+    }
+
+    @Override
+    public EquipmentSlot getEquipmentSlot() {
+        return EquipmentSlot.CHEST;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!Transmitters.worn(player).isEmpty()) {
+            return InteractionResultHolder.fail(stack);
+        }
+        InteractionResultHolder<ItemStack> result;
+        if (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() || !Integrations.curios()
+                || !CuriosTransmitter.hasFreeSlot(player)) {
+            result = swapWithEquipmentSlot(this, level, player, hand);
+        } else {
+            if (!level.isClientSide()) {
+                CuriosTransmitter.equip(player, stack.copyAndClear());
+            }
+            player.awardStat(net.minecraft.stats.Stats.ITEM_USED.get(this));
+            result = InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
+        }
+        if (result.getResult().consumesAction() && player instanceof ServerPlayer serverPlayer) {
+            TransmitterPoseService.equippedFromHand(serverPlayer, hand);
+        }
+        return result;
+    }
+}

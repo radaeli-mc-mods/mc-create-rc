@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.client.transmitter.TransmitterPoses;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import net.minecraft.Util;
@@ -85,8 +86,14 @@ public final class GogglesPoses {
         return entry == null ? GogglesMotion.Frame.UP : entry.frame(Util.getMillis());
     }
 
-    /** The arm that handles the goggles: the free one, opposite the main arm. */
+    /**
+     * The arm that handles the goggles: the free one, opposite the main arm. While the transmitter is up, the left
+     * hand holds it, so the right hand leaves its stick for the goggles.
+     */
     public static HumanoidArm reachingArm(Player player) {
+        if (TransmitterPoses.inUse(player.getUUID())) {
+            return HumanoidArm.RIGHT;
+        }
         return player.getMainArm().getOpposite();
     }
 

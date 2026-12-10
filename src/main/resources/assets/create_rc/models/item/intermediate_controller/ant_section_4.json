@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "0": "create_rc:item/intermediate_controller",
+    "particle": "create_rc:item/intermediate_controller"
+  },
+  "elements": [
+    {
+      "name": "ant_section_4",
+      "from": [
+        13.5,
+        4.5,
+        -5
+      ],
+      "to": [
+        14.5,
+        5.5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12.5,
+            5,
+            12.75,
+            5.25
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            13,
+            4.5,
+            14.5,
+            4.75
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            12.75,
+            5,
+            13,
+            5.25
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            14.5,
+            4.5,
+            16,
+            4.75
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            9.5,
+            0,
+            9.75,
+            1.5
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            9.75,
+            0,
+            10,
+            1.5
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

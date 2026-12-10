@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create: RC — Studio · Controle remoto T1</title>
+<style>
+  :root{
+    --bg:#14171b; --card:#1D2228; --content:#161a1f; --border:#2d343c; --fg:#ECE6D8; --muted:#9aa1a8;
+    --copper:#C87456; --copper-hi:#E3826C; --copper-lo:#6B3422; --red:#FD0000; --brass:#F7CB6C; --cobalt:#5371C6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .between{justify-content:space-between}
+  .muted{color:var(--muted)}
+  .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  .xs{font-size:11.5px}
+  h1{font-size:16px;margin:0;font-weight:650;letter-spacing:-.01em}
+  h2{font-size:14px;margin:0;font-weight:620}
+  h3{font-size:13px;margin:0 0 6px;font-weight:620}
+  p{margin:0}
+  .pill{font-size:11px;padding:2px 8px;border-radius:4px;border:1px solid var(--border);color:var(--muted)}
+  .pill.cu{background:rgba(200,116,86,.15);color:var(--copper-hi);border-color:rgba(200,116,86,.4)}
+  .accent-bar{width:6px;align-self:stretch;border-radius:3px;background:var(--copper)}
+  nav{display:flex;gap:4px;border-bottom:1px solid var(--border);overflow-x:auto}
+  nav button{background:none;border:1px solid transparent;border-bottom:none;color:var(--muted);padding:8px 12px;border-radius:6px 6px 0 0;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+  nav button.on{background:var(--card);border-color:var(--border);color:var(--fg)}
+  .btn{background:var(--content);border:1px solid var(--border);color:var(--fg);padding:4px 10px;border-radius:5px;font:inherit;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:#46505a}
+  .btn.on{border-color:var(--copper);background:rgba(200,116,86,.16);color:var(--copper-hi)}
+  label.chk{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;font-size:12px}
+  input[type=checkbox],input[type=range]{accent-color:var(--copper)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+  @media (max-width:900px){.grid3,.grid2,.main{grid-template-columns:1fr}}
+  .vp{display:block;width:100%;border-radius:6px;border:1px solid var(--border);background:var(--content);image-rendering:pixelated;touch-action:none;cursor:grab}
+  .vp:active{cursor:grabbing}
+  .pix{image-rendering:pixelated}
+  .vcard{cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:border-color .15s}
+  .vcard:hover{border-color:#46505a}
+  .vcard.sel{border-color:var(--copper);box-shadow:0 0 0 1px var(--copper) inset}
+  .vcard .vp{cursor:pointer}
+  .rec{font-size:10.5px;padding:1px 6px;border-radius:3px;background:rgba(253,0,0,.12);color:#ff6b5b;border:1px solid rgba(253,0,0,.3)}
+  .slot{display:inline-block;background:#8B8B8B;border-style:solid;border-color:#373737 #fff #fff #373737}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+  .kv dt{color:var(--muted)}.kv dd{margin:0}
+  ul{margin:4px 0 0;padding-left:18px}li{margin:2px 0}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:500}
+  .sw{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid rgba(255,255,255,.12);vertical-align:middle}
+  .ramp{display:flex;gap:2px}
+  .ramp span{flex:1;height:22px;border-radius:2px;position:relative}
+  .keycap{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 6px;border-radius:4px;border:1px solid var(--border);background:var(--content);font:11px ui-monospace,Consolas,monospace;user-select:none;cursor:pointer}
+  .keycap.on{background:var(--red);border-color:#ff6b5b;color:#fff}
+  .hidden{display:none!important}
+  .note{border-left:3px solid var(--copper);padding:6px 10px;background:var(--content);border-radius:0 6px 6px 0}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:rgba(255,255,255,.06);padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="card row between">
+    <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:nowrap">
+      <div class="accent-bar"></div>
+      <div>
+        <div class="row">
+          <h1>Create: RC — Studio · Controle remoto T1</h1>
+          <span class="pill mono">1 texel = 1 unidade</span>
+          <span class="pill mono">atlas 64×64</span>
+          <span class="pill cu mono">Fase 11 · tier básico</span>
+        </div>
+        <p class="xs muted" style="margin-top:4px">Três propostas iniciais para o controle básico (8 botões + 1 joystick), construídas com a mesma linguagem do RCU, da câmera FPV e dos FPV Goggles. Os modelos de referência nesta página são os do repositório, com as texturas reais.</p>
+      </div>
+    </div>
+    <span class="xs muted mono">Somente planejamento · nada disso está no mod ainda</span>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="ctrl" class="on">1. Controle T1 · 3 propostas</button>
+    <button data-tab="family">2. Família &amp; escala</button>
+    <button data-tab="hud">3. HUD do FPV</button>
+    <button data-tab="guide">4. Guidelines visuais</button>
+  </nav>
+
+  <!-- ============ TAB 1 ============ -->
+  <section id="tab-ctrl" class="tab" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card row between">
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="st-bound" checked> Vinculado a um RCU</label>
+        <label class="chk"><input type="checkbox" id="st-fpv" checked> FPV aberto (antena estendida)</label>
+        <label class="chk"><input type="checkbox" id="st-box"> Caixa 16³</label>
+        <label class="chk">Antena B aberta: <select id="st-ant" class="btn" style="padding:2px 6px"><option value="up">vertical</option><option value="back">para trás</option></select></label>
+        <label class="chk"><input type="checkbox" id="st-uv" checked> UV no atlas</label>
+      </div>
+      <div class="row xs">
+        <span class="muted">Ângulo:</span>
+        <button class="btn ang" data-ang="front">3/4 frente</button>
+        <button class="btn ang" data-ang="fp">1ª pessoa</button>
+        <button class="btn ang" data-ang="top">Topo (HUD)</button>
+        <button class="btn ang" data-ang="side">Lateral</button>
+        <button class="btn ang" data-ang="back">Traseira</button>
+        <label class="row muted" style="gap:6px;margin-left:6px">Zoom <input type="range" id="zoom" min="12" max="34" value="22"><span id="zoom-v" class="mono" style="color:var(--fg)">22px/u</span></label>
+      </div>
+    </div>
+
+    <div class="grid3" id="vcards"></div>
+
+    <div class="main">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <div class="row between">
+          <div>
+            <h2 id="v-title"></h2>
+            <p class="xs muted mono" id="v-id"></p>
+          </div>
+          <span class="pill mono" id="v-count"></span>
+        </div>
+        <canvas id="cv-main" class="vp" height="440"></canvas>
+        <p class="xs muted">Arraste para girar. Teste de input ao vivo: <span class="mono">W A S D</span>, <span class="mono">Espaço</span>, <span class="mono">Shift</span>, <span class="mono">Q</span>, <span class="mono">E</span> apertam os botões e as <span class="mono">setas</span> movem o joystick (com retorno ao centro).</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card">
+          <h3>Ícone de inventário (modelo 3D na GUI)</h3>
+          <div class="row" style="align-items:flex-end;gap:14px" id="slots"></div>
+          <p class="xs muted" style="margin-top:8px">Como o RCU, o item usa o próprio modelo 3D na GUI (<code>display.gui</code>), sem sprite 2D separado. Escalas de GUI 1, 2 e 3.</p>
+        </div>
+        <div class="card">
+          <div class="row between"><h3 style="margin:0">Atlas 64×64</h3><span class="xs mono muted" id="v-atlas"></span></div>
+          <canvas id="cv-atlas" class="pix" width="256" height="256" style="width:100%;max-width:256px;display:block;margin-top:8px;border-radius:4px;background:repeating-conic-gradient(#20252b 0 25%,#191d22 0 50%) 0 0/16px 16px"></canvas>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="dl-json">Baixar modelo .json</button>
+            <button class="btn" id="dl-png">Baixar textura .png</button>
+          </div>
+          <p class="xs muted" style="margin-top:6px">Rascunho importável no Blockbench (Java Block/Item). UV em quartos, como nos modelos atuais.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card"><h3>Conceito</h3><div id="v-concept" class="xs"></div></div>
+      <div class="card"><h3>Mapeamento físico das entradas</h3><div id="v-map" class="xs"></div></div>
+      <div class="card"><h3>Como escala para T2 e T3</h3><div id="v-scale" class="xs"></div></div>
+      <div class="card"><h3>Prós e contras</h3><div id="v-proscons" class="xs"></div></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2 ============ -->
+  <section id="tab-family" class="tab hidden" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card row between">
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="fam-active" checked> Estados ativos (powered · observing · bound)</label>
+        <label class="chk"><input type="checkbox" id="fam-box"> Caixa 16³</label>
+      </div>
+      <div class="row xs"><span class="muted">Controle na fila:</span><span id="fam-pick" class="row"></span></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <canvas id="cv-family" class="vp" height="380"></canvas>
+      <p class="xs muted">Da esquerda para a direita: RCU, câmera FPV (lente para o norte, gire para ver), FPV Goggles (modelo vestido, óptica + tira) e a proposta de controle selecionada. Escala de modelo (16 unidades = 1 bloco), não escala de mundo: o óculos e o controle são renderizados menores no jogo pelos transforms de exibição.</p>
+    </div>
+    <div class="card">
+      <h3>DNA extraído dos modelos atuais</h3>
+      <table>
+        <thead><tr><th>Peça</th><th>Cubos</th><th>Corpo</th><th>Assinatura RF</th><th>Estado ativo</th><th>Detalhe óptico / metal fino</th></tr></thead>
+        <tbody>
+          <tr><td><b>Remote Control Unit</b><br><span class="mono muted xs">andesite_base · coil_waist · andesite_crown · status_dome · dipole_west/east</span></td><td class="mono">6</td><td>Andesito em camadas com moldura clara</td><td>Bobina de cobre listrada na cintura + dois dipolos verticais</td><td>Domo e barra laterais em vermelho redstone (<code>_powered</code>)</td><td>Pontas de latão nos dipolos</td></tr>
+          <tr><td><b>FPV Camera</b><br><span class="mono muted xs">rear_bulkhead · slate_body · copper_collar · lens_barrel · top_handle_rail · side_vtx_antenna</span></td><td class="mono">6</td><td>Corpo grafite (slate) + anteparo de andesito</td><td>Colar de cobre + antena VTX lateral</td><td>Tally vermelho (<code>_observing</code>)</td><td>Lente escura com reflexo cobalto, anel de latão</td></tr>
+          <tr><td><b>FPV Goggles</b><br><span class="mono muted xs">barrel_west/east · bridge_center · rf_transceiver · rf_dipole_stub · strap_* · back_battery_pack</span></td><td class="mono">9</td><td>Grafite escuro</td><td>Transceptor de cobre + toco de dipolo com ponta de latão</td><td>LED vermelho no dipolo (<code>_bound</code>)</td><td>Óptica escura com reflexo cobalto</td></tr>
+        </tbody>
+      </table>
+      <p class="xs muted" style="margin-top:8px">Conclusão que guia o controle: corpo grafite ou andesito, cobre só onde há rádio (bobina, colar, antena), latão apenas em pontas e anéis, vermelho redstone como única luz de estado, cobalto como única cor de vidro/tela. Peças pequenas, poucos cubos, sem rotação na geometria parada.</p>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3 ============ -->
+  <section id="tab-hud" class="tab hidden" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card row between">
+      <div class="row xs">
+        <span class="muted">Desenho no HUD:</span>
+        <button class="btn hudang on" data-h="tilt">Inclinado</button>
+        <button class="btn hudang" data-h="top">Topo</button>
+        <span class="muted" style="margin-left:8px">Tamanho:</span>
+        <button class="btn hudsz" data-s="5">P</button>
+        <button class="btn hudsz on" data-s="7">M</button>
+        <button class="btn hudsz" data-s="10">G</button>
+      </div>
+      <div class="row xs" id="hud-pick"></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <canvas id="cv-hud" class="pix" width="854" height="480" style="width:100%;border-radius:6px;border:1px solid var(--border)"></canvas>
+      <div class="row xs" id="hud-keys"></div>
+      <p class="xs muted">O canto do HUD usa o próprio modelo 3D do item, com o mesmo estado de animação da mão (decisão C12 e recomendação da seção 4.2 da proposta): botões afundam e acendem, o joystick inclina. Clique nas teclas acima ou use o teclado.</p>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4 ============ -->
+  <section id="tab-guide" class="tab hidden" style="display:flex;flex-direction:column;gap:12px">
+    <div class="grid2">
+      <div class="card">
+        <h3>Tokens de cor (amostrados das texturas atuais)</h3>
+        <div id="ramps" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div class="card">
+        <h3>Papéis dos materiais</h3>
+        <table>
+          <tbody>
+            <tr><td><b>Corpo</b></td><td>Grafite (slate) para peças de mão e eletrônica; andesito para chassis e estrutura. Nunca latão dominante: latão maciço é a cara dos itens de latão do Create, Linked Controller incluso.</td></tr>
+            <tr><td><b>Assinatura RF</b></td><td>Cobre. Aparece onde há rádio: bobina listrada (como a <code>coil_waist</code>), colar, mastro e base de antena. Toda peça do mod tem pelo menos uma.</td></tr>
+            <tr><td><b>Pontas</b></td><td>Latão, 1 texel, no fim de antenas e dipolos.</td></tr>
+            <tr><td><b>Teclas</b></td><td>Creme do Create, 1 texel de altura, com 0,5 de curso ao apertar.</td></tr>
+            <tr><td><b>Luz de estado</b></td><td>Vermelho redstone, sempre o mesmo par aceso/apagado. Acende em <code>powered</code>, <code>observing</code>, <code>bound</code> e na tecla apertada.</td></tr>
+            <tr><td><b>Vidro e tela</b></td><td>Fundo <code>#171B23</code> com barras ou reflexo cobalto. Barras de sinal só com o item vinculado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Regras de construção</h3>
+        <ul class="xs">
+          <li>1 texel = 1 unidade. Dimensões inteiras; meio texel só na posição de peças animadas, para centralizar (mastro dentro da luva).</li>
+          <li>Uma textura 64×64 por item, UV por face (não box-UV), coordenadas em quartos.</li>
+          <li>Orçamento: blocos até 8 cubos (os atuais têm 6), itens de mão até 18.</li>
+          <li>Geometria parada sem rotação, com uma exceção: as chaves inclinadas usam 22,5°, um ângulo que o formato de modelo do Minecraft aceita. Fora isso, rotação e translação só nas peças animadas, aplicadas pelo renderer (mesmo pipeline do <code>GogglesArms</code>).</li>
+          <li>Nomes de elementos em <code>snake_case</code> por função: <code>stick_cap</code>, <code>btn_w</code>, <code>ant_mast</code>. Partes animadas começam pelo grupo (<code>btn_</code>, <code>stick_</code>, <code>ant_</code>) para o renderer achar.</li>
+          <li>Painéis: borda clara em cima e à esquerda, escura embaixo e à direita, ruído de 2 tons no miolo. Moldura dupla só em tampas largas (≥ 6×4).</li>
+          <li>Estados como variantes de textura com sufixo, como hoje: <code>_bound</code>. Nada de cor de estado embutida na textura base.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Escada de tiers (proposta)</h3>
+        <table>
+          <thead><tr><th>Tier</th><th>Marca de tier</th><th>Silhueta</th></tr></thead>
+          <tbody>
+            <tr><td><b>T1 · básico</b></td><td><span class="sw" style="background:#C87456"></span> 1 pino de cobre ao lado da base da antena</td><td>1 joystick, 8 teclas, antena única</td></tr>
+            <tr><td><b>T2 · intermediário</b></td><td><span class="sw" style="background:#F7CB6C"></span><span class="sw" style="background:#F7CB6C"></span> 2 pinos de latão + faixa RF em latão</td><td>2 sticks, gatilhos nos ombros, 16 teclas</td></tr>
+            <tr><td><b>T3 · avançado</b></td><td><span class="sw" style="background:#E3826C"></span><span class="sw" style="background:#E3826C"></span><span class="sw" style="background:#E3826C"></span> 3 pinos + mecanismo de precisão visível</td><td>Corpo completo + aba retrátil com keypad de 40 teclas</td></tr>
+          </tbody>
+        </table>
+        <p class="xs muted" style="margin-top:8px">A mesma marca serve para as antenas do RCU na fase 10 (512, 2048, 4096 e infinito): número de pinos e material do mastro sobem juntos, então um jogador lê o tier pela antena em qualquer peça. Os materiais acima seguem a progressão do Create (andesito → cobre → latão → precisão) e ainda estão abertos.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Checklist para os próximos itens (antenas, T2, T3)</h3>
+      <div class="grid3 xs">
+        <ul><li>Silhueta lida em 16 px na GUI escala 1?</li><li>Tem uma assinatura de cobre visível do ângulo de GUI?</li><li>Só uma luz de estado, em vermelho redstone?</li></ul>
+        <ul><li>Cabe no orçamento de cubos e no atlas 64×64?</li><li>Partes animadas nomeadas por grupo e com pivô inteiro ou meio?</li><li>Estado apagado legível sem o vermelho?</li></ul>
+        <ul><li>Lado a lado com RCU, câmera e óculos na aba Família, parece do mesmo mod?</li><li>Distinto do Linked Controller e dos itens do Aeronautics?</li><li>Marca de tier visível do ângulo de GUI?</li></ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const REF = {"rcu":{"el":[{"n":"andesite_base","f":[0,0,0],"t":[16,4,16],"x":{"north":[8,7.5,12,8.5],"east":[0,8.75,4,9.75],"south":[12,7.5,16,8.5],"west":[4,8.75,8,9.75],"up":[0,0,4,4],"down":[4,0,8,4]}},{"n":"coil_waist","f":[1,4,1],"t":[15,7,15],"x":{"north":[0,9.75,3.5,10.5],"east":[7,9.75,10.5,10.5],"south":[3.5,9.75,7,10.5],"west":[10.5,9.75,14,10.5],"up":[0,4,3.5,7.5],"down":[3.5,4,7,7.5]}},{"n":"andesite_crown","f":[0,7,0],"t":[16,12,16],"x":{"north":[7,4,11,5.25],"east":[0,7.5,4,8.75],"south":[11,4,15,5.25],"west":[4,7.5,8,8.75],"up":[8,0,12,4],"down":[12,0,16,4]}},{"n":"status_dome","f":[6,12,6],"t":[10,14,10],"x":{"north":[14,9.75,15,10.25],"east":[0,10.5,1,11],"south":[15,9.75,16,10.25],"west":[1,10.5,2,11],"up":[8,8.75,9,9.75],"down":[9,8.75,10,9.75]}},{"n":"dipole_west","f":[2,12,7],"t":[4,16,9],"x":{"north":[10,8.75,10.5,9.75],"east":[11,8.75,11.5,9.75],"south":[10.5,8.75,11,9.75],"west":[11.5,8.75,12,9.75],"up":[2,10.5,2.5,11],"down":[2.5,10.5,3,11]}},{"n":"dipole_east","f":[12,12,7],"t":[14,16,9],"x":{"north":[12,8.75,12.5,9.75],"east":[13,8.75,13.5,9.75],"south":[12.5,8.75,13,9.75],"west":[13.5,8.75,14,9.75],"up":[3,10.5,3.5,11],"down":[3.5,10.5,4,11]}}],"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACZklEQVR42u1ZPUvEQBBd/4rtVYIHgtYndieiCBaKllpcoZWdCFr5AWJxYHeFYKeFpWAl2Iqljf4CG7GKzMI75sbcZbMX3F0zD97lNsnb7L7sTjJZ02g0MmJ7aTHr9q6cSOdCx/VlGIve0E+rNf+rwiJyDf2/vrvJOnsdJ9K5eXrXG5Cn922/ITeoQiq4doDOJQ3cROddLw4TuP708tyy6No4j+s3ttZLt580pK3cgNnZuZEcZsA4BkZnwDCdiwE+BkZpwPb05ADLGIA7/fLYs0Q5OQNe99csfQyAFkzSgNvNeUsXAzBS0OFms9m/8/Sfm0n8twZAIw3gdSVjwNnClKXPFECHwSSnQK2DYK0fg7V+ERrnVdj1+pW+CleVDFGFZVi13jsZSj2drSQdDsEqvj/46I0E7cTz2pWozFeH/J/mcpFRmO953w989NEYgGDUMiZbnZjIJR1DcJMG+OqjMIAeh4jc1MhRRMTmL0jj6KMwQAatUXHCJeiV0Qc3wMQGNUANUAPUADVADai5AX/JaA0IlZ0Fzw5DZ2dS78Iq9SZ0dsY/pB4cHVoO+5TFj8vkyFdvQmdn0XwRiiY7q1sQlIuost6v553s437Le+tkQMggRB1HfMASGOf7wY49x3frZEDIIESNRHzIM4CO037fbakpECIIyVVkWe/355tdH/TdOhmAeUjDBkOHk+/njUxBJ2OMLBt+F552Vyzl0jTfLxuUgg7vIXnlvgE8aem2ZwbIj8kGxa4rnAJFQwSPE6zVy7JJHUVDhDr7cLKcXZwfW8qyUSgUCoVCoVAoFAqFQqFQKBSKhPADOZB897rhSkoAAAAASUVORK5CYII=","el2":[{"n":"andesite_base","f":[0,0,0],"t":[16,4,16],"x":{"north":[8,7.5,12,8.5],"east":[0,8.75,4,9.75],"south":[12,7.5,16,8.5],"west":[4,8.75,8,9.75],"up":[0,0,4,4],"down":[4,0,8,4]}},{"n":"coil_waist","f":[1,4,1],"t":[15,7,15],"x":{"north":[0,9.75,3.5,10.5],"east":[7,9.75,10.5,10.5],"south":[3.5,9.75,7,10.5],"west":[10.5,9.75,14,10.5],"up":[0,4,3.5,7.5],"down":[3.5,4,7,7.5]}},{"n":"andesite_crown","f":[0,7,0],"t":[16,12,16],"x":{"north":[7,4,11,5.25],"east":[0,7.5,4,8.75],"south":[11,4,15,5.25],"west":[4,7.5,8,8.75],"up":[8,0,12,4],"down":[12,0,16,4]}},{"n":"status_dome","f":[6,12,6],"t":[10,14,10],"x":{"north":[14,9.75,15,10.25],"east":[0,10.5,1,11],"south":[15,9.75,16,10.25],"west":[1,10.5,2,11],"up":[8,8.75,9,9.75],"down":[9,8.75,10,9.75]}},{"n":"dipole_west","f":[2,12,7],"t":[4,16,9],"x":{"north":[10,8.75,10.5,9.75],"east":[11,8.75,11.5,9.75],"south":[10.5,8.75,11,9.75],"west":[11.5,8.75,12,9.75],"up":[2,10.5,2.5,11],"down":[2.5,10.5,3,11]}},{"n":"dipole_east","f":[12,12,7],"t":[14,16,9],"x":{"north":[12,8.75,12.5,9.75],"east":[13,8.75,13.5,9.75],"south":[12.5,8.75,13,9.75],"west":[13.5,8.75,14,9.75],"up":[3,10.5,3.5,11],"down":[3.5,10.5,4,11]}}],"tex2":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACcUlEQVR42u1ZMUsDMRTOb3HtJFgQ6tziVhFdHBQ72qGDTm5F0EktiIWCWwdBcNDBUXASpJs4uugvcBEHOXmhr7w+r71cGkzivQ++XnOXL5d8d3l376JKpVICrK+uJL3+hRGhLuqoPg9D0Sv4qVZrvxrMItXA/8vbq6S11zIi1E3Tm16ANL1t/xW4AQ1CwXQAUBc06CYO3vTkaALVn5x3NLPOjfWofquxmbv/oAGtcwMqlaWpnGTALAYGZ8AknYkBNgYGacDOwtwY8xiAV/r5oa+J5egMeNnf0LQxALXIKA242a5pmhiAdwoOuFwuj648/KdmAv+tAajhBtC2ojHgdHle02YK4ICRUU6BQgfBQj8GC/0iNMursOn5nb4Ku0qGoME8dK23ToZiT2edpMM+6OL7g41eccBOfF6bEhuz1WH+D3M5yyic72nfD2z0wRiAwehaqWSgVPLNCPvgGAY3boCtPggD4HGIkbs77OiAEfZ1hwOAuvQFaRZ9EAbwoDUtTpgEvTx67wao0CAGiAFigBggBogBBTfgLxmsAb6yM+/Zoe/sjOtN6FKvfGdn9ENq+/BAc9KnLHqcJ0e2euU7Owvmi1Aw2VnRgiBfROXtfj41k/e7hvXWyACfQQgGjjECl8Ao39pNXcd2a2SAzyAEncQYkWYAHIf9tttcU8BHEOKryLzdr49XvT5ouzUyAOch3DZ461DS/bSTMeh4jOFlRa/C4+66Jl+apvt5h2LQYYxJK48MoElLr744RnqMdyh0XeYUyLpF8HGCa/W8rGJH1i0Cg70/XkvOOkeavKwEAoFAIBAIBAKBQCAQCAQCgSAi/AAiX6Ko07m6HQAAAABJRU5ErkJggg=="},"cam":{"el":[{"n":"rear_bulkhead","f":[0,0,14],"t":[16,16,16],"x":{"north":[0,0,4,4],"east":[8,0,8.5,4],"south":[4,0,8,4],"west":[8.5,0,9,4],"up":[2.5,9.25,6.5,9.75],"down":[6.5,9.25,10.5,9.75]}},{"n":"slate_body","f":[2,2,5],"t":[14,14,14],"x":{"north":[9,0,12,3],"east":[0,4,2.25,7],"south":[12,0,15,3],"west":[2.25,4,4.5,7],"up":[11,4,14,6.25],"down":[0,7,3,9.25]}},{"n":"copper_collar","f":[3,3,2],"t":[13,13,5],"x":{"north":[4.5,4,7,6.5],"east":[9.5,4,10.25,6.5],"south":[7,4,9.5,6.5],"west":[10.25,4,11,6.5],"up":[13,7,15.5,7.75],"down":[0,9.25,2.5,10]}},{"n":"lens_barrel","f":[5,5,0],"t":[11,11,2],"x":{"north":[5,7,6.5,8.5],"east":[8,7,8.5,8.5],"south":[6.5,7,8,8.5],"west":[8.5,7,9,8.5],"up":[14.5,9.25,16,9.75],"down":[0,10,1.5,10.5]}},{"n":"top_handle_rail","f":[4,14,7],"t":[12,16,12],"x":{"north":[10.5,9.25,12.5,9.75],"east":[1.5,10,2.75,10.5],"south":[12.5,9.25,14.5,9.75],"west":[2.75,10,4,10.5],"up":[9,7,11,8.25],"down":[11,7,13,8.25]}},{"n":"side_vtx_antenna","f":[14,8,9],"t":[16,15,11],"x":{"north":[3,7,3.5,8.75],"east":[4,7,4.5,8.75],"south":[3.5,7,4,8.75],"west":[4.5,7,5,8.75],"up":[4,10,4.5,10.5],"down":[4.5,10,5,10.5]}}],"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADnUlEQVR42u1av2sUURDe/A2CFiKISSGeTVAwEOs77M6EiCGFYioxRRSt7PwD/NFYBLRKIaTTwlKwEEGwCpY2prawEauV78G3DI83+2bv9u642xkY3vB2Znfmu7fz5s1e0ev1SvBw82Yjpp1m/+DqhfLH053AkHP28j4Hh29M3NRncBETHtrvD8p3H47MD4YubOh0yh5BHwzXAgdZsact53D9xetXKkDk/Sf7VVCQLZwEAJN4uOWhZOjChg7QHpxzgnq0l7YEcaYA5G6iAYBrcD7nOHSgKwHgvRcGACzlFHcKgI2NrSrw9fXr3QNAsgPgAHQQAAbdaQAkdwqAceoAzN3dvWPiVkrhNgFowhoAxbSpzVLY+stJe2kHeeoA8J21Ok+OD0PxdRyAXt5YDQxZs5e2kGcCwKSOw5Ktx+GZvAJtMAP99Wyv6gOQMRcDMiqPnfS0HJBrOuR04Nzfb3tVwDJ4jCcfd6sg+GpoLIHEKOWcL7Ln0AgAnskly702p0MntaWNa2yOWACA/vt7gwpIypakLZOsGQAEErexYgDqdDgHB+IiiAAgiLYBSD1rLADwIDqqAZDSiQHgrzEqAF8f3wr6GKU8UQCOPx+Wv0++B4acAkDTWQgA5A3jejun0/YrAF3kDK42yhPNATDeXlkJGbsOAFyHntShg5pTuMbgxgXAUnVCZ6orAE5/er6lOv72/qDRNogRtpyjPLE6oO4IadHJBddWITSRSrBuSRGAnE4xr9RWKdwZAFDuIglqI/ICWuJkuSWmmMlUylzusuACW47qtNPOJLyfOQfEDQxZl6dGBL358Es53D4qL16+Vl5Z69c6DOAIFmQekePzhDx+5wBg8k0xt2J1F9D6bwRAlqWpEYEg+FOnz5Vnzi4HEOpWAVYNm6dcQZDjMrgJACOvgFRLOwaA+7k2IlgEjeDB55cv1QKArZPPgiwBkL+aFYCRW2ISANnpiQH49+dnKIG1EcFi2SNwAAGucxj1AesKyDIHxDw1AOpWAL/5aaNWCluT4MyaotYcwIC0cS63wVZr60WvAxYOAOvhpO6/QLJg0f4LpH3xybXPWWrLLU6yTI6yWSObNryeKtAKa+GgFUzxn6G0AqqN9jnBvL20FDi1a2nfJJFgWa2CseWGpGtdAcWiElB4NFgNiGAfhsytSS412d2Vc0R1bneBun07/rafmuNymtmXHScnJycnJycnJycnJycnJycnJycnJycz/QcPSHLduZnnmwAAAABJRU5ErkJggg==","el2":[{"n":"rear_bulkhead","f":[0,0,14],"t":[16,16,16],"x":{"north":[0,0,4,4],"east":[8,0,8.5,4],"south":[4,0,8,4],"west":[8.5,0,9,4],"up":[2.5,9.25,6.5,9.75],"down":[6.5,9.25,10.5,9.75]}},{"n":"slate_body","f":[2,2,5],"t":[14,14,14],"x":{"north":[9,0,12,3],"east":[0,4,2.25,7],"south":[12,0,15,3],"west":[2.25,4,4.5,7],"up":[11,4,14,6.25],"down":[0,7,3,9.25]}},{"n":"copper_collar","f":[3,3,2],"t":[13,13,5],"x":{"north":[4.5,4,7,6.5],"east":[9.5,4,10.25,6.5],"south":[7,4,9.5,6.5],"west":[10.25,4,11,6.5],"up":[13,7,15.5,7.75],"down":[0,9.25,2.5,10]}},{"n":"lens_barrel","f":[5,5,0],"t":[11,11,2],"x":{"north":[5,7,6.5,8.5],"east":[8,7,8.5,8.5],"south":[6.5,7,8,8.5],"west":[8.5,7,9,8.5],"up":[14.5,9.25,16,9.75],"down":[0,10,1.5,10.5]}},{"n":"top_handle_rail","f":[4,14,7],"t":[12,16,12],"x":{"north":[10.5,9.25,12.5,9.75],"east":[1.5,10,2.75,10.5],"south":[12.5,9.25,14.5,9.75],"west":[2.75,10,4,10.5],"up":[9,7,11,8.25],"down":[11,7,13,8.25]}},{"n":"side_vtx_antenna","f":[14,8,9],"t":[16,15,11],"x":{"north":[3,7,3.5,8.75],"east":[4,7,4.5,8.75],"south":[3.5,7,4,8.75],"west":[4.5,7,5,8.75],"up":[4,10,4.5,10.5],"down":[4.5,10,5,10.5]}}],"tex2":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADn0lEQVR42u1av2sUURDe/0HQQgQxKcSzCREMxPoOuzMhQrCImEpMEUUrO/8AfzQWAa1SCOm0sBQsJCBaiaWNqS1sxEJWvoVvGR5v3pu927vjbmdgeMPbmd2Z797Omzd7Ra/XK8HDzRuNmHaa/b0rF8rvj29VDDlnL+9zcPjKxE19Bhch4aH9/qB88+7I/GDowoZOx+wR9MFwreJKVuxpyzlcf/byhQoQef/Rfh0UZAtHAcAkHm55KBm6sKEDtAfnnKAe7aUtQZwpALmbaADgGpzPOQ4d6EoAeO+FAQBLOcadAmBjY6sOfH39WvcAkOwAOAAdBIBBdxoAyZ0CYJw6AHO3d3dM3Eop3CYATVgDoJg2tVkKW385aS/tIE8dAL6zVufJ4WEovI4D0PPrKxVD1uylLeSZADCp47Bk63F4Jq9AG8xAfz7Zq/sAZMyFgIzKYyc9LQfkmg45HTj35/NeHbAMHuPJ+906CL4aGksgMUo554vsOTQCgGdyyXKvzenQSW1p4xqbIxYAoP/2zqAGkrIlacskawYAgYRtrBCAlA7n4EBYBBEABNE2ALFnjQUAHkRHNQBiOiEA/DVGBeD44c1KH6OUJwrAt4+H5a+TrxVDjgGg6SwEAPKGYb2d02n7FYAucgZXG+WJ5gAYby8vVxk7BQCuQ0/q0EHNKVxjcOMCYKk6oTPVFQCnPzzdUh1/fXfQaBvECFvOUZ5YHZA6Qlp0csG1VQhNpBJMLSkCkNMp5pXaKoU7AwDKXSRBbUReQEucLLfEGDOZSpnLXRZcYMtRnXbamYT3M+eAsIEh6/LYiKA3738qh9tH5cXLV8vVtX7SYQBHsCDziByeJ+TxOwcAk2+MuRWru4DWfyMAsiyNjQgEwZ86fa48c3apAiG1CrBq2DzlCoIclsFNABh5BcRa2iEA3M+1EcEiaAQPPr90KQkAtk4+C7IEQP5qVgBGbolJAGSnJwTg7+8fVQmsjQgWyx6BAwhwymHUB6wrIMscEPLUAEitAH7z00atFLYmwZk1Ra05gAFp41xug63W1oteBywcANbDSeq/QLJg0f4LpH3xybXPWWrLLU6yTI6yWSObNrweK9AKa+GgFUzhn6G0AqqN9jnB/FcU5ZeiiO5a2jdJJFhWq2BsuVXSta6AYlEJKDwYrFSIYB+GzK1JLjXZ3ZVzRHVud4HUvh1+24/NcTnN7MuOk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5n+A6LFc/P5HM1WAAAAAElFTkSuQmCC"},"gog":{"el":[{"n":"barrel_west","f":[3,6,1],"t":[7,10,4],"x":{"north":[1,0,2,1],"east":[5,0,5.75,1],"south":[2,0,3,1],"west":[5.75,0,6.5,1],"up":[9,0,10,0.75],"down":[10,0,11,0.75]}},{"n":"barrel_east","f":[9,6,1],"t":[13,10,4],"x":{"north":[3,0,4,1],"east":[6.5,0,7.25,1],"south":[4,0,5,1],"west":[7.25,0,8,1],"up":[11,0,12,0.75],"down":[12,0,13,0.75]}},{"n":"bridge_center","f":[7,8,2],"t":[9,10,4],"x":{"north":[14.75,2,15.25,2.5],"east":[0,2.75,0.5,3.25],"south":[15.25,2,15.75,2.5],"west":[0.5,2.75,1,3.25],"up":[1,2.75,1.5,3.25],"down":[1.5,2.75,2,3.25]}},{"n":"rf_transceiver","f":[2,7,4],"t":[4,10,7],"x":{"north":[0.75,2,1.25,2.75],"east":[15,0,15.75,0.75],"south":[1.25,2,1.75,2.75],"west":[0,2,0.75,2.75],"up":[1.75,2,2.25,2.75],"down":[2.25,2,2.75,2.75]}},{"n":"rf_dipole_stub","f":[2,10,5],"t":[3,14,6],"x":{"north":[8,0,8.25,1],"east":[8.5,0,8.75,1],"south":[8.25,0,8.5,1],"west":[8.75,0,9,1],"up":[10.5,2.75,10.75,3],"down":[10.75,2.75,11,3]}},{"n":"strap_west","f":[3,8,7],"t":[4,10,12],"x":{"north":[2,2.75,2.25,3.25],"east":[12.25,2,13.5,2.5],"south":[2.25,2.75,2.5,3.25],"west":[13.5,2,14.75,2.5],"up":[0.5,0,0.75,1.25],"down":[0.75,0,1,1.25]}},{"n":"strap_east","f":[12,8,4],"t":[13,10,12],"x":{"north":[2.5,2.75,2.75,3.25],"east":[8.25,2,10.25,2.5],"south":[2.75,2.75,3,3.25],"west":[10.25,2,12.25,2.5],"up":[0,0,0.25,2],"down":[0.25,0,0.5,2]}},{"n":"strap_back","f":[3,8,12],"t":[13,10,13],"x":{"north":[3.25,2,5.75,2.5],"east":[3,2.75,3.25,3.25],"south":[5.75,2,8.25,2.5],"west":[3.25,2.75,3.5,3.25],"up":[3.5,2.75,6,3],"down":[6,2.75,8.5,3]}},{"n":"back_battery_pack","f":[6,7,13],"t":[10,10,14],"x":{"north":[13,0,14,0.75],"east":[2.75,2,3,2.75],"south":[14,0,15,0.75],"west":[3,2,3.25,2.75],"up":[8.5,2.75,9.5,3],"down":[9.5,2.75,10.5,3]}}],"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABs0lEQVR42u2WsUoDQRCG9y0sbMR0XiVmIRBRsDgTsBAEScpUFrE50BfwCawFOzvfwkJ8Dx/k5B/yH3NLNndFtDD/B8PO7mx2Zmc3NxvK8rIuiqJmG4ej+rGqTKaTifW9YIz21OZ/e7dYmPg+dT/2sbyqn6fHJtDX+Uc7n82y/mFbF2saUzoeQJoATLypPuvr+Xvj9PzswoTOYD8ZlVk7A2Lg7FP3Y99P97bxr4db05EUb0/X9+tgbmqnTsE8rA0f0L2tlYDx+NRaTNrbH9QHg6NsALQzk+sC9AFgzOt+Dk5+OTw0ge43mDvRNEFdklvPEsCNs02vXG7Bvs67BAcQYzSBHv6aZuMxWht2DSYg7Co7e/JKwAqUHpYJfInZ9zq/1E09XX20ugQfNQj+ZqkNY7R7wXgqff3lfFNe3l4t/lYZxMbLEJpSBJ3J8ImBsJzgxvQRH9AmW5f09de1PktwqwzyJeZrMfuprfXD/0L6OuM18XWa19Vfp77Xu/eJbXiyQuyZHOP2k9/5alpdQd/+SiBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCiG3wA+njCA02xzpoAAAAAElFTkSuQmCC","el2":[{"n":"barrel_west","f":[3,6,1],"t":[7,10,4],"x":{"north":[1,0,2,1],"east":[5,0,5.75,1],"south":[2,0,3,1],"west":[5.75,0,6.5,1],"up":[9,0,10,0.75],"down":[10,0,11,0.75]}},{"n":"barrel_east","f":[9,6,1],"t":[13,10,4],"x":{"north":[3,0,4,1],"east":[6.5,0,7.25,1],"south":[4,0,5,1],"west":[7.25,0,8,1],"up":[11,0,12,0.75],"down":[12,0,13,0.75]}},{"n":"bridge_center","f":[7,8,2],"t":[9,10,4],"x":{"north":[14.75,2,15.25,2.5],"east":[0,2.75,0.5,3.25],"south":[15.25,2,15.75,2.5],"west":[0.5,2.75,1,3.25],"up":[1,2.75,1.5,3.25],"down":[1.5,2.75,2,3.25]}},{"n":"rf_transceiver","f":[2,7,4],"t":[4,10,7],"x":{"north":[0.75,2,1.25,2.75],"east":[15,0,15.75,0.75],"south":[1.25,2,1.75,2.75],"west":[0,2,0.75,2.75],"up":[1.75,2,2.25,2.75],"down":[2.25,2,2.75,2.75]}},{"n":"rf_dipole_stub","f":[2,10,5],"t":[3,14,6],"x":{"north":[8,0,8.25,1],"east":[8.5,0,8.75,1],"south":[8.25,0,8.5,1],"west":[8.75,0,9,1],"up":[10.5,2.75,10.75,3],"down":[10.75,2.75,11,3]}},{"n":"strap_west","f":[3,8,7],"t":[4,10,12],"x":{"north":[2,2.75,2.25,3.25],"east":[12.25,2,13.5,2.5],"south":[2.25,2.75,2.5,3.25],"west":[13.5,2,14.75,2.5],"up":[0.5,0,0.75,1.25],"down":[0.75,0,1,1.25]}},{"n":"strap_east","f":[12,8,4],"t":[13,10,12],"x":{"north":[2.5,2.75,2.75,3.25],"east":[8.25,2,10.25,2.5],"south":[2.75,2.75,3,3.25],"west":[10.25,2,12.25,2.5],"up":[0,0,0.25,2],"down":[0.25,0,0.5,2]}},{"n":"strap_back","f":[3,8,12],"t":[13,10,13],"x":{"north":[3.25,2,5.75,2.5],"east":[3,2.75,3.25,3.25],"south":[5.75,2,8.25,2.5],"west":[3.25,2.75,3.5,3.25],"up":[3.5,2.75,6,3],"down":[6,2.75,8.5,3]}},{"n":"back_battery_pack","f":[6,7,13],"t":[10,10,14],"x":{"north":[13,0,14,0.75],"east":[2.75,2,3,2.75],"south":[14,0,15,0.75],"west":[3,2,3.25,2.75],"up":[8.5,2.75,9.5,3],"down":[9.5,2.75,10.5,3]}}],"tex2":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABwElEQVR42u2WsUoDQRCG9y0sbMR0XiVmIRBRsLgkYCEIkpSpRJLmQF/AJ7AWtLITfAgLEXwMH8JKVv7h5phbsrkrooX3f/Czczub3dnZzc25PB+FLMuCtr4/CDdFIZqMx/JshT71xz7728v5XGSf1bZ9Xx/L8Hg1EsFetT7a2XSaXB++VbHGMcX9DsQJwMDz4i2czZ6rRY+PTkS6GPwHgzzp14A0cH1W2/Z93i7D6+I0vF9fiI2kWH88v50HY2O/2iqMw9xYA7b11RIwHB5Ki0Fb272w09tLBqB+zeSqAG0A6LO2HXM32Q+L/q4Itt1g6kTjBDUpNZ8kQDeubXzlUhO2XbxJOADvvQi2+2uqjXsvresamgDXVTp78kxACUqPlgm8ifXZ2vqmrupp+dJqEl5qEP5msQ996rdCf6y266XWVt0/PUj8tTKIjX87V5Ui2JoMmxhIywluTBvZgNb5mtR2vab5sTdbvaoEvJgEwNYTh8/W6doP/wvx15leE1un9bra69T2erc+sTWfrJB8Jnu/+eQ3fjWVV9C2vxIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIWQT/ACnHguOV3ucrwAAAABJRU5ErkJggg==","icon":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA2ElEQVR42mNgGAhwKNvnP0UGPG7KwW6Atrb2f1wYWd0ET8P/WDWbmpr+d3NzB2NraxswhokhGwLi4zQApAlZHGYIzIBsE6X/IC+AaBQDTE0s/sMwPnGQxhMlYagGgCRLCwvBOD0x8b+nh8f/WUvmgmlkcZA6kEZQLGAYEFx47H9A5Or/4tLKYI0wg0DixhZuYHGYAW4MDJgGwDQrKGuBNcKcDeLDxGEGRDAyYhoAUqShYw43ACQOopHF8XoB5OTIiAgwhgUYiIaJwVwF0ghKBxTFAgwzDA8AAF63zJBaGMg9AAAAAElFTkSuQmCC","icon2":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA10lEQVR42mNgGAjw/XTOf4oMeNyEwwBtbe3/uDCyugmehv+xajY1Nf3v5uYOxtbWNmAME0M2BMTHaQBIE7I4zBCYAdkmSv9BXgDRKAaYmlj8h2F84iCNJ0rCUA0ASZYWFoJxemLif08Pj/+zlswF08jiIHUgjYeyfTANCC489j8gcvV/cWllsMa/DAxgGiRubOEGFocZAJLDMACmWUFZC6wR5mwQHyYOM2AdNgNAijR0zOEGgMRBNLI4Xi+A/BgZEQHGsAAD0TAxmKtAGkHpgKJYgGGG4QEAaATOJMA33csAAAAASUVORK5CYII="}};
+
+
+// ---------------------------------------------------------------- colors
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const EMISSIVE = new Set(['#FD0000', '#CD0000', '#AE0000', '#5371C6', '#FF6A55'].map(h => { const [r, g, b] = rgb(h); return (r << 16) | (g << 8) | b; }));
+
+function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+// ---------------------------------------------------------------- textures
+class Tex {
+  constructor(w = 64, h = 64) { this.w = w; this.h = h; this.d = new Uint8ClampedArray(w * h * 4); }
+  set(x, y, hex) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const [r, g, b] = rgb(hex); const i = (y * this.w + x) * 4; this.d[i] = r; this.d[i + 1] = g; this.d[i + 2] = b; this.d[i + 3] = 255; }
+  toCanvas(scale = 1) { const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.d), this.w, this.h), 0, 0); if (scale === 1) return c; const c2 = document.createElement('canvas'); c2.width = this.w * scale; c2.height = this.h * scale; const x = c2.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, c2.width, c2.height); return c2; }
+}
+function texFromImage(img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const t = new Tex(img.width, img.height); t.d = x.getImageData(0, 0, img.width, img.height).data; return t; }
+const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+
+// ---------------------------------------------------------------- renderer
+const FACE = {
+  north: { n: [0, 0, -1], s: .8, c: (f, t) => [[t[0], t[1], f[2]], [f[0], t[1], f[2]], [t[0], f[1], f[2]]] },
+  south: { n: [0, 0, 1], s: .8, c: (f, t) => [[f[0], t[1], t[2]], [t[0], t[1], t[2]], [f[0], f[1], t[2]]] },
+  east: { n: [1, 0, 0], s: .6, c: (f, t) => [[t[0], t[1], t[2]], [t[0], t[1], f[2]], [t[0], f[1], t[2]]] },
+  west: { n: [-1, 0, 0], s: .6, c: (f, t) => [[f[0], t[1], f[2]], [f[0], t[1], t[2]], [f[0], f[1], f[2]]] },
+  up: { n: [0, 1, 0], s: 1, c: (f, t) => [[f[0], t[1], f[2]], [t[0], t[1], f[2]], [f[0], t[1], t[2]]] },
+  down: { n: [0, -1, 0], s: .5, c: (f, t) => [[f[0], f[1], t[2]], [t[0], f[1], t[2]], [f[0], f[1], f[2]]] },
+};
+function rotFn(rots) {
+  if (!rots || !rots.length) return null;
+  const pre = rots.map(r => ({ o: r.o, ax: r.ax, c: Math.cos(r.a * Math.PI / 180), s: Math.sin(r.a * Math.PI / 180) }));
+  return (p, isVec) => {
+    let [x, y, z] = p;
+    for (const r of pre) {
+      if (!isVec) { x -= r.o[0]; y -= r.o[1]; z -= r.o[2]; }
+      if (r.ax === 'x') { const y1 = y * r.c - z * r.s, z1 = y * r.s + z * r.c; y = y1; z = z1; }
+      else if (r.ax === 'y') { const x1 = x * r.c + z * r.s, z1 = -x * r.s + z * r.c; x = x1; z = z1; }
+      else { const x1 = x * r.c - y * r.s, y1 = x * r.s + y * r.c; x = x1; y = y1; }
+      if (!isVec) { x += r.o[0]; y += r.o[1]; z += r.o[2]; }
+    }
+    return [x, y, z];
+  };
+}
+function camera(cam, W, H) {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const C = cam.center, s = cam.scale, ox = W / 2 + (cam.ox || 0), oy = H / 2 + (cam.oy || 0);
+  const rot = (x, y, z) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy; return [x1, y * cp - z1 * sp, y * sp + z1 * cp]; };
+  return { rot, proj: p => { const r = rot(p[0] - C[0], p[1] - C[1], p[2] - C[2]); return [ox + r[0] * s, oy - r[1] * s, r[2]]; } };
+}
+// items: [{els:[{f,t,x:{face:uv}, rots, off, clip}], tex:Tex, pos:[x,y,z]}]
+function render(cv, items, cam, opt = {}) {
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const img = ctx.createImageData(W, H), buf = img.data, zb = new Float32Array(W * H).fill(-1e9);
+  if (opt.bg) { const [r, g, b] = rgb(opt.bg); for (let i = 0; i < W * H; i++) { buf[i * 4] = r; buf[i * 4 + 1] = g; buf[i * 4 + 2] = b; buf[i * 4 + 3] = 255; } }
+  const K = camera(cam, W, H);
+  for (const it of items) {
+    const T = it.tex, k = T.w / 16, pos = it.pos || [0, 0, 0];
+    for (const el of it.els) {
+      if (el.hidden) continue;
+      const R = rotFn(el.rots), off = el.off || [0, 0, 0];
+      const xf = p => { const q = R ? R(p) : p; return [q[0] + off[0], q[1] + off[1], q[2] + off[2]]; };
+      for (const fk in el.x) {
+        const uv = el.x[fk]; if (!uv) continue;
+        const F = FACE[fk], nrm = R ? R(F.n, true) : F.n;
+        if (K.rot(nrm[0], nrm[1], nrm[2])[2] <= 1e-6) continue;
+        const cm = F.c(el.f, el.t).map(xf);
+        const cw = cm.map(p => [p[0] + pos[0], p[1] + pos[1], p[2] + pos[2]]);
+        const [O, A, B] = cw.map(K.proj);
+        const ax = A[0] - O[0], ay = A[1] - O[1], bx = B[0] - O[0], by = B[1] - O[1], det = ax * by - ay * bx;
+        if (Math.abs(det) < 1e-6) continue;
+        const Dx = A[0] + B[0] - O[0], Dy = A[1] + B[1] - O[1];
+        const x0 = Math.max(0, Math.floor(Math.min(O[0], A[0], B[0], Dx))), x1 = Math.min(W - 1, Math.ceil(Math.max(O[0], A[0], B[0], Dx)));
+        const y0 = Math.max(0, Math.floor(Math.min(O[1], A[1], B[1], Dy))), y1 = Math.min(H - 1, Math.ceil(Math.max(O[1], A[1], B[1], Dy)));
+        const [u1, v1, u2, v2] = uv;
+        const uLo = Math.floor(Math.min(u1, u2) * k + 1e-6), uHi = Math.ceil(Math.max(u1, u2) * k - 1e-6) - 1;
+        const vLo = Math.floor(Math.min(v1, v2) * k + 1e-6), vHi = Math.ceil(Math.max(v1, v2) * k - 1e-6) - 1;
+        const shade = (opt.flat ? 1 : F.s) * (opt.light || 1);
+        const clip = el.clip, cO = clip ? cm[0][clip.ax] : 0, cA = clip ? cm[1][clip.ax] - cO : 0, cB = clip ? cm[2][clip.ax] - cO : 0;
+        const e = 1e-4;
+        for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+          const dx = px + .5 - O[0], dy = py + .5 - O[1];
+          const s = (dx * by - dy * bx) / det, t = (ax * dy - ay * dx) / det;
+          if (s < -e || s > 1 + e || t < -e || t > 1 + e) continue;
+          const z = O[2] + s * (A[2] - O[2]) + t * (B[2] - O[2]), zi = py * W + px;
+          if (z <= zb[zi]) continue;
+          if (clip) { const c = cO + s * cA + t * cB; if ((clip.min != null && c < clip.min - 1e-6) || (clip.max != null && c > clip.max + 1e-6)) continue; }
+          let tx = Math.floor((u1 + s * (u2 - u1)) * k), ty = Math.floor((v1 + t * (v2 - v1)) * k);
+          tx = tx < uLo ? uLo : tx > uHi ? uHi : tx; ty = ty < vLo ? vLo : ty > vHi ? vHi : ty;
+          const ti = (ty * T.w + tx) * 4; if (T.d[ti + 3] < 128) continue;
+          let r = T.d[ti], g = T.d[ti + 1], b = T.d[ti + 2];
+          if (!EMISSIVE.has((r << 16) | (g << 8) | b)) { r *= shade; g *= shade; b *= shade; }
+          const bi = zi * 4; buf[bi] = r; buf[bi + 1] = g; buf[bi + 2] = b; buf[bi + 3] = 255; zb[zi] = z;
+        }
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (opt.box) {
+    ctx.save(); ctx.strokeStyle = 'rgba(227,130,108,.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    for (const it of items) {
+      const p = it.pos || [0, 0, 0], c = [];
+      for (let i = 0; i < 8; i++) c.push(K.proj([p[0] + (i & 1 ? 16 : 0), p[1] + (i & 2 ? 16 : 0), p[2] + (i & 4 ? 16 : 0)]));
+      for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) { ctx.beginPath(); ctx.moveTo(c[a][0], c[a][1]); ctx.lineTo(c[b][0], c[b][1]); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+// fit: scale and offset so that all element corners fit the canvas
+function fitCam(items, cam, W, H, margin = .86) {
+  const K = camera({ ...cam, scale: 1, ox: 0, oy: 0 }, 0, 0);
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+  for (const it of items) { const p = it.pos || [0, 0, 0]; for (const el of it.els) { if (el.hidden) continue; for (let i = 0; i < 8; i++) { const q = K.proj([p[0] + (i & 1 ? el.t[0] : el.f[0]), p[1] + (i & 2 ? el.t[1] : el.f[1]), p[2] + (i & 4 ? el.t[2] : el.f[2])]); a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } } }
+  const s = Math.min(W / (b - a), H / (d - c)) * margin;
+  return { ...cam, scale: s, ox: -(a + b) / 2 * s, oy: -(c + d) / 2 * s };
+}
+
+// ---------------------------------------------------------------- materials
+const MATS = {
+  graphite: { base: '#3B3B3C', hi: '#525255', lo: '#2B2B2B', n1: '#353535', n2: '#464647', rim: '#464647', ol: '#2B2B2B' },
+  andesite: { base: '#707570', hi: '#A8B3AB', lo: '#505351', n1: '#60635F', n2: '#828784', rim: '#8F9691', ol: '#2B2B2B' },
+  copper: { base: '#904931', hi: '#C87456', lo: '#6B3422', n1: '#9A5038', n2: '#B26247', rim: '#B26247', ol: '#6B3422' },
+  brass: { base: '#BF8E55', hi: '#F7CB6C', lo: '#9E6947', n1: '#E4B763', n2: '#BF8E55', rim: '#E4B763', ol: '#9E6947' },
+  cream: { base: '#D4C2A4', hi: '#F9F2DE', lo: '#949188', n1: '#EEE4CE', n2: '#D4C2A4', rim: '#EEE4CE', ol: '#949188' },
+  lit: { base: '#CD0000', hi: '#FD0000', lo: '#AE0000', n1: '#CD0000', n2: '#FD0000', rim: '#FD0000', ol: '#AE0000' },
+  ledoff: { base: '#460000', hi: '#592424', lo: '#2B0000', n1: '#460000', n2: '#460000', rim: '#592424', ol: '#2B0000' },
+};
+const FLAT = f => f === 'up' || f === 'down';
+function paintRect(T, x, y, w, h, mat, style, face, seed) {
+  const M = MATS[mat];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let c = M.base; const r = hash(x + i, y + j, seed);
+    if (r < .12) c = M.n1; else if (r > .92) c = M.n2;
+    if (style === 'stripes') c = (FLAT(face) ? j : i) % 2 ? M.n2 : M.base;
+    const ring = Math.min(i, j, w - 1 - i, h - 1 - j);
+    if (style === 'framed' && w >= 6 && h >= 4) {
+      // same frame as the RCU and camera: dark outline, light frame, dark inner line, flat field
+      if (ring === 0) c = M.ol; else if (ring === 1) c = (i === 1 || j === 1) ? M.hi : M.rim; else if (ring === 2) c = M.lo;
+    } else if (style === 'panel' && w >= 4 && h >= 4) {
+      if (ring === 0) c = M.ol; else if (ring === 1 && (i === 1 || j === 1)) c = M.hi;
+    } else if (style === 'panel' && !FLAT(face) && h >= 2) {
+      if (j === 0) c = M.hi; else if (j === h - 1) c = M.ol; else if (i === 0 || i === w - 1) c = M.lo;
+    } else if (style === 'stripes') {
+      if (!FLAT(face) && h > 1) { if (j === 0) c = M.hi; else if (j === h - 1) c = M.ol; }
+    } else if (style === 'cap') {
+      if (FLAT(face)) { if (i === 0 && j === 0 && w * h > 1) c = M.hi; else c = M.base; } else c = j === 0 ? M.base : M.lo;
+    } else if (w > 1 && h > 1) {
+      if (FLAT(face)) { if (i === 0 || j === 0) c = M.hi; else if (i === w - 1 || j === h - 1) c = M.lo; }
+      else { if (j === 0) c = M.hi; else if (j === h - 1 && h > 2) c = M.lo; }
+    } else if (!FLAT(face) && h > 1 && j === 0) c = M.hi;
+    T.set(x + i, y + j, c);
+  }
+}
+
+// ---------------------------------------------------------------- variant builder
+const FACE_SIZE = (f, t) => {
+  const dx = Math.round(t[0] - f[0]), dy = Math.round(t[1] - f[1]), dz = Math.round(t[2] - f[2]);
+  return { north: [dx, dy], south: [dx, dy], east: [dz, dy], west: [dz, dy], up: [dx, dz], down: [dx, dz] };
+};
+function packAtlas(parts) {
+  const rects = [];
+  parts.forEach((p, pi) => { const sz = FACE_SIZE(p.f, p.t); for (const fk of Object.keys(FACE)) { if (p.skip && p.skip.includes(fk)) continue; const [w, h] = sz[fk]; if (w > 0 && h > 0) rects.push({ pi, fk, w, h }); } });
+  rects.sort((a, b) => b.h - a.h || b.w - a.w);
+  let x = 0, y = 0, rowH = 0, used = 0;
+  for (const r of rects) { if (x + r.w > 64) { x = 0; y += rowH; rowH = 0; } r.x = x; r.y = y; x += r.w; rowH = Math.max(rowH, r.h); used += r.w * r.h; }
+  const overflow = y + rowH > 64;
+  return { rects, used, overflow };
+}
+function matFor(p, fk, S) {
+  if (p.led) return S.bound ? 'lit' : 'ledoff';
+  if (p.key && S.pressed.has(p.key) && fk === (p.litFace || 'up')) return 'lit';
+  const m = p.m || 'graphite'; return typeof m === 'string' ? m : (m[fk] || m.side || m.all);
+}
+function styleFor(p, fk) { const st = p.st; if (!st) return p.key ? 'cap' : 'panel'; return typeof st === 'string' ? st : (st[fk] || st.side || 'panel'); }
+
+function buildVariant(V, S) {
+  const atlas = V._atlas || (V._atlas = packAtlas(V.parts));
+  const T = new Tex(64, 64);
+  const els = V.parts.map(p => ({ n: p.n, f: p.f, t: p.t, x: {} }));
+  atlas.rects.forEach((r, ri) => {
+    const p = V.parts[r.pi];
+    paintRect(T, r.x, r.y, r.w, r.h, matFor(p, r.fk, S), styleFor(p, r.fk), r.fk, r.pi * 31 + ri);
+    els[r.pi].x[r.fk] = [r.x / 4, r.y / 4, (r.x + r.w) / 4, (r.y + r.h) / 4];
+    if (p.dec) p.dec(decalCtx(T, r, p, S));
+  });
+  // animation state
+  V.parts.forEach((p, i) => {
+    const el = els[i]; el.rots = []; el.off = [0, 0, 0];
+    if (p.rest) el.rots.push(p.rest); // resting tilt, e.g. toggle switches at 22.5°
+    if (p.ant && !S.fpv) { if (p.ant.down) el.off = p.ant.down.slice(); if (p.ant.rot) el.rots.push(p.ant.rot); }
+    if (p.ant && S.fpv && p.ant.open) el.rots.push(p.ant.open());
+    if (p.clip) el.clip = p.clip;
+    if (p.stick && (S.stick[0] || S.stick[1])) { el.rots.push({ o: p.stick, ax: 'x', a: -S.stick[1] * 20 }, { o: p.stick, ax: 'z', a: -S.stick[0] * 20 }); }
+    if (p.key && S.pressed.has(p.key)) { const pr = p.press || { off: [0, -.5, 0] }; if (pr.off) el.off = el.off.map((v, k) => v + pr.off[k]); if (pr.rot) el.rots.push(pr.rot); }
+  });
+  return { els, tex: T, atlas };
+}
+// decal helpers: work in world coordinates of the part's face
+function decalCtx(T, r, p, S) {
+  const local = (wx, wy, wz) => {
+    switch (r.fk) {
+      case 'up': return [wx - p.f[0], wz - p.f[2]];
+      case 'down': return [wx - p.f[0], p.t[2] - 1 - wz];
+      case 'north': return [p.t[0] - 1 - wx, p.t[1] - 1 - wy];
+      case 'south': return [wx - p.f[0], p.t[1] - 1 - wy];
+      case 'east': return [p.t[2] - 1 - wz, p.t[1] - 1 - wy];
+      case 'west': return [wz - p.f[2], p.t[1] - 1 - wy];
+    }
+  };
+  return {
+    face: r.fk, S, w: r.w, h: r.h,
+    px(i, j, c) { if (i >= 0 && j >= 0 && i < r.w && j < r.h) T.set(r.x + i, r.y + j, c); },
+    top(wx, wz, c) { if (r.fk !== 'up') return; const [i, j] = local(wx, 0, wz); this.px(i, j, c); },
+  };
+}
+// shared decals
+function screen(d, x0, z0, w, h) {
+  if (d.face !== 'up') return;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let c = '#171B23';
+    const lvl = Math.ceil((i + 1) / w * h); // bar height rising to the right
+    if (h - j <= lvl) c = d.S.bound ? '#5371C6' : '#282C37';
+    d.top(x0 + i, z0 + j, c);
+  }
+}
+function led(d, x, z) { d.top(x, z, d.S.bound ? '#FD0000' : '#460000'); }
+function ring(d, cx, cz) { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) d.top(cx + a, cz + b, '#2B2B2B'); }
+function pips(d, xs, z, c = '#C87456') { xs.forEach(x => d.top(x, z, c)); }
+function capDot(d) { if (d.face === 'up') d.px(1, 1, '#EEE4CE'); }
+function tipTop(d) { if (d.face === 'up') { for (let i = 0; i < d.w; i++) for (let j = 0; j < d.h; j++) d.px(i, j, '#F7CB6C'); } else d.px(0, 0, '#F7CB6C'); }
+
+// ---------------------------------------------------------------- the three proposals
+const VARIANTS = [
+  {
+    id: 'A', name: 'Field Pad', tag: 'Gamepad compacto',
+    concept: `<p>Um gamepad baixo e largo em grafite, com as duas pegas de andesito projetadas para o jogador, como a câmera (grafite + andesito). A faixa RF de cobre listrado corre pela borda de trás, entre os gatilhos de ombro, repetindo a <code>coil_waist</code> do RCU. A antena telescópica sai de uma luva de cobre no canto traseiro direito, com ponta de latão como o dipolo dos óculos, e sobe quando o FPV abre.</p><p style="margin-top:6px">A tela fica no deck central: barras de sinal cobalto quando vinculado. LED vermelho ao lado.</p>`,
+    map: `<ul><li><b>Joystick</b> na pega esquerda (cabeça de cobre, anel de gimbal grafite).</li><li><b>W A S D</b> em losango na pega direita.</li><li><b>Espaço</b> e <b>Shift</b> em teclas longas no deck, dos dois lados da tela.</li><li><b>Q</b> e <b>E</b> como gatilhos de ombro na borda de trás.</li></ul><p class="muted" style="margin-top:6px">Lê como gamepad ao primeiro olhar, então o jogador entende sem tutorial.</p>`,
+    scale: `<ul><li><b>T2:</b> um segundo stick substitui o losango e o losango vai para o deck; os ombros ganham gatilhos analógicos (já há espaço atrás). A faixa RF vira latão e os pinos passam a 2.</li><li><b>T3:</b> o corpo cresce 2 unidades e uma aba de keypad desliza para fora pela frente, entre as pegas, onde hoje há o vão.</li></ul>`,
+    pros: `<p><b>Prós:</b> é exatamente a família que a proposta pede para T2 e T3 (gamepad). Silhueta forte em 16 px (U com antena). As pegas dão lugar natural para as mãos na animação.</p><p style="margin-top:6px"><b>Contras:</b> parece mais "videogame" do que "rádio"; a identidade RC depende da antena e da faixa de cobre. 18 cubos, no limite do orçamento.</p>`,
+    parts: [
+      { n: 'body', f: [2, 0, 5], t: [14, 3, 10], m: 'graphite', dec: d => pips(d, [10], 5) },
+      { n: 'grip_west', f: [1, 0, 10], t: [6, 3, 14], m: 'andesite', dec: d => ring(d, 3, 11) },
+      { n: 'grip_east', f: [10, 0, 10], t: [15, 3, 14], m: 'andesite' },
+      { n: 'deck', f: [3, 3, 6], t: [13, 4, 10], m: 'andesite', dec: d => { screen(d, 6, 6, 4, 2); led(d, 4, 7); } },
+      { n: 'rf_band', f: [4, 1, 4], t: [12, 2, 5], m: 'copper', st: 'stripes' },
+      { n: 'btn_q', f: [2, 1, 4], t: [4, 3, 5], m: 'cream', key: 'Q', press: { off: [0, 0, .5] }, litFace: 'north' },
+      { n: 'btn_e', f: [12, 1, 4], t: [14, 3, 5], m: 'cream', key: 'E', press: { off: [0, 0, .5] }, litFace: 'north' },
+      { n: 'stick_stem', f: [3, 3, 11], t: [4, 5, 12], m: 'graphite', stick: [3.5, 3, 11.5] },
+      { n: 'stick_cap', f: [2, 5, 10], t: [5, 6, 13], m: 'copper', stick: [3.5, 3, 11.5], dec: capDot },
+      { n: 'btn_w', f: [12, 3, 10], t: [13, 4, 11], m: 'cream', key: 'W' },
+      { n: 'btn_a', f: [11, 3, 11], t: [12, 4, 12], m: 'cream', key: 'A' },
+      { n: 'btn_s', f: [12, 3, 12], t: [13, 4, 13], m: 'cream', key: 'S' },
+      { n: 'btn_d', f: [13, 3, 11], t: [14, 4, 12], m: 'cream', key: 'D' },
+      { n: 'btn_shift', f: [4, 4, 8], t: [6, 5, 9], m: 'cream', key: 'SHF' },
+      { n: 'btn_space', f: [10, 4, 8], t: [12, 5, 9], m: 'cream', key: 'SPC' },
+      { n: 'ant_sleeve', f: [11, 3, 5], t: [13, 6, 7], m: 'copper' },
+      { n: 'ant_mast', f: [11.5, 6, 5.5], t: [12.5, 12, 6.5], m: 'graphite', ant: { down: [0, -5, 0] }, clip: { ax: 1, min: 6 } },
+      { n: 'ant_tip', f: [11.5, 12, 5.5], t: [12.5, 13, 6.5], m: 'brass', ant: { down: [0, -5, 0] }, dec: tipTop },
+    ],
+  },
+  {
+    id: 'B', name: 'Transmissor', tag: 'Rádio RC de bancada', rec: true,
+    concept: `<p>A leitura mais literal de "controle remoto de aeromodelo": uma caixa de andesito com moldura dupla (a mesma tampa do RCU) e bochechas de cobre listrado nas laterais. Stick baixo à esquerda (haste curta e cabeça de cobre, como no Field Pad) e d-pad à direita.</p><p style="margin-top:6px">A antena sai de uma dobradiça de cobre no canto traseiro direito, rente às costas retas. Aberta, forma um L com as costas; em descanso, dobra para a esquerda e fica deitada paralela à traseira, 2 unidades mais curta que a largura total para não passar da borda.</p>`,
+    map: `<ul><li><b>Joystick</b> baixo à esquerda, com anel de gimbal grafite.</li><li><b>W A S D</b> como d-pad em cruz à direita, com cubo central grafite.</li><li><b>Q, Shift, Espaço, E</b> como quatro chaves de latão na borda de trás, inclinadas para o jogador em repouso e que viram para trás ao apertar, como interruptores.</li><li>Tela de sinal embaixo, ao centro; LED entre as chaves.</li></ul>`,
+    scale: `<ul><li><b>T2:</b> o d-pad desce e um segundo stick baixo ocupa a direita (rádio de modo 2); as bochechas ganham gatilhos.</li><li><b>T3:</b> o keypad entra como tampa frontal que abre para baixo, articulada como a antena.</li></ul><p class="muted" style="margin-top:6px">Com stick à esquerda e d-pad à direita, o layout já conversa com os gamepads de T2/T3 da proposta.</p>`,
+    pros: `<p><b>Prós:</b> identidade "RC" forte e próxima do RCU (mesma tampa emoldurada). A antena com dobradiça na traseira é uma animação muito legível e não tampa nada quando guardada.</p><p style="margin-top:6px"><b>Contras:</b> caixa mais alta que A e C na mão. Antena aberta vertical aumenta a altura do item em primeira pessoa.</p>`,
+    parts: [
+      { n: 'body', f: [2, 0, 4], t: [14, 4, 12], m: 'andesite', st: { up: 'framed' }, dec: d => { ring(d, 4, 7); d.top(11, 7, '#3B3B3C'); screen(d, 6, 9, 4, 2); led(d, 8, 5); pips(d, [13], 6); } },
+      { n: 'cheek_west', f: [1, 0, 5], t: [2, 4, 11], m: 'copper', st: 'stripes' },
+      { n: 'cheek_east', f: [14, 0, 5], t: [15, 4, 11], m: 'copper', st: 'stripes' },
+      { n: 'stick_stem', f: [4, 4, 7], t: [5, 6, 8], m: 'graphite', stick: [4.5, 4, 7.5] },
+      { n: 'stick_cap', f: [3, 6, 6], t: [6, 7, 9], m: 'copper', stick: [4.5, 4, 7.5], dec: capDot },
+      { n: 'btn_q', f: [3, 4, 4], t: [4, 6, 5], m: 'brass', key: 'Q', rest: { o: [3.5, 4, 4.5], ax: 'x', a: 22.5 }, press: { rot: { o: [3.5, 4, 4.5], ax: 'x', a: -45 } }, st: 'panel' },
+      { n: 'btn_shift', f: [5, 4, 4], t: [6, 6, 5], m: 'brass', key: 'SHF', rest: { o: [5.5, 4, 4.5], ax: 'x', a: 22.5 }, press: { rot: { o: [5.5, 4, 4.5], ax: 'x', a: -45 } }, st: 'panel' },
+      { n: 'btn_space', f: [10, 4, 4], t: [11, 6, 5], m: 'brass', key: 'SPC', rest: { o: [10.5, 4, 4.5], ax: 'x', a: 22.5 }, press: { rot: { o: [10.5, 4, 4.5], ax: 'x', a: -45 } }, st: 'panel' },
+      { n: 'btn_e', f: [12, 4, 4], t: [13, 6, 5], m: 'brass', key: 'E', rest: { o: [12.5, 4, 4.5], ax: 'x', a: 22.5 }, press: { rot: { o: [12.5, 4, 4.5], ax: 'x', a: -45 } }, st: 'panel' },
+      { n: 'btn_w', f: [11, 4, 6], t: [12, 5, 7], m: 'cream', key: 'W' },
+      { n: 'btn_a', f: [10, 4, 7], t: [11, 5, 8], m: 'cream', key: 'A' },
+      { n: 'btn_s', f: [11, 4, 8], t: [12, 5, 9], m: 'cream', key: 'S' },
+      { n: 'btn_d', f: [12, 4, 7], t: [13, 5, 8], m: 'cream', key: 'D' },
+      { n: 'ant_hinge', f: [13, 2, 3], t: [15, 4, 4], m: 'copper' },
+      // modelled in the rest pose (folded left along the back); the renderer swings it open around the hinge
+      { n: 'ant_mast', f: [3, 2.5, 3], t: [14, 3.5, 4], m: 'graphite', ant: { open: () => antOpen([14, 3, 3.5]) } },
+      { n: 'ant_tip', f: [2, 2.5, 3], t: [3, 3.5, 4], m: 'brass', ant: { open: () => antOpen([14, 3, 3.5]) }, dec: tipTop },
+    ],
+  },
+  {
+    id: 'C', name: 'Elo', tag: 'Laje irmã do RCU',
+    concept: `<p>O controle como um "RCU de bolso": as mesmas três camadas (base de andesito, bobina de cobre recuada, coroa de andesito emoldurada), o mesmo domo de status vermelho e os mesmos dois dipolos, aqui recolhidos na coroa e subindo no FPV. Joystick à esquerda e um teclado 4×2 à direita.</p><p style="margin-top:6px">Quem conhece o RCU reconhece o par na hora.</p>`,
+    map: `<ul><li><b>Joystick</b> à esquerda, cabeça de cobre.</li><li>Teclado 4×2 na mesma posição do teclado do PC: <b>Q W E Shift</b> em cima, <b>A S D Espaço</b> embaixo.</li><li>Domo vermelho no lugar do LED.</li></ul><p class="muted" style="margin-top:6px">Importar do Linked Controller cai nas mesmas teclas sem pensar (C11).</p>`,
+    scale: `<ul><li><b>T2:</b> a laje alonga, o teclado vira um segundo stick + 4 teclas e os dipolos ganham pontas de latão maiores.</li><li><b>T3:</b> o keypad de 40 teclas é uma segunda laje que desliza de baixo da primeira, com a bobina aparecendo entre as duas.</li></ul>`,
+    pros: `<p><b>Prós:</b> o mais coerente com a família e o mais barato (16 cubos). O teclado em grade casa com importar de Typewriter e Linked Controller. Ótimo como ícone.</p><p style="margin-top:6px"><b>Contras:</b> como objeto de mão é uma "telha"; sem pegas, a animação de segurar com duas mãos fica menos natural. Pode ser confundido com um RCU pequeno de longe.</p>`,
+    parts: [
+      { n: 'base', f: [1, 0, 4], t: [15, 1, 13], m: 'andesite' },
+      { n: 'coil', f: [2, 1, 5], t: [14, 2, 12], m: 'copper', st: 'stripes' },
+      { n: 'crown', f: [1, 2, 4], t: [15, 4, 13], m: 'andesite', st: { up: 'framed' }, dec: d => { screen(d, 5, 6, 6, 2); ring(d, 4, 9); pips(d, [4], 5); } },
+      { n: 'status_dome', f: [7, 4, 4.5], t: [9, 5, 5.5], led: true, st: 'cap' },
+      { n: 'ant_dipole_west', f: [2, 4, 5], t: [3, 9, 6], m: 'copper', ant: { down: [0, -4, 0] }, clip: { ax: 1, min: 4 }, dec: tipTop },
+      { n: 'ant_dipole_east', f: [13, 4, 5], t: [14, 9, 6], m: 'copper', ant: { down: [0, -4, 0] }, clip: { ax: 1, min: 4 }, dec: tipTop },
+      { n: 'stick_stem', f: [4, 4, 9], t: [5, 6, 10], m: 'graphite', stick: [4.5, 4, 9.5] },
+      { n: 'stick_cap', f: [3, 6, 8], t: [6, 7, 11], m: 'copper', stick: [4.5, 4, 9.5], dec: capDot },
+      { n: 'btn_q', f: [7, 4, 9], t: [8, 5, 10], m: 'cream', key: 'Q' },
+      { n: 'btn_w', f: [9, 4, 9], t: [10, 5, 10], m: 'cream', key: 'W' },
+      { n: 'btn_e', f: [11, 4, 9], t: [12, 5, 10], m: 'cream', key: 'E' },
+      { n: 'btn_shift', f: [13, 4, 9], t: [14, 5, 10], m: 'cream', key: 'SHF' },
+      { n: 'btn_a', f: [7, 4, 11], t: [8, 5, 12], m: 'cream', key: 'A' },
+      { n: 'btn_s', f: [9, 4, 11], t: [10, 5, 12], m: 'cream', key: 'S' },
+      { n: 'btn_d', f: [11, 4, 11], t: [12, 5, 12], m: 'cream', key: 'D' },
+      { n: 'btn_space', f: [13, 4, 11], t: [14, 5, 12], m: 'cream', key: 'SPC' },
+    ],
+  },
+];
+const CENTER = [8, 3.5, 8.5];
+
+// ---------------------------------------------------------------- state
+const S = { bound: true, fpv: true, pressed: new Set(), stick: [0, 0], target: [0, 0] };
+// B: open antenna either straight up (L seen from behind) or straight back (L seen from above)
+let antMode = 'up';
+const antOpen = o => antMode === 'up' ? { o, ax: 'z', a: -90 } : { o, ax: 'y', a: -90 };
+let sel = 0, box = false, showUV = true;
+const ANG = { front: [-.62, .62], fp: [0, .95], top: [0, 1.5707], side: [-1.5707, .3], back: [Math.PI - .6, .5] };
+const cam = { yaw: ANG.front[0], pitch: ANG.front[1], center: CENTER, scale: 22 };
+
+const $ = id => document.getElementById(id);
+function sizeCanvas(cv) { const w = Math.max(200, Math.round(cv.clientWidth)); if (cv.width !== w) cv.width = w; }
+
+// ---------------------------------------------------------------- tab 1
+const built = () => VARIANTS.map(V => buildVariant(V, S));
+let cache = null;
+function rebuild() { cache = built(); }
+
+function drawCards() {
+  cache.forEach((b, i) => {
+    const cv = $('mini-' + i); sizeCanvas(cv);
+    const items = [{ els: b.els, tex: b.tex }];
+    render(cv, items, fitCam(items, cam, cv.width, cv.height, .9), { bg: '#161a1f', box });
+  });
+}
+function drawMain() {
+  const V = VARIANTS[sel], b = cache[sel], cv = $('cv-main'); sizeCanvas(cv);
+  render(cv, [{ els: b.els, tex: b.tex }], cam, { bg: '#161a1f', box });
+}
+function drawSide() {
+  const V = VARIANTS[sel], b = cache[sel];
+  // atlas
+  const ac = $('cv-atlas'), x = ac.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 256, 256);
+  x.drawImage(b.tex.toCanvas(), 0, 0, 256, 256);
+  if (showUV) { x.strokeStyle = 'rgba(227,130,108,.55)'; x.lineWidth = 1; for (const r of b.atlas.rects) x.strokeRect(r.x * 4 + .5, r.y * 4 + .5, r.w * 4 - 1, r.h * 4 - 1); }
+  $('v-atlas').textContent = `${b.atlas.used} / 4096 px · ${Math.round(b.atlas.used / 40.96)}%${b.atlas.overflow ? ' · ESTOURO' : ''}`;
+  // slots (GUI transform: rotation [30,225,0])
+  const gui = { yaw: -Math.PI / 4 * 1, pitch: Math.PI / 6, center: CENTER };
+  [1, 2, 3].forEach(g => {
+    const cv = $('slot-' + g), px = 16 * g; cv.width = px; cv.height = px;
+    const items = [{ els: b.els, tex: b.tex }];
+    render(cv, items, fitCam(items, { ...gui, yaw: -.75 }, px, px, .98), {});
+  });
+}
+function drawText() {
+  const V = VARIANTS[sel];
+  $('v-title').innerHTML = `Proposta ${V.id} · ${V.name} <span class="muted" style="font-weight:400">— ${V.tag}</span>` + (V.rec ? ' <span class="rec">padrão escolhido</span>' : '');
+  $('v-id').textContent = `create_rc:basic_controller (id provisório) · proposta ${V.id}`;
+  $('v-count').textContent = `${V.parts.length} cubos`;
+  $('v-concept').innerHTML = V.concept; $('v-map').innerHTML = V.map; $('v-scale').innerHTML = V.scale; $('v-proscons').innerHTML = V.pros;
+  document.querySelectorAll('.vcard').forEach((c, i) => c.classList.toggle('sel', i === sel));
+}
+function drawAll() { rebuild(); drawCards(); drawMain(); drawSide(); if (activeTab === 'family') drawFamily(); if (activeTab === 'hud') drawHud(); }
+
+function initCards() {
+  $('vcards').innerHTML = VARIANTS.map((V, i) => `
+    <div class="card vcard" data-i="${i}">
+      <div class="row between"><div><h2>${V.id} · ${V.name}</h2><p class="xs muted">${V.tag}</p></div>${V.rec ? '<span class="rec">padrão escolhido</span>' : ''}</div>
+      <canvas id="mini-${i}" class="vp" height="200"></canvas>
+      <p class="xs muted mono">${V.parts.length} cubos</p>
+    </div>`).join('');
+  document.querySelectorAll('.vcard').forEach(c => c.onclick = () => { sel = +c.dataset.i; drawText(); drawMain(); drawSide(); syncPickers(); });
+  $('slots').innerHTML = [1, 2, 3].map(g => `<div style="text-align:center"><span class="slot" style="padding:${g}px;border-width:${g}px"><canvas id="slot-${g}" class="pix" style="display:block;width:${16 * g}px;height:${16 * g}px"></canvas></span><div class="xs muted mono">GUI ${g}×</div></div>`).join('');
+}
+
+function orbit(cv, c, redraw) {
+  let d = null;
+  cv.addEventListener('pointerdown', e => { d = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!d) return; c.yaw += (e.clientX - d[0]) * .012; c.pitch = Math.max(-1.55, Math.min(1.5707, c.pitch + (e.clientY - d[1]) * .012)); d = [e.clientX, e.clientY]; redraw(); });
+  cv.addEventListener('pointerup', () => d = null);
+}
+
+// ---------------------------------------------------------------- tab 2: family
+let REFS = null, famSel = 0;
+const famCam = { yaw: -.55, pitch: .5, center: [0, 0, 0], scale: 10 };
+async function loadRefs() {
+  const L = async s => texFromImage(await loadImg(s));
+  REFS = {
+    rcu: [await L(REF.rcu.tex), await L(REF.rcu.tex2)], cam: [await L(REF.cam.tex), await L(REF.cam.tex2)], gog: [await L(REF.gog.tex), await L(REF.gog.tex2)],
+  };
+}
+function famItems() {
+  const on = $('fam-active').checked ? 1 : 0;
+  const mk = (r, k, pos) => ({ els: (on ? REF[k].el2 : REF[k].el).map(e => ({ f: e.f, t: e.t, x: e.x })), tex: REFS[k][on], pos });
+  const b = cache[famSel];
+  return [mk(null, 'rcu', [0, 0, 0]), mk(null, 'cam', [22, 0, 0]), mk(null, 'gog', [44, -4, 0]), { els: b.els, tex: b.tex, pos: [64, 0, 0] }];
+}
+function drawFamily() {
+  if (!REFS) return;
+  const cv = $('cv-family'); sizeCanvas(cv);
+  const items = famItems();
+  if (!famCam._fit) { const f = fitCam(items, famCam, cv.width, cv.height, .9); Object.assign(famCam, { scale: f.scale, ox: f.ox, oy: f.oy, _fit: true }); }
+  render(cv, items, famCam, { bg: '#161a1f', box: $('fam-box').checked });
+}
+
+// ---------------------------------------------------------------- tab 3: HUD
+let hudAng = 'tilt', hudScale = 7, hudSel = 0;
+function drawHud() {
+  const cv = $('cv-hud'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+  // mock FPV frame
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6f9fd8'); g.addColorStop(.55, '#a9c8e8'); g.addColorStop(.551, '#5d8a3f'); g.addColorStop(1, '#3f6129');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#4b7433'; for (let i = 0; i < 12; i++) { const bx = (i * 97) % W, bw = 60 + (i * 37) % 90, bh = 14 + (i * 13) % 30; x.fillRect(bx, H * .55 - bh, bw, bh); }
+  x.fillStyle = '#8a8f8a'; x.fillRect(W * .62, H * .38, 90, H * .17); x.fillStyle = '#6b706b'; x.fillRect(W * .62, H * .38, 90, 8);
+  // telemetry
+  x.font = '600 13px ui-monospace,Consolas,monospace'; x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(12, 12, 210, 28);
+  x.fillStyle = '#ECE6D8'; x.fillText('CAM 1/3 · FPV', 22, 31);
+  for (let i = 0; i < 4; i++) { x.fillStyle = i < 3 ? '#5371C6' : 'rgba(255,255,255,.25)'; x.fillRect(150 + i * 12, 30 - (i + 1) * 4, 8, (i + 1) * 4); }
+  x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 120, 12, 108, 28); x.fillStyle = '#ECE6D8'; x.fillText('42 ms', W - 104, 31);
+  x.strokeStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.moveTo(W / 2 - 8, H / 2); x.lineTo(W / 2 + 8, H / 2); x.moveTo(W / 2, H / 2 - 8); x.lineTo(W / 2, H / 2 + 8); x.stroke();
+  // controller widget
+  const b = cache[hudSel], items = [{ els: b.els, tex: b.tex }];
+  const hc = { yaw: 0, pitch: hudAng === 'top' ? 1.5707 : 1.0, center: CENTER, scale: hudScale };
+  const off = document.createElement('canvas'); off.width = Math.round(16 * hudScale * 1.25); off.height = Math.round(16 * hudScale * (hudAng === 'top' ? 1 : 1.05));
+  render(off, items, fitCam(items, hc, off.width, off.height, .92), {});
+  const pw = Math.max(off.width + 20, 170), ph = off.height + 44, px = 14, py = H - ph - 14;
+  x.fillStyle = 'rgba(20,23,27,.62)'; x.fillRect(px, py, pw, ph); x.strokeStyle = 'rgba(200,116,86,.7)'; x.strokeRect(px + .5, py + .5, pw - 1, ph - 1);
+  x.imageSmoothingEnabled = false; x.drawImage(off, px + (pw - off.width) / 2, py + 8);
+  x.font = '600 11px ui-monospace,Consolas,monospace'; x.fillStyle = '#E3826C';
+  x.fillText(`T1 · ${VARIANTS[hudSel].name}`, px + 10, py + ph - 24);
+  const keys = [...S.pressed].join(' ') + (S.target[0] || S.target[1] ? `  stick ${S.target[0]},${S.target[1]}` : '');
+  x.fillStyle = '#9aa1a8'; x.fillText(keys || '—', px + 10, py + ph - 9);
+}
+
+// ---------------------------------------------------------------- input
+const KEYMAP = { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D', Space: 'SPC', ShiftLeft: 'SHF', ShiftRight: 'SHF', KeyQ: 'Q', KeyE: 'E' };
+const ARROWS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+const arrowsHeld = new Set();
+function updTarget() { let a = 0, b = 0; arrowsHeld.forEach(k => { a += ARROWS[k][0]; b += ARROWS[k][1]; }); S.target = [Math.max(-1, Math.min(1, a)), Math.max(-1, Math.min(1, b))]; kick(); }
+function press(k, on) { const had = S.pressed.has(k); on ? S.pressed.add(k) : S.pressed.delete(k); if (had !== on) { syncKeycaps(); drawLive(); } }
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+  if (KEYMAP[e.code]) { press(KEYMAP[e.code], true); e.preventDefault(); }
+  if (ARROWS[e.code]) { arrowsHeld.add(e.code); updTarget(); e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code]) press(KEYMAP[e.code], false); if (ARROWS[e.code]) { arrowsHeld.delete(e.code); updTarget(); } });
+addEventListener('blur', () => { S.pressed.clear(); arrowsHeld.clear(); updTarget(); syncKeycaps(); drawLive(); });
+let raf = 0;
+function kick() { if (!raf) raf = requestAnimationFrame(step); }
+function step() {
+  raf = 0; let moving = false;
+  for (let i = 0; i < 2; i++) { const d = S.target[i] - S.stick[i]; if (Math.abs(d) > .01) { S.stick[i] += d * .35; moving = true; } else S.stick[i] = S.target[i]; }
+  drawLive(); if (moving) kick();
+}
+function drawLive() { rebuild(); if (activeTab === 'ctrl') { drawMain(); drawCards(); drawSide(); } else if (activeTab === 'hud') drawHud(); else if (activeTab === 'family') drawFamily(); }
+const KEYS = [['W', 'W'], ['A', 'A'], ['S', 'S'], ['D', 'D'], ['SPC', 'Espaço'], ['SHF', 'Shift'], ['Q', 'Q'], ['E', 'E']];
+function initKeycaps() {
+  $('hud-keys').innerHTML = '<span class="muted" style="margin-right:4px">Teclas:</span>' + KEYS.map(([k, l]) => `<span class="keycap" data-k="${k}">${l}</span>`).join('') +
+    '<span class="muted" style="margin:0 4px 0 12px">Stick:</span>' + Object.keys(ARROWS).map(a => `<span class="keycap" data-a="${a}">${{ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[a]}</span>`).join('');
+  document.querySelectorAll('#hud-keys .keycap').forEach(el => {
+    const down = e => { e.preventDefault(); if (el.dataset.k) press(el.dataset.k, true); else { arrowsHeld.add(el.dataset.a); updTarget(); } };
+    const up = () => { if (el.dataset.k) press(el.dataset.k, false); else { arrowsHeld.delete(el.dataset.a); updTarget(); } };
+    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up);
+  });
+}
+function syncKeycaps() { document.querySelectorAll('#hud-keys .keycap[data-k]').forEach(el => el.classList.toggle('on', S.pressed.has(el.dataset.k))); }
+
+// ---------------------------------------------------------------- pickers
+function picker(id, get, set) {
+  $(id).innerHTML = VARIANTS.map((V, i) => `<button class="btn" data-i="${i}">${V.id} · ${V.name}</button>`).join('');
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => { set(+b.dataset.i); syncPickers(); drawLive(); });
+}
+function syncPickers() { [['fam-pick', famSel], ['hud-pick', hudSel]].forEach(([id, v]) => $(id).querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === v))); }
+
+// ---------------------------------------------------------------- tab 4: ramps
+const RAMPS = [
+  ['Grafite (slate)', ['#2B2B2B', '#353535', '#3B3B3C', '#464647', '#4E4E50'], 'corpo de peças de mão, câmera, óculos'],
+  ['Andesito', ['#505351', '#60635F', '#707570', '#8F9691', '#A8B3AB'], 'chassis, pegas, tampas emolduradas'],
+  ['Cobre RF', ['#6B3422', '#904931', '#B26247', '#C87456', '#E3826C'], 'bobina, colar, antena, cabeça do stick'],
+  ['Latão (pontas)', ['#9E6947', '#BF8E55', '#E4B763', '#F7CB6C'], 'ponta de antena e dipolo, chaves'],
+  ['Creme (teclas)', ['#949188', '#D4C2A4', '#EEE4CE', '#F9F2DE'], 'teclas e marcações'],
+  ['Redstone (estado)', ['#460000', '#592424', '#AE0000', '#CD0000', '#FD0000'], 'apagado → aceso; não sombreado'],
+  ['Óptica / tela', ['#171B23', '#20232A', '#282C37', '#5059AB', '#5371C6'], 'vidro, lente e barras de sinal'],
+];
+function initRamps() {
+  $('ramps').innerHTML = RAMPS.map(([n, cs, use]) => `<div><div class="row between xs"><b>${n}</b><span class="muted">${use}</span></div><div class="ramp" style="margin-top:3px">${cs.map(c => `<span style="background:${c}" title="${c}"></span>`).join('')}</div><div class="row mono muted" style="gap:0;font-size:10px">${cs.map(c => `<span style="flex:1">${c}</span>`).join('')}</div></div>`).join('');
+}
+
+// ---------------------------------------------------------------- export
+function exportJson() {
+  const V = VARIANTS[sel], b = buildVariant(V, { bound: false, fpv: false, pressed: new Set(), stick: [0, 0] });
+  const id = 'basic_controller';
+  const r4 = v => Math.round(v * 1000) / 1000;
+  const model = {
+    credit: `Create: RC studio · proposta ${V.id} (${V.name}) · rascunho`,
+    parent: 'minecraft:block/block', texture_size: [64, 64],
+    textures: { 0: `create_rc:item/${id}`, particle: `create_rc:item/${id}` },
+    elements: V.parts.map((p, i) => ({ name: p.n, from: p.f.map(r4), to: p.t.map(r4), ...(p.rest ? { rotation: { angle: p.rest.a, axis: p.rest.ax, origin: p.rest.o } } : {}), faces: Object.fromEntries(Object.entries(b.els[i].x).map(([k, uv]) => [k, { uv: uv.map(r4), texture: '#0' }])) })),
+    display: { gui: { rotation: [30, 225, 0], scale: [0.7, 0.7, 0.7] }, ground: { translation: [0, 2, 0], scale: [0.4, 0.4, 0.4] }, fixed: { rotation: [-90, 0, 0], scale: [0.6, 0.6, 0.6] } },
+  };
+  download(`${id}_${V.id}.json`, new Blob([JSON.stringify(model, null, 2)], { type: 'application/json' }));
+}
+function exportPng() {
+  const V = VARIANTS[sel];
+  ['', '_bound'].forEach(suf => {
+    const b = buildVariant(V, { bound: !!suf, fpv: false, pressed: new Set(), stick: [0, 0] });
+    b.tex.toCanvas().toBlob(bl => download(`basic_controller${suf}_${V.id}.png`, bl));
+  });
+}
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+
+// ---------------------------------------------------------------- tabs & wiring
+let activeTab = 'ctrl';
+function setTab(t) {
+  activeTab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + t));
+  if (t === 'ctrl') { drawCards(); drawMain(); drawSide(); }
+  if (t === 'family') { famCam._fit = false; drawFamily(); }
+  if (t === 'hud') drawHud();
+}
+function setAng(k) { cam.yaw = ANG[k][0]; cam.pitch = ANG[k][1]; document.querySelectorAll('.ang').forEach(b => b.classList.toggle('on', b.dataset.ang === k)); drawCards(); drawMain(); }
+
+(async function init() {
+  initCards(); initKeycaps(); initRamps();
+  picker('fam-pick', () => famSel, i => famSel = i); picker('hud-pick', () => hudSel, i => hudSel = i); syncPickers();
+  rebuild(); drawText(); setAng('front'); drawSide();
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  document.querySelectorAll('.ang').forEach(b => b.onclick = () => setAng(b.dataset.ang));
+  $('zoom').oninput = e => { cam.scale = +e.target.value; $('zoom-v').textContent = cam.scale + 'px/u'; drawMain(); };
+  $('st-bound').onchange = e => { S.bound = e.target.checked; drawAll(); };
+  $('st-fpv').onchange = e => { S.fpv = e.target.checked; drawAll(); };
+  $('st-ant').onchange = e => { antMode = e.target.value; drawAll(); };
+  $('st-box').onchange = e => { box = e.target.checked; drawCards(); drawMain(); };
+  $('st-uv').onchange = e => { showUV = e.target.checked; drawSide(); };
+  $('fam-active').onchange = drawFamily; $('fam-box').onchange = drawFamily;
+  document.querySelectorAll('.hudang').forEach(b => b.onclick = () => { hudAng = b.dataset.h; document.querySelectorAll('.hudang').forEach(x => x.classList.toggle('on', x === b)); drawHud(); });
+  document.querySelectorAll('.hudsz').forEach(b => b.onclick = () => { hudScale = +b.dataset.s; document.querySelectorAll('.hudsz').forEach(x => x.classList.toggle('on', x === b)); drawHud(); });
+  $('dl-json').onclick = exportJson; $('dl-png').onclick = exportPng;
+  orbit($('cv-main'), cam, () => { drawMain(); drawCards(); });
+  orbit($('cv-family'), famCam, drawFamily);
+  addEventListener('resize', () => { famCam._fit = false; setTab(activeTab); });
+  await loadRefs(); if (activeTab === 'family') drawFamily();
+})();
+</script>
+</body>
+</html>

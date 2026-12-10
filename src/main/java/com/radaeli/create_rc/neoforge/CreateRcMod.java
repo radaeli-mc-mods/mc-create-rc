@@ -23,6 +23,8 @@ import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.registry.ModSounds;
 import com.radaeli.create_rc.session.SessionRegistry;
+import com.radaeli.create_rc.transmitter.TransmitterPoseService;
+import com.radaeli.create_rc.transmitter.net.TransmitterNetworking;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -50,6 +52,7 @@ public final class CreateRcMod {
         modBus.addListener(PilotNetworking::register);
         modBus.addListener(FpvNetworking::register);
         modBus.addListener(RcuAccessNetworking::register);
+        modBus.addListener(TransmitterNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
         // Before the sessions are checked, so that a camera moved this tick is already where it went.
         NeoForge.EVENT_BUS.addListener(CameraRegistry::onServerTickPost);
@@ -60,6 +63,9 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(GogglesPoseService::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(GogglesPoseService::onStartTracking);
         NeoForge.EVENT_BUS.addListener(GogglesPoseService::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(TransmitterPoseService::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(TransmitterPoseService::onStartTracking);
+        NeoForge.EVENT_BUS.addListener(TransmitterPoseService::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(FpvService::onContainerOpen);
         NeoForge.EVENT_BUS.addListener(RemoteReach::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onServerStopping);
@@ -93,6 +99,7 @@ public final class CreateRcMod {
             event.accept(ModContent.REMOTE_CONTROL_UNIT_ITEM);
             event.accept(ModContent.FPV_CAMERA_ITEM);
             event.accept(ModContent.FPV_GOGGLES);
+            event.accept(ModContent.INTERMEDIATE_CONTROLLER);
         }
     }
 
@@ -103,6 +110,7 @@ public final class CreateRcMod {
         LoadingService.onServerStopping(event.getServer());
         FpvService.onServerStopping(event.getServer());
         GogglesPoseService.onServerStopping();
+        TransmitterPoseService.onServerStopping();
         CameraRegistry.onServerStopping();
         RemoteReach.onServerStopping();
     }
