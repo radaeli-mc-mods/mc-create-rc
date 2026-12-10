@@ -2,6 +2,7 @@ package com.radaeli.create_rc.client.transmitter;
 
 import com.radaeli.create_rc.transmitter.StickInput;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
+import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.Transmitters;
 import com.radaeli.create_rc.transmitter.net.TransmitterPayloads;
 import net.minecraft.Util;
@@ -36,12 +37,15 @@ public final class TransmitterPoses {
         private final TransmitterMotion motion;
         private final long start;
         private final boolean rightHand;
+        /** The tier worn, which shapes the motion; the equipment of other players may arrive after the motion. */
+        private TransmitterTier tier;
         private int soundsPlayed;
 
-        private Entry(TransmitterMotion motion, long start, boolean rightHand) {
+        private Entry(TransmitterMotion motion, long start, boolean rightHand, @Nullable TransmitterTier tier) {
             this.motion = motion;
             this.start = start;
             this.rightHand = rightHand;
+            this.tier = tier == null ? TransmitterTier.INTERMEDIATE : tier;
         }
 
         private float ticks(long now) {
@@ -49,7 +53,7 @@ public final class TransmitterPoses {
         }
 
         private boolean moving(long now) {
-            return motion.animated() && ticks(now) < motion.length();
+            return motion.animated() && ticks(now) < motion.length(tier);
         }
     }
 
@@ -79,7 +83,7 @@ public final class TransmitterPoses {
     /** The pose of {@code player}'s transmitter now; hanging when nothing moves it. */
     public static TransmitterMotion.Frame frame(UUID player) {
         Entry entry = ENTRIES.get(player);
-        return entry == null ? TransmitterMotion.Frame.HANGING : entry.motion.sample(entry.ticks(Util.getMillis()));
+        return entry == null ? TransmitterMotion.Frame.HANGING : entry.motion.sample(entry.tier, entry.ticks(Util.getMillis()));
     }
 
     /** For {@link TransmitterMotion#EQUIP}, whether the right hand brings the transmitter to the chest. */
@@ -141,7 +145,8 @@ public final class TransmitterPoses {
             return;
         }
         boolean up = entry == null || !entry.motion.endsActive();
-        ENTRIES.put(id, new Entry(up ? TransmitterMotion.ACTIVATE : TransmitterMotion.DEACTIVATE, now, true));
+        ENTRIES.put(id, new Entry(up ? TransmitterMotion.ACTIVATE : TransmitterMotion.DEACTIVATE, now, true,
+                Transmitters.wornTier(player)));
         if (!up) {
             ownSticks(StickInput.CENTRED);
         }
@@ -189,7 +194,7 @@ public final class TransmitterPoses {
                 return;
             }
         }
-        ENTRIES.put(id, new Entry(motion, now, rightHand));
+        ENTRIES.put(id, new Entry(motion, now, rightHand, player == null ? null : Transmitters.wornTier(player)));
     }
 
     static void setSticks(UUID id, byte state) {
@@ -209,10 +214,14 @@ public final class TransmitterPoses {
             Map.Entry<UUID, Entry> next = iterator.next();
             Entry entry = next.getValue();
             Player player = level == null ? null : level.getPlayerByUUID(next.getKey());
-            float[] ticks = entry.motion.soundTicks();
-            while (entry.soundsPlayed < ticks.length && entry.ticks(now) >= ticks[entry.soundsPlayed]) {
+            TransmitterTier worn = player == null ? null : Transmitters.wornTier(player);
+            if (worn != null && entry.soundsPlayed == 0 && entry.ticks(now) < 1F) {
+                entry.tier = worn;
+            }
+            TransmitterMotion.Cue[] cues = entry.motion.cues(entry.tier);
+            while (entry.soundsPlayed < cues.length && entry.ticks(now) >= cues[entry.soundsPlayed].tick()) {
                 if (player != null) {
-                    sound(level, player, entry.motion, entry.soundsPlayed);
+                    sound(level, player, cues[entry.soundsPlayed].sound());
                 }
                 entry.soundsPlayed++;
             }
@@ -225,20 +234,44 @@ public final class TransmitterPoses {
         STICKS.keySet().removeIf(id -> !ENTRIES.containsKey(id));
     }
 
-    private static void sound(ClientLevel level, Player player, TransmitterMotion motion, int index) {
+    private static void sound(ClientLevel level, Player player, TransmitterMotion.Sound cue) {
         SoundEvent sound;
         float pitch;
-        float volume = 0.4F;
-        if (motion == TransmitterMotion.EQUIP) {
-            sound = index == 0 ? SoundEvents.ARMOR_EQUIP_LEATHER.value() : SoundEvents.ARMOR_EQUIP_CHAIN.value();
-            pitch = index == 0 ? 1.2F : 1.4F;
-        } else if (motion == TransmitterMotion.ACTIVATE || index == 0) {
-            sound = SoundEvents.CHAIN_PLACE;
-            pitch = motion == TransmitterMotion.ACTIVATE ? 1.9F : 1.6F;
-            volume = 0.3F;
-        } else {
-            sound = SoundEvents.ARMOR_EQUIP_CHAIN.value();
-            pitch = 1.5F;
+        float volume = 0.3F;
+        switch (cue) {
+            case STRAP_ON -> {
+                sound = SoundEvents.ARMOR_EQUIP_LEATHER.value();
+                pitch = 1.2F;
+                volume = 0.4F;
+            }
+            case LANDED -> {
+                sound = SoundEvents.ARMOR_EQUIP_CHAIN.value();
+                pitch = 1.4F;
+                volume = 0.4F;
+            }
+            case ANTENNA_OUT -> {
+                sound = SoundEvents.CHAIN_PLACE;
+                pitch = 1.9F;
+            }
+            case ANTENNA_IN -> {
+                sound = SoundEvents.CHAIN_PLACE;
+                pitch = 1.6F;
+            }
+            case KEYPAD_OPEN -> {
+                sound = SoundEvents.IRON_TRAPDOOR_OPEN;
+                pitch = 1.8F;
+                volume = 0.25F;
+            }
+            case KEYPAD_CLOSED -> {
+                sound = SoundEvents.IRON_TRAPDOOR_CLOSE;
+                pitch = 1.8F;
+                volume = 0.25F;
+            }
+            default -> {
+                sound = SoundEvents.ARMOR_EQUIP_CHAIN.value();
+                pitch = 1.5F;
+                volume = 0.4F;
+            }
         }
         level.playLocalSound(player.getX(), player.getY() + 1.1, player.getZ(), sound, SoundSource.PLAYERS, volume, pitch,
                 false);

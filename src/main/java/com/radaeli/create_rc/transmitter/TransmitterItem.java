@@ -20,7 +20,7 @@ import net.minecraft.world.level.Level;
  * <p>Using it from the hand puts it on, with the strap animation: the chestplate slot when it is free, otherwise a
  * free Curios body slot, otherwise it swaps with the chestplate like any armour. Held, it hangs from the hand by its
  * side exactly as the first frame of that animation has it (display transforms from
- * blockbench/transmitter-t2/held-display.mjs, {@link TransmitterRig#inHand}).
+ * blockbench/transmitter-held-display.mjs, {@link TransmitterRig#inHand}).
  */
 public final class TransmitterItem extends Item implements Equipable {
     private final TransmitterTier tier;

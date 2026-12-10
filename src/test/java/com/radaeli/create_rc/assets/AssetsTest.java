@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.assets;
 
+import com.radaeli.create_rc.transmitter.TransmitterTier;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -118,25 +119,31 @@ final class AssetsTest {
     @Test
     @SuppressWarnings("unchecked")
     void transmitterPartsKeepOneToOneTexelsAndOnlySwapTexturesWhenLit() throws IOException {
-        List<String> parts = List.of("body", "stick_l", "stick_r", "ant_section_1", "ant_section_2", "ant_section_3",
-                "ant_section_4", "ant_tip");
-        assertPngSize("textures/item/intermediate_controller.png", 64, 64);
-        assertPngSize("textures/item/intermediate_controller_bound.png", 64, 64);
         assertPngSize("textures/entity/transmitter_strap.png", 16, 16);
-        int cubes = 0;
-        for (String part : parts) {
-            String path = "models/item/intermediate_controller/" + part + ".json";
-            assertUvOneToOne(path, 64);
-            assertOnlySwapsTexture(path, "models/item/intermediate_controller/" + part + "_bound.json");
-            cubes += ((List<Object>) asObject(readJson(ASSETS.resolve(path))).get("elements")).size();
+        List<String> ids = new java.util.ArrayList<>();
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            String id = tier.modelId();
+            ids.add("create_rc:" + id);
+            assertPngSize("textures/item/" + id + ".png", 64, 64);
+            assertPngSize("textures/item/" + id + "_bound.png", 64, 64);
+            int cubes = 0;
+            for (String part : tier.shape().parts()) {
+                String path = "models/item/" + id + "/" + part + ".json";
+                assertUvOneToOne(path, 64);
+                assertOnlySwapsTexture(path, "models/item/" + id + "/" + part + "_bound.json");
+                cubes += ((List<Object>) asObject(readJson(ASSETS.resolve(path))).get("elements")).size();
+            }
+            int budget = switch (tier) {
+                case BASIC -> 18;
+                case INTERMEDIATE -> 30;
+            };
+            assertTrue(cubes <= budget, tier + " cube budget (DESIGN-CONTROLE): " + cubes);
+            assertUvOneToOne("models/item/" + id + ".json", 64);
+            Map<String, Object> inventory = asObject(readJson(ASSETS.resolve("models/item/" + id + ".json")));
+            assertEquals(cubes, ((List<Object>) inventory.get("elements")).size(), id + ": the inventory model has every cube");
         }
-        assertTrue(cubes <= 30, "T2 cube budget (DESIGN-CONTROLE): " + cubes);
-        assertUvOneToOne("models/item/intermediate_controller.json", 64);
-        Map<String, Object> inventory = asObject(readJson(ASSETS.resolve("models/item/intermediate_controller.json")));
-        assertEquals(cubes, ((List<Object>) inventory.get("elements")).size(), "the inventory model has every cube");
         Path data = Path.of("src", "main", "resources", "data");
-        assertEquals(List.of("create_rc:intermediate_controller"),
-                asObject(readJson(data.resolve("curios/tags/item/body.json"))).get("values"));
+        assertEquals(ids, asObject(readJson(data.resolve("curios/tags/item/body.json"))).get("values"));
         assertEquals(List.of("body"),
                 asObject(readJson(data.resolve("create_rc/curios/entities/transmitter.json"))).get("slots"));
     }

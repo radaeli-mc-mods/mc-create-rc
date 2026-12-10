@@ -128,7 +128,8 @@ public final class TransmitterPoseService {
 
     private static void startMotion(ServerPlayer player, TransmitterMotion motion, boolean rightHand) {
         // A tick less than the motion, so a key pressed as the client sees it end is not refused here.
-        MOVING_UNTIL.put(player.getUUID(), player.serverLevel().getGameTime() + (long) motion.length() - 1L);
+        MOVING_UNTIL.put(player.getUUID(), player.serverLevel().getGameTime()
+                + (long) motion.length(Transmitters.wornTier(player)) - 1L);
         send(player, motion, rightHand);
     }
 

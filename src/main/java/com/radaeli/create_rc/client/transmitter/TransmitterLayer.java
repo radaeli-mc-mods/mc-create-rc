@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
+import com.radaeli.create_rc.transmitter.TransmitterShape;
 import com.radaeli.create_rc.transmitter.Transmitters;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -61,7 +62,7 @@ public final class TransmitterLayer extends RenderLayer<AbstractClientPlayer, Pl
         ModelPart body = model.body;
         TransmitterRig.Placement placement = TransmitterArms.placed(id);
         if (placement == null) {
-            placement = TransmitterArms.placement(frame, model, TransmitterPoses.equipsWithRight(id),
+            placement = TransmitterArms.placement(item.tier(), frame, model, TransmitterPoses.equipsWithRight(id),
                     new float[]{body.zRot, body.yRot, body.xRot}, new float[]{body.x, body.y, body.z}, 0F);
         }
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
@@ -74,14 +75,14 @@ public final class TransmitterLayer extends RenderLayer<AbstractClientPlayer, Pl
         poseStack.mulPose(Axis.ZP.rotationDegrees(180F));
         poseStack.translate(0F, 0F, -out / 16F);
         TransmitterRenderer.draw(poseStack, buffer, light, item.tier(), TransmitterPoses.inUse(id), placement, 1F / 16F,
-                TransmitterRig.SCALE, frame.antenna(), TransmitterPoses.sticks(id));
+                TransmitterRig.SCALE, frame, TransmitterPoses.sticks(id));
 
         poseStack.scale(1F / 16F, 1F / 16F, 1F / 16F);
-        TransmitterRenderer.strap(poseStack, buffer, light, 1F, strap(frame, placement, model, id, out));
+        TransmitterRenderer.strap(poseStack, buffer, light, 1F, strap(item.tier().shape(), frame, placement, model, id, out));
         poseStack.popPose();
     }
 
-    private static TransmitterRenderer.Strap strap(TransmitterMotion.Frame frame, TransmitterRig.Placement placement,
+    private static TransmitterRenderer.Strap strap(TransmitterShape shape, TransmitterMotion.Frame frame, TransmitterRig.Placement placement,
                                                    PlayerModel<AbstractClientPlayer> model, UUID id, float out) {
         float[] front = {0F, 0F, -1F};
         float[] up = {0F, 1F, 0F};
@@ -108,7 +109,7 @@ public final class TransmitterLayer extends RenderLayer<AbstractClientPlayer, Pl
                 float[] held = {hand[0] + spread, hand[1], hand[2]};
                 anchor = lerp(held, chest, on);
             }
-            float[] hook = TransmitterRig.modelToSpace(placement, TransmitterRig.hook(right), TransmitterRig.SCALE);
+            float[] hook = TransmitterRig.modelToSpace(placement, shape.hook(right), TransmitterRig.SCALE);
             TransmitterRenderer.strapEnd(strap, hook, anchor, front, 1F);
             if (on > 0.5F) {
                 // The padded part over the shoulder, from the chest round to the back.

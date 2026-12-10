@@ -7,6 +7,7 @@ import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.fpv.goggles.GogglesRig;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
+import com.radaeli.create_rc.transmitter.TransmitterShape;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.Transmitters;
 import net.minecraft.client.Minecraft;
@@ -92,17 +93,19 @@ public final class TransmitterArms {
             return;
         }
         UUID id = player.getUUID();
-        if (Transmitters.wornTier(player) == null) {
+        TransmitterTier tier = Transmitters.wornTier(player);
+        if (tier == null) {
             PLACED.remove(id);
             return;
         }
+        TransmitterShape shape = tier.shape();
         TransmitterMotion.Frame frame = TransmitterPoses.frame(id);
         float[] bodyRotation = {model.body.zRot, model.body.yRot, model.body.xRot};
         float[] bodyPivot = {model.body.x, model.body.y, model.body.z};
         boolean equipRight = TransmitterPoses.equipsWithRight(id);
         float walk = (float) Math.sin(limbSwing * 0.6662F) * Math.min(limbSwingAmount, 1F) * 7F
                 * (1F - frame.lift()) * (1F - frame.carry());
-        TransmitterRig.Placement placement = placement(frame, model, equipRight, bodyRotation, bodyPivot, walk);
+        TransmitterRig.Placement placement = placement(tier, frame, model, equipRight, bodyRotation, bodyPivot, walk);
         PLACED.put(id, placement);
         if (frame.bow() > 0F) {
             // Bowed to let the strap over the head, tilted away from the hand that takes it (zRot > 0 turns the top
@@ -117,18 +120,17 @@ public final class TransmitterArms {
         }
         float[] sticks = TransmitterPoses.sticks(id);
 
-        poseArm(model.leftArm, frame.left(), root(placement, TransmitterRig.grip(false, sticks[0], sticks[1]),
-                bodyRotation, bodyPivot));
+        if (frame.left() > MIN_REACH) {
+            poseArm(model.leftArm, frame.left(), root(placement, TransmitterRig.handTarget(shape, false, frame, sticks),
+                    bodyRotation, bodyPivot));
+        }
         if (frame.right() > MIN_REACH) {
-            float[] tip = TransmitterRig.modelToSpace(placement, TransmitterRig.antennaTip(frame.antenna()), TransmitterRig.SCALE);
-            float[] grip = TransmitterRig.modelToSpace(placement, TransmitterRig.grip(true, sticks[2], sticks[3]),
-                    TransmitterRig.SCALE);
-            poseArm(model.rightArm, frame.right(), TransmitterRig.rigToRoot(lerp(tip, grip, frame.rightOnStick()),
+            poseArm(model.rightArm, frame.right(), root(placement, TransmitterRig.handTarget(shape, true, frame, sticks),
                     bodyRotation, bodyPivot));
         }
         ModelPart holdingArm = equipRight ? model.rightArm : model.leftArm;
         ModelPart strapArm = equipRight ? model.leftArm : model.rightArm;
-        poseArm(holdingArm, frame.hold(), root(placement, TransmitterRig.sideGrip(equipRight), bodyRotation, bodyPivot));
+        poseArm(holdingArm, frame.hold(), root(placement, shape.sideGrip(equipRight), bodyRotation, bodyPivot));
         if (frame.strapHand() > MIN_REACH) {
             poseArm(strapArm, frame.strapHand(), TransmitterRig.rigToRoot(
                     TransmitterRig.strapPath(!equipRight, frame.strapPath()), bodyRotation, bodyPivot));
@@ -139,13 +141,14 @@ public final class TransmitterArms {
      * The transmitter's placement in rig space for a frame. {@code model}'s arms are read as they are now, for where
      * the item was in the hand when equipping began, so call this before posing them or with the arms as drawn.
      */
-    static TransmitterRig.Placement placement(TransmitterMotion.Frame frame, HumanoidModel<?> model, boolean equipRight,
+    static TransmitterRig.Placement placement(TransmitterTier tier, TransmitterMotion.Frame frame, HumanoidModel<?> model,
+                                              boolean equipRight,
                                               float[] bodyRotation, float[] bodyPivot, float walkSwing) {
         TransmitterRig.Placement inHand = TransmitterRig.HANG;
         if (frame.carry() > 0F) {
             ModelPart arm = equipRight ? model.rightArm : model.leftArm;
             float[] hand = TransmitterRig.heldHand(new float[]{arm.x, arm.y, arm.z}, equipRight);
-            inHand = TransmitterRig.inHand(TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight);
+            inHand = TransmitterRig.inHand(tier.shape(), TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight);
         }
         TransmitterRig.Placement hang = TransmitterRig.HANG.pitched(walkSwing);
         return TransmitterRig.place(frame, hang, TransmitterRig.HOLD, TransmitterRig.carry(equipRight), inHand);
@@ -168,10 +171,6 @@ public final class TransmitterArms {
         arm.xRot = arm.xRot + (angles[0] - arm.xRot) * reach;
         arm.yRot = arm.yRot + (angles[1] - arm.yRot) * reach;
         arm.zRot = arm.zRot * (1F - reach);
-    }
-
-    private static float[] lerp(float[] a, float[] b, float amount) {
-        return new float[]{a[0] + (b[0] - a[0]) * amount, a[1] + (b[1] - a[1]) * amount, a[2] + (b[2] - a[2]) * amount};
     }
 
     /* First person. */
@@ -214,13 +213,14 @@ public final class TransmitterArms {
         MultiBufferSource buffers = event.getMultiBufferSource();
         int light = event.getPackedLight();
 
+        TransmitterShape shape = tier.shape();
         TransmitterRenderer.draw(poseStack, buffers, light, tier, TransmitterPoses.inUse(player.getUUID()), placement, 1F,
-                TransmitterRig.VIEW_SCALE * 16F, frame.antenna(), sticks);
+                TransmitterRig.VIEW_SCALE * 16F, frame, sticks);
         if (frame.strapOn() > 0.5F && frame.carry() < 1F) {
             // From both hooks down and out of view, beside the transmitter rather than across its face.
             TransmitterRenderer.Strap strap = new TransmitterRenderer.Strap();
             for (boolean right : new boolean[]{false, true}) {
-                float[] hook = TransmitterRig.modelToSpace(placement, TransmitterRig.hook(right), TransmitterRig.VIEW_SCALE);
+                float[] hook = TransmitterRig.modelToSpace(placement, shape.hook(right), TransmitterRig.VIEW_SCALE);
                 TransmitterRenderer.strapEnd(strap, hook, TransmitterRig.side(TransmitterRig.VIEW_STRAP, right),
                         new float[]{0F, 0F, 1F}, GogglesRig.PIXEL);
             }
@@ -236,23 +236,16 @@ public final class TransmitterArms {
             float[] target;
             if (frame.hold() > MIN_REACH && holding) {
                 reach = frame.hold();
-                target = TransmitterRig.modelToSpace(placement, TransmitterRig.sideGrip(right), TransmitterRig.VIEW_SCALE);
+                target = TransmitterRig.modelToSpace(placement, shape.sideGrip(right), TransmitterRig.VIEW_SCALE);
             } else if (frame.strapHand() > MIN_REACH && !holding) {
                 reach = frame.strapHand();
                 float side = right ? 1F : -1F;
                 float s = frame.strapPath();
                 // In front of the face, then up and out of the top of the screen with the strap.
                 target = new float[]{side * 0.3F, -0.3F + 1.8F * s, -0.55F + 0.35F * s};
-            } else if (right) {
-                reach = frame.right();
-                float[] tip = TransmitterRig.modelToSpace(placement, TransmitterRig.antennaTip(frame.antenna()),
-                        TransmitterRig.VIEW_SCALE);
-                float[] grip = TransmitterRig.modelToSpace(placement, TransmitterRig.grip(true, sticks[2], sticks[3]),
-                        TransmitterRig.VIEW_SCALE);
-                target = lerp(tip, grip, frame.rightOnStick());
             } else {
-                reach = frame.left();
-                target = TransmitterRig.modelToSpace(placement, TransmitterRig.grip(false, sticks[0], sticks[1]),
+                reach = right ? frame.right() : frame.left();
+                target = TransmitterRig.modelToSpace(placement, TransmitterRig.handTarget(shape, right, frame, sticks),
                         TransmitterRig.VIEW_SCALE);
             }
             float[] shoulder = GogglesRig.firstPersonShoulder(right);

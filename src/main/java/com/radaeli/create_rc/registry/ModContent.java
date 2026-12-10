@@ -68,6 +68,11 @@ public final class ModContent {
     public static final DeferredItem<FpvGogglesItem> FPV_GOGGLES =
             ITEMS.register("fpv_goggles", () -> new FpvGogglesItem(new Item.Properties().stacksTo(1)));
 
+    /** The T1 transmitter (DESIGN-CONTROLE.md); the id is provisional. */
+    public static final DeferredItem<TransmitterItem> BASIC_CONTROLLER = ITEMS.register(
+            TransmitterTier.BASIC.modelId(),
+            () -> new TransmitterItem(TransmitterTier.BASIC, new Item.Properties().stacksTo(1)));
+
     /** The T2 transmitter (DESIGN-CONTROLE.md); the id is provisional. */
     public static final DeferredItem<TransmitterItem> INTERMEDIATE_CONTROLLER = ITEMS.register(
             TransmitterTier.INTERMEDIATE.modelId(),

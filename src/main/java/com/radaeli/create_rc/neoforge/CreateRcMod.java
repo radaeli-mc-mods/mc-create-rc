@@ -99,6 +99,7 @@ public final class CreateRcMod {
             event.accept(ModContent.REMOTE_CONTROL_UNIT_ITEM);
             event.accept(ModContent.FPV_CAMERA_ITEM);
             event.accept(ModContent.FPV_GOGGLES);
+            event.accept(ModContent.BASIC_CONTROLLER);
             event.accept(ModContent.INTERMEDIATE_CONTROLLER);
         }
     }

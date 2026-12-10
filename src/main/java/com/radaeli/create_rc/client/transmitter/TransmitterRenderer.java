@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
+import com.radaeli.create_rc.transmitter.TransmitterShape;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -22,12 +24,11 @@ import java.util.List;
 
 /**
  * Draws a transmitter from its part models (exported from the .bbmodel by blockbench/export-transmitter.mjs):
- * the body, both sticks tilted by their input, and the telescopic antenna, each section squeezed to the length
- * that shows. Also draws the strap's ribbons. Used by the third-person layer and the first-person view.
+ * the body, the sticks tilted by their input, the antennas (each telescopic section squeezed to the length that
+ * shows, a folding mast swung about its hinge) and the keypad halves (TransmitterShape). Also draws the strap's
+ * ribbons. Used by the third-person layer and the first-person view.
  */
 public final class TransmitterRenderer {
-    private static final String[] PARTS = {"body", "stick_l", "stick_r", "ant_section_1", "ant_section_2",
-            "ant_section_3", "ant_section_4", "ant_tip"};
     public static final ResourceLocation STRAP_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "textures/entity/transmitter_strap.png");
 
@@ -47,7 +48,7 @@ public final class TransmitterRenderer {
 
     public static void registerModels(ModelEvent.RegisterAdditional event) {
         for (TransmitterTier tier : TransmitterTier.values()) {
-            for (String part : PARTS) {
+            for (String part : tier.shape().parts()) {
                 event.register(part(tier, part, false));
                 event.register(part(tier, part, true));
             }
@@ -60,11 +61,13 @@ public final class TransmitterRenderer {
      * @param unit       blocks per unit of the placement's position (1/16 in rig space, 1 in camera space)
      * @param blockScale blocks per block of the model
      * @param lit        the lit texture (LED and signal bars on), while in use
+     * @param frame      the motion's frame, for the antennas and the keypad
      * @param sticks     left x, left y, right x, right y
      */
     public static void draw(PoseStack poseStack, MultiBufferSource buffer, int light, TransmitterTier tier, boolean lit,
-                            TransmitterRig.Placement placement, float unit, float blockScale, float antenna,
-                            float[] sticks) {
+                            TransmitterRig.Placement placement, float unit, float blockScale,
+                            TransmitterMotion.Frame frame, float[] sticks) {
+        TransmitterShape shape = tier.shape();
         VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
         poseStack.pushPose();
         poseStack.translate(placement.x() * unit, placement.y() * unit, placement.z() * unit);
@@ -75,32 +78,65 @@ public final class TransmitterRenderer {
         poseStack.translate(-TransmitterRig.PIVOT[0] / 16F, -TransmitterRig.PIVOT[1] / 16F, -TransmitterRig.PIVOT[2] / 16F);
 
         model(poseStack, consumer, tier, "body", lit, light);
-        stick(poseStack, consumer, tier, "stick_l", TransmitterRig.LEFT_STICK, sticks[0], sticks[1], lit, light);
-        stick(poseStack, consumer, tier, "stick_r", TransmitterRig.RIGHT_STICK, sticks[2], sticks[3], lit, light);
-        // The antenna's part models are exported shifted along z; each is moved back first (innermost).
-        float shift = TransmitterRig.ANTENNA_MODEL_SHIFT / 16F;
-        for (int k = 0; k < TransmitterRig.ANTENNA_SECTIONS; k++) {
-            float[] section = TransmitterRig.sectionTransform(k, antenna);
+        for (TransmitterShape.Stick stick : shape.sticks()) {
+            stick(poseStack, consumer, tier, stick.part(), stick.pivot(), sticks[stick.input() * 2],
+                    sticks[stick.input() * 2 + 1], lit, light);
+        }
+        antenna(poseStack, consumer, tier, shape.rightAntenna(), frame.antenna(), lit, light);
+        antenna(poseStack, consumer, tier, shape.leftAntenna(), frame.antennaLeft(), lit, light);
+        for (TransmitterShape.KeypadHalf half : shape.keypad()) {
             poseStack.pushPose();
-            poseStack.translate(0F, 0F, section[0] / 16F);
-            poseStack.scale(1F, 1F, section[2]);
-            poseStack.translate(0F, 0F, -section[1] / 16F - shift);
-            model(poseStack, consumer, tier, "ant_section_" + (k + 1), lit, light);
+            turnAbout(poseStack, half.hinge(), half.angle(frame.keypad()));
+            model(poseStack, consumer, tier, half.part(), lit, light);
             poseStack.popPose();
         }
-        poseStack.pushPose();
-        poseStack.translate(0F, 0F, TransmitterRig.tipShift(antenna) / 16F - shift);
-        model(poseStack, consumer, tier, "ant_tip", lit, light);
-        poseStack.popPose();
 
         // The strap's lugs, at both rear corners of the top edge (not in the item model, which has no strap).
         VertexConsumer steel = buffer.getBuffer(RenderType.entityCutoutNoCull(STRAP_TEXTURE));
         for (boolean right : new boolean[]{false, true}) {
-            for (float[][] box : TransmitterRig.lug(right)) {
+            for (float[][] box : shape.lug(right)) {
                 box(steel, poseStack.last(), corners(box[0], box[1], 1F / 16F), STEEL, light);
             }
         }
         poseStack.popPose();
+    }
+
+    /** An antenna's parts, which are exported shifted along z: each is moved back first (innermost). */
+    private static void antenna(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier,
+                                TransmitterShape.Antenna antenna, float extension, boolean lit, int light) {
+        float shift = TransmitterRig.ANTENNA_MODEL_SHIFT / 16F;
+        if (antenna instanceof TransmitterShape.Telescopic telescopic) {
+            List<String> parts = telescopic.parts();
+            for (int k = 0; k < telescopic.sections(); k++) {
+                float[] section = telescopic.sectionTransform(k, extension);
+                poseStack.pushPose();
+                poseStack.translate(0F, 0F, section[0] / 16F);
+                poseStack.scale(1F, 1F, section[2]);
+                poseStack.translate(0F, 0F, -section[1] / 16F - shift);
+                model(poseStack, consumer, tier, parts.get(k), lit, light);
+                poseStack.popPose();
+            }
+            poseStack.pushPose();
+            poseStack.translate(0F, 0F, telescopic.tipShift(extension) / 16F - shift);
+            model(poseStack, consumer, tier, parts.get(parts.size() - 1), lit, light);
+            poseStack.popPose();
+        } else if (antenna instanceof TransmitterShape.Folding folding) {
+            poseStack.pushPose();
+            turnAbout(poseStack, folding.hinge(), folding.angle(extension));
+            poseStack.translate(0F, 0F, -shift);
+            model(poseStack, consumer, tier, folding.part(), lit, light);
+            poseStack.popPose();
+        }
+    }
+
+    /** Turns the pose {@code degrees} about the z axis through {@code pivot} (model pixels). */
+    private static void turnAbout(PoseStack poseStack, float[] pivot, float degrees) {
+        if (degrees == 0F) {
+            return;
+        }
+        poseStack.translate(pivot[0] / 16F, pivot[1] / 16F, pivot[2] / 16F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(degrees));
+        poseStack.translate(-pivot[0] / 16F, -pivot[1] / 16F, -pivot[2] / 16F);
     }
 
     private static void stick(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,

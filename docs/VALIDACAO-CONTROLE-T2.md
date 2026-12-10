@@ -12,7 +12,7 @@ Primeira entrega do controle próprio (fases 11 e 12 de `PROPOSTA-ALCANCE-E-CONT
   - Peitoral vazio: vai para o peitoral.
   - Peitoral ocupado e Curios com slot `body` livre: vai para o Curios.
   - Senão: troca com o peitoral, como uma armadura.
-  - Na mão, o transmissor pende de pé, preso pela lateral, com a face para a perna: é exatamente o primeiro quadro da animação de equipar, em terceira e em primeira pessoa (as transformações de exibição saem de `blockbench/transmitter-t2/held-display.mjs`, que as calcula a partir de `TransmitterRig.inHand` e `viewInHand` e confere que coincidem).
+  - Na mão, o transmissor pende de pé, preso pela lateral, com a face para a perna: é exatamente o primeiro quadro da animação de equipar, em terceira e em primeira pessoa (as transformações de exibição saem de `blockbench/transmitter-held-display.mjs intermediate`, que as calcula a partir de `TransmitterRig.inHand` e `viewInHand` e confere que coincidem).
   - Vínculo e modo aprender, que usariam o clique, ficam para quando existirem (provavelmente com shift).
 - **Usar:** a tecla `R` (configurável, "Transmissor: segurar e usar") levanta o transmissor e abre a antena, ou guarda. Com ele em uso, todo o input vai para ele: o jogador não anda, não pula, não agacha, não ataca, não usa, não troca de slot, não larga item e não abre o inventário. O mouse continua virando a cabeça, e chat, Esc, F5, `O` e `R` continuam funcionando.
 - **Sticks de teste:** WASD movem o stick esquerdo, as setas o direito. As teclas de trocar câmera (setas, por padrão) cedem lugar ao stick enquanto o transmissor está em uso.
@@ -111,5 +111,5 @@ Rode com `runClient -Pintegrations=tweaked,curios,ftbchunks`; para o item 12, ta
 
 - Vínculo, pilotagem, controle real (teclado do Aeroworks, gamepad) e HUD do FPV com o controle.
 - Animações de tirar o transmissor e de equipar pelo inventário (shift-click no inventário põe direto, sem animação).
-- T1 e T3 (o `TransmitterTier` e o rig já separam o que é do T2).
+- T1 e T3: ver `VALIDACAO-CONTROLE-T1.md` e `VALIDACAO-CONTROLE-T3.md`. O que muda por tier (peças, antenas, orelhas, pegadas) foi para `TransmitterShape`.
 - Ajuste fino das poses (`TransmitterRig.HANG`, `HOLD`, `VIEW_HOLD`, pontos de pegada) depois de ver em jogo.

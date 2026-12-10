@@ -71,6 +71,7 @@
   "message.create_rc.camera.other_dimension": "Essa RCU está em outra dimensão",
   "message.create_rc.camera.too_far": "Essa RCU está longe demais da câmera (limite: %s blocos)",
   "item.create_rc.fpv_goggles": "Óculos FPV",
+  "item.create_rc.basic_controller": "Transmissor RC (T1)",
   "item.create_rc.intermediate_controller": "Transmissor RC (T2)",
   "key.create_rc.transmitter_toggle": "Transmissor: segurar e usar",
   "key.create_rc.fpv_toggle": "Ligar/desligar FPV",

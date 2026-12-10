@@ -5,6 +5,7 @@ import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.transmitter.StickInput;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterPoseService;
+import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.Transmitters;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -64,6 +65,36 @@ public final class TransmitterTests {
                 .thenSucceed();
     }
 
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_basic",
+            timeoutTicks = 200)
+    public static void theBasicTransmitterGoesOnAndUpWithItsOwnTiming(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = RcuScene.placer(level);
+        int length = (int) TransmitterMotion.ACTIVATE.length(TransmitterTier.BASIC);
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.hold(player, new ItemStack(ModContent.BASIC_CONTROLLER.get()));
+                    check(use(player, InteractionHand.MAIN_HAND).consumesAction(), "the T1 was not put on");
+                    check(Transmitters.wornTier(player) == TransmitterTier.BASIC, "the T1 is not the worn tier");
+                })
+                .thenIdle((int) TransmitterMotion.EQUIP.length(TransmitterTier.BASIC))
+                .thenExecute(() -> {
+                    TransmitterPoseService.toggle(player);
+                    check(TransmitterPoseService.isActive(player.getUUID()), "the key did not raise the T1");
+                    TransmitterPoseService.toggle(player);
+                    check(TransmitterPoseService.isActive(player.getUUID()), "the T1 was lowered while it still moved");
+                })
+                .thenIdle(length)
+                .thenExecute(() -> {
+                    TransmitterPoseService.toggle(player);
+                    check(!TransmitterPoseService.isActive(player.getUUID()), "the key did not lower the T1");
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_armour",
             timeoutTicks = 100)
     public static void overAChestplateItGoesToCuriosOrSwaps(GameTestHelper helper) {
@@ -96,7 +127,7 @@ public final class TransmitterTests {
         RcuScene.releaseAll();
         ServerLevel level = helper.getLevel();
         ServerPlayer player = RcuScene.placer(level);
-        int length = (int) TransmitterMotion.ACTIVATE.length();
+        int length = (int) TransmitterMotion.ACTIVATE.length(TransmitterTier.INTERMEDIATE);
 
         helper.startSequence()
                 .thenExecute(() -> {

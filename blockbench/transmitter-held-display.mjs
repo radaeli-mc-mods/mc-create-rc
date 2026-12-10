@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Solves the held item's display transforms (thirdperson_* and firstperson_*) so the transmitter in the hand is
 // exactly the first frame of the equip animation: TransmitterRig.inHand (third person, the arm in vanilla's ITEM
-// pose) and TransmitterRig.viewInHand (first person). Keep the poses here in step with TransmitterRig, run it, and
-// copy the printed values into the .bbmodel's display (maxError must stay near 0, in pixels); then export.
-// node blockbench/transmitter-t2/held-display.mjs
+// pose) and TransmitterRig.viewInHand (first person). Keep the poses here in step with TransmitterRig and the side
+// grips with TransmitterShape, run it for a tier, and copy the printed values into that tier's .bbmodel display
+// (maxError must stay near 0, in pixels); then export.
+// node blockbench/transmitter-held-display.mjs <basic|intermediate|advanced>
+const SIDE_X={basic:15.5,intermediate:16.5,advanced:16.5}[process.argv[2]];
+if(SIDE_X===undefined){console.error('usage: node blockbench/transmitter-held-display.mjs <basic|intermediate|advanced>');process.exit(1);}
 const r=d=>d*Math.PI/180, D=a=>a*180/Math.PI;
 const mul=(A,B)=>A.map((row,i)=>B[0].map((_,j)=>row.reduce((s,_,k)=>s+A[i][k]*B[k][j],0)));
 const ap=(M,v)=>M.map(row=>row[0]*v[0]+row[1]*v[1]+row[2]*v[2]);
@@ -18,7 +21,7 @@ const place=(pitch,yaw,roll)=>mul(Rz(r(roll)),mul(Ry(r(yaw)),Rx(r(pitch))));
 const xyz=([a,b,c])=>mul(Rx(r(a)),mul(Ry(r(b)),Rz(r(c))));
 function euler(R){const b=Math.asin(Math.max(-1,Math.min(1,R[0][2])));const a=Math.atan2(-R[1][2],R[2][2]);const c=Math.atan2(-R[0][1],R[0][0]);return [a,b,c].map(x=>+D(x).toFixed(3))}
 const ARMX=-Math.PI/10;
-const grip=right=>right?[16.5,2,8]:[-0.5,2,8];
+const grip=right=>right?[SIDE_X,2,8]:[16-SIDE_X,2,8];
 // ---- third person
 function tpChain(right,disp,m){ // vanilla, entity px
   const Pv=[right?-5:5,2,0], Rarm=Rx(ARMX), Mh=mul(Rx(r(-90)),Ry(r(180)));
