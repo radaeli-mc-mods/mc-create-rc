@@ -73,6 +73,7 @@
   "item.create_rc.fpv_goggles": "Óculos FPV",
   "item.create_rc.basic_controller": "Transmissor RC (T1)",
   "item.create_rc.intermediate_controller": "Transmissor RC (T2)",
+  "item.create_rc.advanced_controller": "Transmissor RC (T3)",
   "key.create_rc.transmitter_toggle": "Transmissor: segurar e usar",
   "key.create_rc.fpv_toggle": "Ligar/desligar FPV",
   "key.categories.create_rc": "Create: RC",

@@ -101,6 +101,7 @@ public final class CreateRcMod {
             event.accept(ModContent.FPV_GOGGLES);
             event.accept(ModContent.BASIC_CONTROLLER);
             event.accept(ModContent.INTERMEDIATE_CONTROLLER);
+            event.accept(ModContent.ADVANCED_CONTROLLER);
         }
     }
 

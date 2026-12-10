@@ -1,0 +1,146 @@
+{
+  "textures": {
+    "0": "create_rc:item/advanced_controller_bound",
+    "particle": "create_rc:item/advanced_controller_bound"
+  },
+  "elements": [
+    {
+      "name": "stick_r_stem",
+      "from": [
+        11,
+        4,
+        7
+      ],
+      "to": [
+        12,
+        6,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            5,
+            15.25,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            15.5,
+            5,
+            15.75,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            15.25,
+            5,
+            15.5,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            15.75,
+            5,
+            16,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            7.5,
+            7.75,
+            7.75
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            7.75,
+            7.5,
+            8,
+            7.75
+          ],
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "name": "stick_r_cap",
+      "from": [
+        10,
+        6,
+        6
+      ],
+      "to": [
+        13,
+        7,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            7.25,
+            9.75,
+            7.5
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            10.5,
+            7.25,
+            11.25,
+            7.5
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            9.75,
+            7.25,
+            10.5,
+            7.5
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            11.25,
+            7.25,
+            12,
+            7.5
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            10.5,
+            4,
+            11.25,
+            4.75
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            11.25,
+            4,
+            12,
+            4.75
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

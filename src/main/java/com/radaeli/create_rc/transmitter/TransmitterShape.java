@@ -183,6 +183,24 @@ public final class TransmitterShape {
             .sides(new float[]{-0.5F, 2F, 8F}, new float[]{16.5F, 2F, 8F})
             .build();
 
+    /**
+     * T3: the T2 body, an antenna at each back corner and the keypad in two halves hinged under the cheeks. The keypad
+     * open takes the cheeks' sides, so the hands hold the transmitter by the near edge, clear of it, until it is open,
+     * and only then go to the sticks.
+     */
+    public static final TransmitterShape ADVANCED = new Builder()
+            .stick(new Stick("stick_l", new float[]{4.5F, 4F, 7.5F}, 0))
+            .stick(new Stick("stick_r", new float[]{11.5F, 4F, 7.5F}, 1))
+            .rightAntenna(new Telescopic("ant_right_", 14F, 5F, 3F, 4, 6F))
+            .leftAntenna(new Telescopic("ant_left_", 2F, 5F, 3F, 4, 6F))
+            .keypad(new KeypadHalf("keypad_left", new float[]{0F, 0F, 8F}, 180F))
+            .keypad(new KeypadHalf("keypad_right", new float[]{16F, 0F, 8F}, -180F))
+            .lug(T2_LUG, T2_RING, T2_HOOK)
+            .grips(new float[]{1F, 3F, 9F}, 0, new float[]{15F, 3F, 9F}, 1)
+            .holds(new float[]{3.5F, 2F, 13.5F}, new float[]{12.5F, 2F, 13.5F})
+            .sides(new float[]{-0.5F, 2F, 8F}, new float[]{16.5F, 2F, 8F})
+            .build();
+
     /* Parts. */
 
     /** Every part model, {@code body} first. */

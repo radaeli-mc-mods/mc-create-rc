@@ -160,6 +160,48 @@ final class TransmitterRigTest {
     }
 
     @Test
+    void theKeypadHalvesFoldUnderTheBodyAndOpenToEitherSide() {
+        for (TransmitterShape.KeypadHalf half : TransmitterShape.ADVANCED.keypad()) {
+            assertEquals(0F, half.angle(1F), EPSILON, "open as modelled");
+            assertEquals(180F, Math.abs(half.angle(0F)), EPSILON, "closed half a turn round");
+            boolean left = half.hinge()[0] < 8F;
+            // The open half's outer edge, swung by the closing angle about the hinge, ends under the body.
+            float[] edge = {left ? -8F : 24F, 1F, 8F};
+            float[] v = TransmitterRig.rotateZ(new float[]{edge[0] - half.hinge()[0], edge[1] - half.hinge()[1], 0F},
+                    (float) Math.toRadians(half.angle(0F)));
+            assertEquals(8F, half.hinge()[0] + v[0], EPSILON, "both halves meet under the middle");
+            assertTrue(half.hinge()[1] + v[1] < 0F, "under the body");
+            float[] midway = TransmitterRig.rotateZ(new float[]{edge[0] - half.hinge()[0], 0F, 0F},
+                    (float) Math.toRadians(half.angle(0.5F)));
+            assertTrue(midway[1] < -7F, "it swings below the body, away from the hands");
+        }
+    }
+
+    @Test
+    void theAdvancedHandsHoldTheNearEdgeClearOfTheKeypadThenTakeTheSticks() {
+        TransmitterShape shape = TransmitterShape.ADVANCED;
+        for (boolean right : new boolean[]{false, true}) {
+            float[] hold = shape.hold(right);
+            assertTrue(hold[0] > 0F && hold[0] < 16F, "between the hinges, where the keypad never swings");
+            assertTrue(hold[2] > 13F, "by the near edge");
+            assertTrue(Math.abs(hold[0] - shape.grip(right, new float[4])[0]) > 2F, "the grip in use is elsewhere");
+        }
+        float[] sticks = new float[4];
+        TransmitterMotion.Frame opening = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED,
+                (TransmitterMotion.T3_LEFT_OUT_TICK + TransmitterMotion.T3_KEYPAD_OPEN_TICK) / 2F + 3F);
+        assertTrue(opening.keypad() > 0F && opening.keypad() < 1F);
+        for (boolean right : new boolean[]{false, true}) {
+            assertArrayEquals(shape.hold(right), TransmitterRig.handTarget(shape, right, opening, sticks), EPSILON,
+                    "the hands hold while the keypad opens");
+        }
+        TransmitterMotion.Frame pullingLeft = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED, 38F);
+        assertArrayEquals(shape.leftAntenna().grab(pullingLeft.antennaLeft()),
+                TransmitterRig.handTarget(shape, false, pullingLeft, sticks), EPSILON, "the left hand pulls its antenna");
+        assertArrayEquals(shape.hold(true), TransmitterRig.handTarget(shape, true, pullingLeft, sticks), EPSILON,
+                "while the right one holds");
+    }
+
+    @Test
     void theFoldedMastStandsUpFromTheBackRightCorner() {
         TransmitterShape.Folding mast = (TransmitterShape.Folding) TransmitterShape.BASIC.rightAntenna();
         float[] folded = mast.grab(0F);

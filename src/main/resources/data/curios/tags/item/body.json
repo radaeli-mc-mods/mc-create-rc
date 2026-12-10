@@ -1,6 +1,7 @@
 {
   "values": [
     "create_rc:basic_controller",
-    "create_rc:intermediate_controller"
+    "create_rc:intermediate_controller",
+    "create_rc:advanced_controller"
   ]
 }

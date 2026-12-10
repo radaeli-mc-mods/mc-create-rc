@@ -73,6 +73,7 @@
   "item.create_rc.fpv_goggles": "FPV Goggles",
   "item.create_rc.basic_controller": "RC Transmitter (T1)",
   "item.create_rc.intermediate_controller": "RC Transmitter (T2)",
+  "item.create_rc.advanced_controller": "RC Transmitter (T3)",
   "key.create_rc.transmitter_toggle": "Transmitter: hold and use",
   "key.create_rc.fpv_toggle": "Toggle FPV",
   "key.categories.create_rc": "Create: RC",

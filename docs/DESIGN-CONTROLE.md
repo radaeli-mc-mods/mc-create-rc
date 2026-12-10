@@ -75,7 +75,7 @@ Os studios exportam o modelo (`.json` no formato do Minecraft, UV por face) e as
 
 ## 5. Para depois
 
-- **Pose das mãos no T3:** com o keypad aberto, as abas laterais ocupam o lugar onde as mãos seguram o controle. A pose (e se o keypad só abre enquanto o jogador digita) é decidida na etapa de animação.
+- **Pose das mãos no T3:** com o keypad aberto, as abas laterais ocupam o lugar onde as mãos seguram o controle. Na primeira animação (`VALIDACAO-CONTROLE-T3.md`), o keypad abre sozinho com o controle, por último, com as mãos segurando a borda de perto; depois as mãos vão às bochechas, polegares nos sticks. Conferir no jogo.
 - **Altura fechado:** o keypad fechado acrescenta 2 unidades sob o corpo do T3; conferir no jogo.
 - **Ids dos itens:** `create_rc:advanced_controller` e `intermediate_controller` são provisórios.
 - **Antenas do RCU (fase 10):** ainda sem studio; seguem a marca de tier D4.

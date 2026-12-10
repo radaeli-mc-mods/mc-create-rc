@@ -136,6 +136,7 @@ final class AssetsTest {
             int budget = switch (tier) {
                 case BASIC -> 18;
                 case INTERMEDIATE -> 30;
+                case ADVANCED -> 54; // 42 for the body, 12 for the keypad
             };
             assertTrue(cubes <= budget, tier + " cube budget (DESIGN-CONTROLE): " + cubes);
             assertUvOneToOne("models/item/" + id + ".json", 64);

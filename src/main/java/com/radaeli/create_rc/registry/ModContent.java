@@ -78,6 +78,11 @@ public final class ModContent {
             TransmitterTier.INTERMEDIATE.modelId(),
             () -> new TransmitterItem(TransmitterTier.INTERMEDIATE, new Item.Properties().stacksTo(1)));
 
+    /** The T3 transmitter (DESIGN-CONTROLE.md); the id is provisional. */
+    public static final DeferredItem<TransmitterItem> ADVANCED_CONTROLLER = ITEMS.register(
+            TransmitterTier.ADVANCED.modelId(),
+            () -> new TransmitterItem(TransmitterTier.ADVANCED, new Item.Properties().stacksTo(1)));
+
     /** The RCU bound to a controller. Saved with the item and synchronised so the tooltip can show it. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<RcuBinding>> RCU_BINDING =
             DATA_COMPONENTS.registerComponentType("rcu_binding", builder -> builder

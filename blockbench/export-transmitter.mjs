@@ -10,8 +10,10 @@
 //                                                    refuses cubes outside -16..32, and the antenna reaches z = -22
 //                                                    when out, so the ant_* groups are exported 16 further along z
 //                                                    (ANTENNA_SHIFT); the renderer moves them back.
-//   models/item/<id>.json                            the inventory model: every group, the telescopic antenna
-//                                                    retracted (each section shows 1 unit, DESIGN-CONTROLE T2)
+//   models/item/<id>.json                            the inventory model: every group, each telescopic antenna
+//                                                    (ant_section_* or ant_<side>_section_*) retracted, each section
+//                                                    showing 1 unit (DESIGN-CONTROLE T2), and each keypad half
+//                                                    (keypad_left, keypad_right, modelled open) folded under the body
 //
 // Cubes keep their names, faces and rotations. UVs go from the .bbmodel's texture pixels to Minecraft's 0..16.
 import fs from 'node:fs';
@@ -86,15 +88,43 @@ for (const g of groups) {
   write(`models/item/${id}/${g.name}_bound.json`, partModel(elements, `${id}_bound`));
 }
 
-// ---------------------------------------------------------------- inventory model, antenna retracted
-const sections = groups.filter(g => /^ant_section_\d+$/.test(g.name)).sort((a, b) => a.name.localeCompare(b.name));
-const base = sections.length ? Math.max(...sections[0].elements.map(e => e.to[2])) : 0;
+// ---------------------------------------------------------------- inventory model: antennas retracted, keypad closed
+const SECTION = /^(ant_(?:[a-z]+_)?)section_(\d+)$/;
+const antennas = new Map(); // prefix -> { sections: [group...] sorted, base }
+for (const g of groups) {
+  const m = SECTION.exec(g.name);
+  if (!m) continue;
+  if (!antennas.has(m[1])) antennas.set(m[1], { sections: [] });
+  antennas.get(m[1]).sections.push(g);
+}
+for (const a of antennas.values()) {
+  a.sections.sort((x, y) => x.name.localeCompare(y.name));
+  a.base = Math.max(...a.sections[0].elements.map(e => e.to[2]));
+}
+// Keypad halves turn 180 degrees about their hinge, on the z axis at the foot of a cheek (TransmitterShape.ADVANCED).
+const KEYPAD_HINGE = { keypad_left: [0, 0], keypad_right: [16, 0] };
+const flip = uv => [uv[2], uv[3], uv[0], uv[1]];
+function closed(out, [hx, hy]) {
+  const from = out.from, to = out.to;
+  out.from = [2 * hx - to[0], 2 * hy - to[1], from[2]];
+  out.to = [2 * hx - from[0], 2 * hy - from[1], to[2]];
+  // Turned half a turn about z: up and down, east and west trade places, and every face is upside down.
+  const swap = { up: 'down', down: 'up', east: 'west', west: 'east', north: 'north', south: 'south' };
+  const faces = {};
+  for (const [face, f] of Object.entries(out.faces)) faces[swap[face]] = { ...f, uv: flip(f.uv) };
+  out.faces = faces;
+  if (out.rotation) throw new Error(`${out.name}: a rotated cube cannot fold with the keypad`);
+  return out;
+}
 function retracted(e, g) {
   const out = mcElement(e);
-  if (g.name.startsWith('ant_section_')) {
-    const k = sections.indexOf(g);
+  const m = SECTION.exec(g.name);
+  const tip = /^(ant_(?:[a-z]+_)?)tip$/.exec(g.name);
+  if (m) {
+    const a = antennas.get(m[1]);
+    const k = a.sections.indexOf(g);
     const length = e.to[2] - e.from[2];
-    const front = base - (k + 1);
+    const front = a.base - (k + 1);
     out.from = [e.from[0], e.from[1], front];
     out.to = [e.to[0], e.to[1], front + 1];
     for (const [face, f] of Object.entries(out.faces)) {
@@ -103,10 +133,13 @@ function retracted(e, g) {
       if (face === 'up' || face === 'down') uv[3] = round(uv[1] + (uv[3] - uv[1]) / length);
       f.uv = uv;
     }
-  } else if (g.name === 'ant_tip') {
-    const shift = (base - sections.length - 1) - e.from[2];
+  } else if (tip && antennas.has(tip[1])) {
+    const a = antennas.get(tip[1]);
+    const shift = (a.base - a.sections.length - 1) - e.from[2];
     out.from = [e.from[0], e.from[1], e.from[2] + shift];
     out.to = [e.to[0], e.to[1], e.to[2] + shift];
+  } else if (KEYPAD_HINGE[g.name]) {
+    closed(out, KEYPAD_HINGE[g.name]);
   }
   return out;
 }

@@ -55,6 +55,45 @@ final class TransmitterMotionTest {
     }
 
     @Test
+    void theAdvancedKeypadOpensByItselfLastAndClosesFirst() {
+        TransmitterTier t3 = TransmitterTier.ADVANCED;
+        for (float t = 0F; t <= TransmitterMotion.ACTIVATE.length(t3); t += 0.25F) {
+            TransmitterMotion.Frame f = TransmitterMotion.ACTIVATE.sample(t3, t);
+            if (f.keypad() > 0F) {
+                assertEquals(1F, f.antenna(), EPSILON, "both antennas are out first, t=" + t);
+                assertEquals(1F, f.antennaLeft(), EPSILON, "t=" + t);
+                assertEquals(0F, f.leftAntenna() + f.rightAntenna(), EPSILON, "no hand on an antenna, t=" + t);
+            }
+            if (f.keypad() < 1F) {
+                assertEquals(0F, f.leftPilot() + f.rightPilot(), EPSILON, "the hands wait for the keypad, t=" + t);
+            }
+            if (f.antenna() > 0F && f.antenna() < 1F) {
+                assertEquals(1F, f.rightAntenna(), EPSILON, "the right hand pulls its antenna, t=" + t);
+                assertEquals(1F, f.lift(), EPSILON, "once the transmitter is up, t=" + t);
+            }
+            if (f.antennaLeft() > 0F && f.antennaLeft() < 1F) {
+                assertEquals(1F, f.leftAntenna(), EPSILON, "the left hand pulls the other, t=" + t);
+                assertEquals(0F, f.rightAntenna(), EPSILON, "while the right one holds, t=" + t);
+                assertEquals(1F, f.antenna(), EPSILON, "after the right antenna, t=" + t);
+            }
+            assertTrue(f.leftAntenna() == 0F || f.rightAntenna() == 0F, "one hand always holds, t=" + t);
+        }
+        for (float t = 0F; t <= TransmitterMotion.DEACTIVATE.length(t3); t += 0.25F) {
+            TransmitterMotion.Frame f = TransmitterMotion.DEACTIVATE.sample(t3, t);
+            if (f.keypad() < 1F) {
+                assertEquals(0F, f.leftPilot() + f.rightPilot(), EPSILON, "the hands left the sticks first, t=" + t);
+            }
+            if (f.antenna() < 1F || f.antennaLeft() < 1F) {
+                assertEquals(0F, f.keypad(), EPSILON, "the keypad closed before the antennas go in, t=" + t);
+            }
+            if (f.lift() < 1F) {
+                assertEquals(0F, f.antenna() + f.antennaLeft(), EPSILON, "lowered with the antennas in, t=" + t);
+            }
+            assertTrue(f.leftAntenna() == 0F || f.rightAntenna() == 0F, "one hand always holds, t=" + t);
+        }
+    }
+
+    @Test
     void theAntennaGoesInBeforeTheTransmitterIsLowered() {
         for (float t = 0F; t <= TransmitterMotion.DEACTIVATE.length(T2); t += 0.25F) {
             TransmitterMotion.Frame f = TransmitterMotion.DEACTIVATE.sample(T2, t);

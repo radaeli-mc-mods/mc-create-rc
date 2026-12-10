@@ -95,6 +95,36 @@ public final class TransmitterTests {
                 .thenSucceed();
     }
 
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_advanced",
+            timeoutTicks = 260)
+    public static void theAdvancedTransmitterGoesOnAndUpWithItsOwnTiming(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = RcuScene.placer(level);
+        int length = (int) TransmitterMotion.ACTIVATE.length(TransmitterTier.ADVANCED);
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.hold(player, new ItemStack(ModContent.ADVANCED_CONTROLLER.get()));
+                    check(use(player, InteractionHand.MAIN_HAND).consumesAction(), "the T3 was not put on");
+                    check(Transmitters.wornTier(player) == TransmitterTier.ADVANCED, "the T3 is not the worn tier");
+                })
+                .thenIdle((int) TransmitterMotion.EQUIP.length(TransmitterTier.ADVANCED))
+                .thenExecute(() -> {
+                    TransmitterPoseService.toggle(player);
+                    check(TransmitterPoseService.isActive(player.getUUID()), "the key did not raise the T3");
+                    TransmitterPoseService.toggle(player);
+                    check(TransmitterPoseService.isActive(player.getUUID()), "the T3 was lowered while it still moved");
+                })
+                .thenIdle(length)
+                .thenExecute(() -> {
+                    TransmitterPoseService.toggle(player);
+                    check(!TransmitterPoseService.isActive(player.getUUID()), "the key did not lower the T3");
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_armour",
             timeoutTicks = 100)
     public static void overAChestplateItGoesToCuriosOrSwaps(GameTestHelper helper) {
