@@ -6,7 +6,7 @@
 **Alvo:** Minecraft 1.21.1, NeoForge, Java 21  
 **Nome público:** provisório no PRD; o projeto local usa `Create: RC`
 
-Este plano detalha as fases 0–11 do PRD em tarefas, dependências e critérios de saída. O PRD continua sendo a referência do produto. Decisões propostas neste plano precisam ser confirmadas antes da implementação que depende delas; limitações descobertas não autorizam reduzir silenciosamente os requisitos.
+Este plano detalha as fases 0–11 do PRD e as fases de alcance por antenas e controle próprio da [proposta](PROPOSTA-ALCANCE-E-CONTROLE.md) em tarefas, dependências e critérios de saída. As fases 10 a 12 vêm da proposta; profiling e release, que no PRD são as fases 10 e 11, aqui são as fases 13 e 14. O PRD continua sendo a referência do produto. Decisões propostas neste plano precisam ser confirmadas antes da implementação que depende delas; limitações descobertas não autorizam reduzir silenciosamente os requisitos.
 
 ## Ponto de partida
 
@@ -28,12 +28,12 @@ Essas informações descrevem arquivos inspecionados, não certificam build ou f
 ## Regras de execução
 
 - Implementar para um único loader e uma única versão do Minecraft neste ciclo.
-- Preservar controles, frequências, intensidades e comportamento local dos mods de origem. Nenhum controller próprio ou bypass global de distância.
+- Preservar controles, frequências, intensidades e comportamento local dos mods de origem. Nenhum bypass global de distância. O controle próprio das fases 11 e 12 convive com os controles de origem: importa deles por cópia e nunca os altera.
 - Manter pilotagem e FPV independentes, com autoridade do servidor para identidade, permissões, sessões e carregamento.
 - Introduzir encerramento, limpeza de recursos e testes junto de cada funcionalidade. A fase 9 consolida a recuperação; ela não é o primeiro momento de implementar failsafe.
 - Separar simulação de sublevels, chunks do mundo e tracking do cliente. Validar cada responsabilidade individualmente.
 - Tratar bibliotecas opcionais como ausentes por padrão e provar o funcionamento com e sem elas.
-- Acrescentar modelos e traduções provisórios utilizáveis conforme cada bloco/item surgir. O acabamento final fica na fase 11.
+- Acrescentar modelos e traduções provisórios utilizáveis conforme cada bloco/item surgir. O acabamento final fica na fase 14.
 - Manter este plano e as evidências de desenvolvimento no repositório. PRDs e planos não devem ser publicados no portal `mod-docs`.
 - Não iniciar tarefas bloqueadas por uma decisão técnica sem registrar a escolha e sua evidência. Trabalho independente pode continuar.
 
@@ -51,8 +51,11 @@ Essas informações descrevem arquivos inspecionados, não certificam build ou f
 | 7 | Múltiplas câmeras, áudio, FOV e HUD | 6 | FPV completo |
 | 8 | Tweaked Controllers, Curios e FTB Chunks | 4–7; POC 06 | Todas as integrações da primeira versão |
 | 9 | Lifecycle completo e recuperação de falhas | 8; D05, D06 | Comportamento resiliente |
-| 10 | Profiling, limites e matriz de compatibilidade | 9; D08 | Candidato técnico |
-| 11 | Assets, receitas, documentação e checklist de release | 10; D09, D10 | M3: primeira versão pronta para revisão |
+| 10 | Alcance por antenas no RCU, com degradação e failsafe | 9 | Alcance limitado |
+| 11 | Controle próprio básico: importação, descoberta, modo aprender e HUD | 10 | Controle próprio jogável |
+| 12 | Tiers intermediário e avançado, keypad retrátil e HUD de todos os tiers | 11 | Controle completo |
+| 13 | Profiling, limites e matriz de compatibilidade | 12; D08 | Candidato técnico |
+| 14 | Assets, receitas, documentação e checklist de release | 13; D09, D10 | M3: primeira versão pronta para revisão |
 
 M1 e M2 são marcos internos de desenvolvimento. Não representam uma primeira versão pública com requisitos removidos: Tweaked Controllers, Curios e FTB Chunks continuam obrigatórios no escopo de entrega quando instalados.
 
@@ -119,7 +122,7 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 - [x] Implementar Shift + botão direito no RCU para controllers suportados e contrato de vínculo dos óculos, sem alterar frequências. Feito para controllers; o item dos óculos será entregue na fase 6.
 - [x] Persistir um único UUID de RCU por item; substituir o vínculo anterior explicitamente e preservar os demais dados do item.
-- [x] Implementar Public, Private e Shared, proprietário, lista de autorizados e a interface decidida em D07 (comandos; tela na fase 11, ver ARQUITETURA F2-03).
+- [x] Implementar Public, Private e Shared, proprietário, lista de autorizados e a interface decidida em D07 (comandos; tela na fase 14, ver ARQUITETURA F2-03).
 - [ ] Validar no servidor pairing, configuração, abertura, reconexão, seleção de câmera e revogação. Preparar chamadas ainda sem recurso implementado para as fases correspondentes. Seleção de câmera feita na fase 7 (`FpvCameraSwitchTests`); o restante está coberto por GameTests.
 - [x] Definir contratos de `PilotSessionManager`, `FpvSessionManager` e autorização externa; manter referências a classes opcionais fora do carregamento obrigatório.
 - [x] Introduzir estados de sessão, identificadores e cancelamento idempotente, com separação entre vínculo persistente, intenção de uso e sessão temporária.
@@ -271,12 +274,71 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Critério de saída:** cada caminho registra destino dos vínculos, sessões, contribuições de sinal, referências, tracking e perspectiva. Sem sessão válida, não há inputs remotos e os recursos adicionais são liberados no prazo configurado.
 
-## Fase 10 — Profiling e compatibilidade
+## Fase 10 — Alcance por antenas
+
+**Objetivo:** trocar o alcance remoto ilimitado por alcance definido pela antena instalada no RCU. Decisões e motivos em [PROPOSTA-ALCANCE-E-CONTROLE.md](PROPOSTA-ALCANCE-E-CONTROLE.md).
+
+**Estado:** não iniciada.
+
+### Tarefas
+
+- [ ] Inventário do RCU com slots dedicados por tipo de upgrade (por enquanto só antena), num menu de container próprio, persistido e preservado ao quebrar o bloco.
+- [ ] Antenas de tier 1 a 4 (512, 2048 e 4096 blocos e infinito entre dimensões), com receitas em datapack em que cada tier consome o anterior.
+- [ ] `LinkRange` da instalação vindo da antena, com alcances na config do servidor. Sem antena, só o alcance nativo do Create; o padrão deixa de ser `UNLIMITED`.
+- [ ] O mesmo alcance limita a pilotagem estendida e o FPV; trocar ou tirar a antena recalcula no tick seguinte.
+- [ ] Zona de degradação perto do limite: estática no FPV, aviso e barras de sinal no HUD.
+- [ ] Ao sair do alcance, soltar os inputs estendidos e entregar o resto ao failsafe da fase 9.
+- [ ] Modelo do RCU diferente por tier de antena, com animação de encaixe.
+- [ ] Atualizar o PRD: o alcance ilimitado deixa de ser propriedade inerente do RCU.
+
+**Verificação:** testes unitários da regra de tier e da degradação; GameTests de alcance por tier, troca e retirada da antena com sessão aberta e antena infinita entre dimensões.
+
+**Critério de saída:** sem antena vale só o alcance nativo; com antena, pilotagem estendida e FPV param no alcance do tier, com aviso antes e soltura dos inputs depois.
+
+## Fase 11 — Controle próprio, tier básico
+
+**Objetivo:** entregar um controle remoto do mod que absorve os comandos de uma contraption sem configuração repetida.
+
+**Estado:** não iniciada.
+
+### Tarefas
+
+- [ ] Item do tier básico (8 botões e 1 joystick), receita, vínculo com o RCU e novo `ControllerKind`.
+- [ ] Componente de bindings (botões e eixos, um par de frequência por direção) e regras puras de mapeamento com testes unitários.
+- [ ] Entrada por teclado com passos e retorno ao centro; mouse e gamepad por GLFW, com captura de eixo. Lógica baseada no Aeroworks (MIT), com o aviso de licença original mantido.
+- [ ] Roteamento pelo `RemoteSignalRouter` (`BUTTON` e `AXIS`), enviando só quando um valor muda.
+- [ ] Descoberta dos receptores no sublevel do RCU e tela para organizar os comandos.
+- [ ] Importação por cópia do Linked Controller e da Linked Typewriter, e do Tweaked Controllers quando presente, devolvendo sempre o original e listando o que não couber.
+- [ ] Modo aprender, como no Linked Controller.
+- [ ] Animações na mão, em primeira e terceira pessoa, e HUD do FPV com o desenho do controle básico reagindo aos inputs.
+
+**Verificação:** GameTests de importação de cada origem, descoberta, roteamento analógico e soltura fora do alcance; teste sem o Tweaked carregado.
+
+**Critério de saída:** uma contraption já mapeada para Linked Controller ou Typewriter é pilotada com o controle básico sem refazer nenhum binding.
+
+## Fase 12 — Tiers, keypad e HUD
+
+**Objetivo:** completar a progressão do controle e a representação visual de todos os tiers.
+
+**Estado:** não iniciada.
+
+### Tarefas
+
+- [ ] Tiers intermediário (16 botões, 2 sticks e 2 gatilhos) e avançado (22 botões no corpo e keypad retrátil de 40 teclas), com subida de tier que preserva os bindings.
+- [ ] Desenhos do intermediário e do avançado no HUD do FPV, incluindo o keypad deslizando quando usado.
+- [ ] Telinha de sinal no controle.
+
+**Verificação:** GameTests de subida de tier e de importação maior que o tier; Tweaked inteiro no intermediário e Typewriter grande no avançado.
+
+**Critério de saída:** cada tier absorve por completo o controle de origem correspondente e aparece no HUD com os inputs em tempo real.
+
+## Fase 13 — Profiling e compatibilidade
 
 **Objetivo:** transformar os valores propostos em limites medidos e verificar a matriz de suporte.
 
 ### Tarefas
 
+- [ ] Incluir nas medições o alcance por antenas (troca de tier, degradação) e o controle próprio (taxa de pacotes de eixo).
 - [ ] Medir baseline sem sessão e comparar veículo único, múltiplos veículos, grandes volumes, alta velocidade, terreno inédito e vários observadores.
 - [ ] Medir MSPT/TPS, FPS, latência de input, memória, tráfego, chunks/tickets e tempo de liberação; registrar hardware, versões, cenário e duração.
 - [ ] Exercitar sessões prolongadas e ciclos repetidos de entrada/saída, verificando estabilização de memória e contadores após aquecimento.
@@ -288,7 +350,7 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Critério de saída:** sem falhas bloqueadoras ou vazamentos conhecidos nos cenários exercitados; limites fundamentados e matriz registrada. Compatibilidade não testada permanece sem declaração de suporte comprovado. Problemas técnicos não autorizam remover requisitos do PRD.
 
-## Fase 11 — Assets, receitas e preparação de release
+## Fase 14 — Assets, receitas e preparação de release
 
 **Objetivo:** preparar uma primeira versão utilizável e revisável com todos os requisitos obrigatórios concluídos.
 
@@ -318,9 +380,9 @@ Os itens abaixo derivam da seção 25 do PRD. As sugestões são pontos de parti
 | D05 | Escopo dos controles em instalação estática | Definir regra de receptores sem ampliar indiscriminadamente redes do entorno; manter FPV estático exigido | Discovery; antes de habilitar controle estático na fase 3 |
 | D06 | Vínculos após merge | Definir redirecionamento/aliases ou invalidação com feedback, preservando seleção aleatória persistida da unidade efetiva exigida pelo PRD | Discovery; contrato antes da fase 1, cobertura completa na fase 9 |
 | D07 | Interface de permissões | Definir interação e apresentação de proprietário, Public/Private/Shared, lista de jogadores e revogação | Discovery; antes da fase 2 |
-| D08 | Limites definitivos e contagem de cotas | Definir contagem por sublevel e atribuição por usuário; medir os valores propostos no PRD e fixar timeouts/orçamentos | Semântica antes da fase 4; valores finais na fase 10 |
-| D09 | Receitas e progressão | Propor receitas após estabilizar os componentes e revisar a progressão com Create | Antes da fase 11 |
-| D10 | Identidade visual | Revisar o mockup de conceito existente e escolher modelos, itens e HUD; confirmar nome público provisório | Direção do HUD definida na fase 7 (mockup sem bússola, ARQUITETURA F7-01); modelos, itens e nome na fase 11 |
+| D08 | Limites definitivos e contagem de cotas | Definir contagem por sublevel e atribuição por usuário; medir os valores propostos no PRD e fixar timeouts/orçamentos | Semântica antes da fase 4; valores finais na fase 13 |
+| D09 | Receitas e progressão | Propor receitas após estabilizar os componentes e revisar a progressão com Create; antenas e controles seguem a proposta | Antes da fase 14 |
+| D10 | Identidade visual | Revisar o mockup de conceito existente e escolher modelos, itens e HUD; confirmar nome público provisório | Direção do HUD definida na fase 7 (mockup sem bússola, ARQUITETURA F7-01); modelos, itens e nome na fase 14 |
 
 ## Rastreabilidade e aceitação da primeira versão
 
@@ -331,8 +393,8 @@ Os itens abaixo derivam da seção 25 do PRD. As sugestões são pontos de parti
 | Controller original antes/durante/depois da sessão (§5) | 3, 8 | Ativação original, controller sem vínculo e retorno ao uso local |
 | Alcance remoto isolado e entre dimensões (§5.3–5.6) | 0, 3 | Frequências iguais no destino, vizinho e ambiente; duas dimensões |
 | Múltiplos pilotos e controle físico simultâneo (§5.5) | 3, 9 | Remover um piloto sem apagar demais transmissores |
-| Carregar destino, acompanhar volume e gerar terreno (§8) | 0, 4, 10 | Destino descarregado, fronteiras, velocidade e terreno novo |
-| Deduplicação, limites e liberação; nada permanente (§4.5, §8, §17) | 4, 9, 10 | Contadores antes/durante/depois, vários RCUs/usuários e grace period |
+| Carregar destino, acompanhar volume e gerar terreno (§8) | 0, 4, 13 | Destino descarregado, fronteiras, velocidade e terreno novo |
+| Deduplicação, limites e liberação; nada permanente (§4.5, §8, §17) | 4, 9, 13 | Contadores antes/durante/depois, vários RCUs/usuários e grace period |
 | FPV estático sem force loading (§8.7) | 5–7, 9 | Instalação disponível e perda de carregamento externo/natural |
 | Pose completa e interpolada da câmera (§9) | 0, 5 | Pitch/yaw/roll, orientação do bloco e offset |
 | Corpo ativo sem teleportar; streaming entre dimensões (§10–11) | 0, 5, 6 | Origem atualizando, dano, morte e restauração |
@@ -343,9 +405,11 @@ Os itens abaixo derivam da seção 25 do PRD. As sugestões são pontos de parti
 | Timeout, revogação, reconexão e limpeza isolada (§14–16) | 2–4, 6, 9 | Perda abrupta, cancelamento, falha parcial e resposta tardia |
 | Assembly, disassembly, split e merge (§7) | 1, 4, 9 | UUID/vínculos corretos, câmeras redescobertas e recursos transferidos |
 | Tweaked Controllers e sinais analógicos (§5.7) | 0, 8 | Teclado, mouse e gamepad, intensidade e encerramento |
-| Curios e FTB Chunks, opcionais seguros (§10.1, §16.3) | 8, 10 | Slots, claims/equipes, fronteiras e inicialização sem dependências |
-| Singleplayer, LAN, dedicado e compatibilidade gráfica (§2, §11.5) | 0, 5, 8, 10 | Matriz exata de ambientes, versões e renderizadores exercitados |
-| Assets, receitas e documentação para uso (§21, §25) | 11 | Jornada de instalação → obtenção → pairing → uso → encerramento |
+| Curios e FTB Chunks, opcionais seguros (§10.1, §16.3) | 8, 13 | Slots, claims/equipes, fronteiras e inicialização sem dependências |
+| Singleplayer, LAN, dedicado e compatibilidade gráfica (§2, §11.5) | 0, 5, 8, 13 | Matriz exata de ambientes, versões e renderizadores exercitados |
+| Alcance por antenas, degradação e failsafe ([proposta](PROPOSTA-ALCANCE-E-CONTROLE.md)) | 10, 13 | Cada tier, troca de antena com sessão aberta e infinito entre dimensões |
+| Controle próprio, importação sem reconfiguração e HUD ([proposta](PROPOSTA-ALCANCE-E-CONTROLE.md)) | 11, 12 | Importar de cada origem, descobrir receptores e ver os inputs no HUD |
+| Assets, receitas e documentação para uso (§21, §25) | 14 | Jornada de instalação → obtenção → pairing → uso → encerramento |
 
 ## Como registrar progresso
 
@@ -353,6 +417,6 @@ Para encerrar uma fase, marcar as tarefas concluídas e registrar em um relatór
 
 Usar os estados **não iniciada**, **em andamento**, **implementada — aguardando validação**, **validada** ou **bloqueada**, com motivo e próxima ação. Todas as fases começam como **não iniciadas** neste plano; as evidências anteriores do scaffold não validam funcionalidades do PRD.
 
-Os testes unitários devem focar regras com risco real: permissões, transições, persistência, composição/remoção de contribuições, contagem de referências/cotas e transformações. Testes de integração e manuais cobrem dependências, streaming, renderização, hardware e lifecycle. Acrescentar casos quando o comportamento correspondente for implementado, sem esperar a fase 10.
+Os testes unitários devem focar regras com risco real: permissões, transições, persistência, composição/remoção de contribuições, contagem de referências/cotas e transformações. Testes de integração e manuais cobrem dependências, streaming, renderização, hardware e lifecycle. Acrescentar casos quando o comportamento correspondente for implementado, sem esperar a fase 13.
 
 Não há estimativa de calendário neste documento: a fase 0 precisa esclarecer especialmente streaming e APIs do Sable para permitir estimativas fundamentadas. O próximo trabalho executável é o inventário de versões e contratos da fase 0.

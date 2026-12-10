@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import java.util.UUID;
 
-/** Network payloads backing the RCU permissions screen (phase 11 / D07). */
+/** Network payloads backing the RCU permissions screen (phase 14 / D07). */
 public final class RcuAccessPayloads {
     private RcuAccessPayloads() {
     }

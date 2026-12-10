@@ -9,7 +9,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import static com.radaeli.create_rc.neoforge.CreateRcMod.MOD_ID;
 
-/** Subtle audio cues introduced in phase 11 for pairing, FPV engagement, and camera switching. */
+/** Subtle audio cues introduced in phase 14 for pairing, FPV engagement, and camera switching. */
 public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
             DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);

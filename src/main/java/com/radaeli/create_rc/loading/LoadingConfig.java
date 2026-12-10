@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 
 /**
  * Administrative settings (PRD 8.6, 17), in the server config {@code create_rc-server.toml}. Every default is
- * the PRD's provisional proposal, not a measured value (plan D08; values are fixed in phase 10).
+ * the PRD's provisional proposal, not a measured value (plan D08; values are fixed in phase 13).
  *
  * <p>Reads fall back to the default when the config is not loaded yet, so code that runs before the server
  * starts, or in a unit test, never fails on a missing config.

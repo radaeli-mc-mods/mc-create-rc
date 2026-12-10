@@ -51,7 +51,7 @@ public final class FpvHud {
     private static final long FOV_MESSAGE_MILLIS = 2_000;
     private static final int COVERAGE_INTERVAL_TICKS = 10;
 
-    /* Aeronautics Warm palette (Phase 11 visual direction). */
+    /* Aeronautics Warm palette (phase 14 visual direction). */
     private static final int TEXT_PRIMARY = 0xFFF4EDE2;
     private static final int TEXT_MUTED = 0xFFB5A796;
     private static final int FRAME = 0xB3D68A62;
