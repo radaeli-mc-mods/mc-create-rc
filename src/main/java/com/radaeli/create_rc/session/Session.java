@@ -14,7 +14,7 @@ import java.util.UUID;
  */
 public final class Session {
     private final UUID id;
-    private final UseIntent intent;
+    private UseIntent intent;
     private SessionState state = SessionState.CONNECTING;
     private long stateSince;
     private long lastActivity;
@@ -73,6 +73,11 @@ public final class Session {
             interruptCause = null;
         }
         return true;
+    }
+
+    /** The same use, now of another installation: the one this session was on was merged into it (D06). */
+    void retarget(UUID rcuId) {
+        intent = new UseIntent(intent.kind(), intent.playerId(), rcuId, intent.cameraId(), intent.diagnostic());
     }
 
     void touched(long now) {

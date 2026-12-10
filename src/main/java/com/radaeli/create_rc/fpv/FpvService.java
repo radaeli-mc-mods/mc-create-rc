@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.fpv;
 
+import com.radaeli.create_rc.loading.LoadedBlocks;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -69,6 +71,11 @@ public final class FpvService {
     /** The camera view each client was last told about, by session; resent when it changes (FOV, count). */
     private static final Map<UUID, FpvPayloads.CameraView> SHOWN = new HashMap<>();
 
+    /** Streaming failures of each session; entries leave with their session. */
+    private static final Map<UUID, FailureBudget> FAILURES = new HashMap<>();
+    /** How many times a session may lose its stream and try again. */
+    public static final int STREAM_RETRIES = 3;
+
     private static MinecraftServer server;
 
     public static final int DEFAULT_TRANSITION_MILLIS = 2_000;
@@ -104,14 +111,16 @@ public final class FpvService {
         if (player.isSpectator()) {
             return SessionService.Outcome.DENIED;
         }
+        // An identity retired by a merge stands for the survivor (D06).
+        UUID target = RcuRegistry.resolve(current, rcuId);
         // One observation at a time per player (PRD 9.5): a new one replaces the previous.
         SessionRegistry.fpv().closeWhere(session -> session.intent().playerId().equals(player.getUUID()),
                 CloseReason.VOLUNTARY);
         if (SessionRegistry.fpv().size() >= LoadingConfig.maxFpvSessions()) {
             return SessionService.Outcome.LIMIT_REACHED;
         }
-        UseIntent intent = new UseIntent(SessionKind.FPV, player.getUUID(), rcuId, null, diagnostic);
-        Optional<RcuEntry> entry = PermissionService.entry(current, rcuId);
+        UseIntent intent = new UseIntent(SessionKind.FPV, player.getUUID(), target, null, diagnostic);
+        Optional<RcuEntry> entry = PermissionService.entry(current, target);
         if (entry.isPresent() && RcuRegistry.isReady(current, entry.get())
                 && CameraRegistry.camerasOf(current, entry.get()).isEmpty()
                 && SessionService.refusalFor(current, player, intent) == null) {
@@ -127,7 +136,7 @@ public final class FpvService {
         if (cameraIndex != null) {
             PENDING_INDEX.put(session, cameraIndex);
         }
-        if (PermissionService.entry(current, rcuId).map(found -> RcuRegistry.isReady(current, found)).orElse(false)) {
+        if (PermissionService.entry(current, target).map(found -> RcuRegistry.isReady(current, found)).orElse(false)) {
             SessionRegistry.fpv().advance(session, SessionState.ACTIVE, current.getTickCount());
         }
         return SessionService.Outcome.OPENED;
@@ -222,6 +231,9 @@ public final class FpvService {
         server = current;
         long now = current.getTickCount();
         for (Session session : SessionRegistry.fpv().sessions()) {
+            if (!stillAllowed(current, session)) {
+                continue;
+            }
             switch (session.state()) {
                 case ACTIVE -> check(current, session, now);
                 case INTERRUPTED -> tryReconnect(current, session);
@@ -230,7 +242,7 @@ public final class FpvService {
                 }
             }
         }
-        RemoteViewTracker.INSTANCE.tick(current);
+        RemoteViewTracker.INSTANCE.tick(current).forEach(id -> trackingFailed(current, id));
         if (now % FpvPayloads.Status.INTERVAL_TICKS == 0) {
             for (Session session : SessionRegistry.fpv().sessions()) {
                 ServerPlayer player = playerOf(current, session);
@@ -250,6 +262,45 @@ public final class FpvService {
             player.closeContainer();
             tell(player, Component.translatable("message.create_rc.fpv.inventory_blocked"));
         }
+    }
+
+    /**
+     * The player's level was replaced on the client, which drops the remote context with it: the view is closed
+     * and opened again on the next tick, while the session's intent still holds (PRD 14.3).
+     */
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        restartViews(event.getEntity().getUUID());
+    }
+
+    /** A respawn without death, as when leaving the End. A death closes the sessions before this. */
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        restartViews(event.getEntity().getUUID());
+    }
+
+    private static void restartViews(UUID player) {
+        MinecraftServer current = server;
+        if (current == null) {
+            return;
+        }
+        for (Session session : sessionsOf(player)) {
+            SessionRegistry.fpv().interrupt(session.id(), InterruptCause.DIMENSION_CHANGED, current.getTickCount());
+        }
+    }
+
+    /**
+     * The stream of a session failed. It is retried like any transient interruption, but only so many times, so
+     * that a view that cannot be sent ends instead of reopening for ever.
+     */
+    public static void trackingFailed(MinecraftServer current, UUID session) {
+        server = current;
+        if (SessionRegistry.fpv().find(session).isEmpty()) {
+            return;
+        }
+        if (FAILURES.computeIfAbsent(session, id -> new FailureBudget(STREAM_RETRIES)).fail()) {
+            SessionRegistry.fpv().close(session, CloseReason.DESTINATION_LOST);
+            return;
+        }
+        SessionRegistry.fpv().interrupt(session, InterruptCause.TRACKING_LOST, current.getTickCount());
     }
 
     /** Whether the player has an active FPV view right now. */
@@ -278,24 +329,34 @@ public final class FpvService {
         SELECTED.clear();
         SHOWN.clear();
         PENDING_INDEX.clear();
+        FAILURES.clear();
         transitionMillis = DEFAULT_TRANSITION_MILLIS;
         server = null;
     }
 
     /* Checks. */
 
-    private static void check(MinecraftServer current, Session session, long now) {
-        UUID id = session.id();
+    /**
+     * Closes a session whose player is gone or may not use it any more, in any state: one still loading or
+     * interrupted must not keep a vehicle loaded for them. Returns whether it is still open.
+     */
+    private static boolean stillAllowed(MinecraftServer current, Session session) {
         ServerPlayer player = playerOf(current, session);
         if (player == null) {
-            SessionRegistry.fpv().close(id, CloseReason.LOGOUT);
-            return;
+            SessionRegistry.fpv().close(session.id(), CloseReason.LOGOUT);
+            return false;
         }
         SessionService.Outcome refusal = SessionService.refusalFor(current, player, session.intent());
         if (refusal != null) {
-            SessionRegistry.fpv().close(id, closeReasonFor(refusal));
-            return;
+            SessionRegistry.fpv().close(session.id(), closeReasonFor(refusal));
+            return false;
         }
+        return true;
+    }
+
+    private static void check(MinecraftServer current, Session session, long now) {
+        UUID id = session.id();
+        ServerPlayer player = playerOf(current, session);
         Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
         if (entry.isEmpty() || !RcuRegistry.isReady(current, entry.get())) {
             SessionRegistry.fpv().interrupt(id, InterruptCause.DESTINATION_UNLOADED, now);
@@ -320,7 +381,7 @@ public final class FpvService {
         }
         // A changed field of view or camera count reaches the client without a new start.
         showView(player, session, view(camera, index, cameras.size()));
-        RemoteViewTracker.INSTANCE.move(id, level, worldLens(level, camera));
+        RemoteViewTracker.INSTANCE.move(id, level, worldLens(level, camera), camera.sublevel() != null);
     }
 
     /** An interrupted session comes back by itself once its installation and a camera are available again. */
@@ -347,6 +408,7 @@ public final class FpvService {
             SELECTED.remove(id);
             SHOWN.remove(id);
             PENDING_INDEX.remove(id);
+            FAILURES.remove(id);
         }
         if (current == null) {
             return;
@@ -445,7 +507,7 @@ public final class FpvService {
         }
         ServerLevel level = current.getLevel(camera.dimension());
         if (level != null) {
-            RemoteViewTracker.INSTANCE.move(session.id(), level, worldLens(level, camera));
+            RemoteViewTracker.INSTANCE.move(session.id(), level, worldLens(level, camera), camera.sublevel() != null);
         }
     }
 
@@ -458,11 +520,8 @@ public final class FpvService {
                 .anyMatch(session -> session.state() == SessionState.ACTIVE && cameraId.equals(SELECTED.get(session.id())));
         CameraRegistry.find(current, cameraId).ifPresent(ref -> {
             ServerLevel level = current.getLevel(ref.dimension());
-            if (level == null || !level.isLoaded(ref.pos())) {
-                return;
-            }
-            BlockState state = level.getBlockState(ref.pos());
-            if (state.hasProperty(FpvCameraBlock.OBSERVING) && state.getValue(FpvCameraBlock.OBSERVING) != active) {
+            BlockState state = level == null ? null : LoadedBlocks.state(level, ref.pos());
+            if (state != null && state.hasProperty(FpvCameraBlock.OBSERVING) && state.getValue(FpvCameraBlock.OBSERVING) != active) {
                 level.setBlock(ref.pos(), state.setValue(FpvCameraBlock.OBSERVING, active), Block.UPDATE_CLIENTS);
             }
         });

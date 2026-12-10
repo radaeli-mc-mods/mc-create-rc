@@ -226,4 +226,26 @@ class SessionManagerTest {
         manager.tick(300 + SessionManager.ACTIVITY_TIMEOUT_TICKS - 1);
         assertEquals(SessionState.ACTIVE, session.state());
     }
+
+    @Test
+    void retargetingMovesOnlyTheSessionsOfTheMergedInstallation() {
+        PilotSessionManager manager = new PilotSessionManager();
+        UUID survivor = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        UUID player = UUID.randomUUID();
+        Session moved = manager.open(pilotFor(player), 0);
+        manager.advance(moved.id(), SessionState.ACTIVE, 5);
+        Session untouched = manager.open(new UseIntent(SessionKind.PILOT, UUID.randomUUID(), other, null), 0);
+        List<SessionState> heard = new ArrayList<>();
+        manager.addListener((session, previous) -> heard.add(session.state()));
+
+        assertEquals(1, manager.retarget(RCU, survivor));
+
+        assertEquals(survivor, moved.intent().rcuId());
+        assertEquals(player, moved.intent().playerId());
+        assertEquals(SessionState.ACTIVE, moved.state(), "the session carries on");
+        assertEquals(other, untouched.intent().rcuId());
+        assertTrue(heard.isEmpty(), "no state changed");
+        assertEquals(0, manager.retarget(RCU, survivor), "a second merge notice finds nothing left");
+    }
 }

@@ -16,13 +16,13 @@ class RcuReconcilerTest {
     @Test
     void aBlockWithoutIdentityMintsOne() {
         assertEquals(RcuReconciler.Action.ASSIGN_NEW_ID,
-                RcuReconciler.decide(null, Optional.empty(), HERE, false));
+                RcuReconciler.decide(null, Optional.empty(), HERE, false, false));
     }
 
     @Test
     void aKnownIdentityMissingFromTheIndexIsRegistered() {
         assertEquals(RcuReconciler.Action.REGISTER,
-                RcuReconciler.decide(UUID.randomUUID(), Optional.empty(), HERE, false));
+                RcuReconciler.decide(UUID.randomUUID(), Optional.empty(), HERE, false, false));
     }
 
     @Test
@@ -30,7 +30,7 @@ class RcuReconcilerTest {
         RcuEntry entry = entry(HERE);
 
         assertEquals(RcuReconciler.Action.CONFIRM,
-                RcuReconciler.decide(entry.id(), Optional.of(entry), HERE, false));
+                RcuReconciler.decide(entry.id(), Optional.of(entry), HERE, false, false));
     }
 
     @Test
@@ -38,7 +38,7 @@ class RcuReconcilerTest {
         RcuEntry entry = entry(HERE);
 
         assertEquals(RcuReconciler.Action.RELOCATE,
-                RcuReconciler.decide(entry.id(), Optional.of(entry), THERE, false));
+                RcuReconciler.decide(entry.id(), Optional.of(entry), THERE, false, false));
     }
 
     @Test
@@ -46,7 +46,7 @@ class RcuReconcilerTest {
         RcuEntry entry = entry(HERE);
 
         assertEquals(RcuReconciler.Action.REPLACE_COPIED_ID,
-                RcuReconciler.decide(entry.id(), Optional.of(entry), THERE, true));
+                RcuReconciler.decide(entry.id(), Optional.of(entry), THERE, true, false));
     }
 
     @Test
@@ -54,7 +54,7 @@ class RcuReconcilerTest {
         RcuEntry entry = entry(HERE);
 
         assertEquals(RcuReconciler.Action.CONFIRM,
-                RcuReconciler.decide(entry.id(), Optional.of(entry), HERE, true));
+                RcuReconciler.decide(entry.id(), Optional.of(entry), HERE, true, false));
     }
 
     @Test
@@ -63,7 +63,7 @@ class RcuReconcilerTest {
         RcuEntry original = entry(HERE);
         index.put(original);
 
-        RcuReconciler.Action action = RcuReconciler.decide(original.id(), index.find(original.id()), THERE, true);
+        RcuReconciler.Action action = RcuReconciler.decide(original.id(), index.find(original.id()), THERE, true, false);
         assertEquals(RcuReconciler.Action.REPLACE_COPIED_ID, action);
         UUID copyId = UUID.randomUUID();
         index.put(new RcuEntry(copyId, null, AccessMode.PUBLIC, Set.of(), THERE, null));
@@ -81,12 +81,23 @@ class RcuReconcilerTest {
         index.put(original);
 
         assertEquals(RcuReconciler.Action.RELOCATE,
-                RcuReconciler.decide(original.id(), index.find(original.id()), THERE, false));
+                RcuReconciler.decide(original.id(), index.find(original.id()), THERE, false, false));
         index.put(original.withLocation(THERE, UUID.randomUUID()));
 
         assertEquals(1, index.size());
         assertEquals(Optional.of(original.id()), index.idAt(THERE));
         assertEquals(Optional.empty(), index.idAt(HERE));
+    }
+
+    @Test
+    void aBlockRetiredByAMergeIsLeftAlone() {
+        UUID retired = UUID.randomUUID();
+
+        assertEquals(RcuReconciler.Action.IGNORE_RETIRED,
+                RcuReconciler.decide(retired, Optional.empty(), HERE, false, true));
+        // Even somewhere it was never seen: it is never registered again.
+        assertEquals(RcuReconciler.Action.IGNORE_RETIRED,
+                RcuReconciler.decide(retired, Optional.empty(), THERE, true, true));
     }
 
     private static RcuEntry entry(RcuLocation location) {

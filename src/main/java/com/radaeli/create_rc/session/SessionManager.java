@@ -154,6 +154,23 @@ public abstract class SessionManager {
     }
 
     /**
+     * Moves every open session of {@code from} to {@code to}, keeping its state. No listener is told: nothing about
+     * the session changed except which identity answers for it, and the per-tick checks judge it from there.
+     *
+     * @return how many sessions moved
+     */
+    public final int retarget(UUID from, UUID to) {
+        int moved = 0;
+        for (Session session : sessions.values()) {
+            if (session.intent().rcuId().equals(from)) {
+                session.retarget(to);
+                moved++;
+            }
+        }
+        return moved;
+    }
+
+    /**
      * Closes a session. Idempotent: a second call, or a call for an unknown id, returns {@code false} and
      * changes nothing. The session is removed, so no tickets, inputs or slots are left behind.
      */

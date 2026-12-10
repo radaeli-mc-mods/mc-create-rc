@@ -2,6 +2,7 @@ package com.radaeli.create_rc.pairing;
 
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.registry.ModSounds;
@@ -34,6 +35,11 @@ public final class PairingService {
         UUID current = PairableItems.boundRcu(stack);
 
         UUID target = level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit ? unit.rcuId() : null;
+        if (RcuRegistry.isRetired(level.getServer(), target)) {
+            // The block was merged into another RCU: nothing new is bound to it (D06).
+            player.displayClientMessage(Component.translatable("message.create_rc.rcu.retired"), true);
+            return PairingRules.Outcome.UNKNOWN_RCU;
+        }
         Optional<RcuEntry> entry = target == null ? Optional.empty()
                 : PermissionService.entry(level.getServer(), target);
         boolean allowed = entry.isPresent()

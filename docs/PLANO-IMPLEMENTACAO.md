@@ -259,16 +259,18 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** fechar os caminhos de recuperação e persistência atravessando todos os subsistemas.
 
+**Estado:** implementada — aguardando validação em jogo. Relatório em [VALIDACAO-FASE-9.md](VALIDACAO-FASE-9.md): os caminhos são cobertos por GameTests com jogadores simulados. Faltam o cliente (perspectiva e mensagens), um reinício real do servidor dedicado, queda de conexão com jogadores reais e o merge feito com a "merging glue" em jogo.
+
 ### Tarefas
 
-- [ ] Consolidar assembly/disassembly preservando identidade sempre que tecnicamente possível; liberar recursos do sublevel desmontado e aplicar regras de instalação estática.
-- [ ] Tratar split com RCU seguindo o bloco físico, redescoberta de câmeras e transferência correta das referências.
-- [ ] Tratar merge com seleção aleatória no servidor da unidade efetiva, persistir o resultado sem novo sorteio ao carregar e aplicar D06 aos vínculos anteriores.
-- [ ] Reconciliar vários RCUs/sessões na estrutura resultante sem duplicar tickets, sinais ou cotas.
-- [ ] Auditar destruição, troca de item, remoção de equipamento, morte, logout, revogação, timeout e indisponibilidade do destino.
-- [ ] Exercitar reconexão por indisponibilidade transitória e transição de dimensão, sem reconectar após encerramento definitivo.
-- [ ] Provar cancelamento/limpeza idempotentes durante respostas tardias, carregamento parcial e falhas de tracking/renderização.
-- [ ] Reiniciar servidor com vínculos salvos e sessões antes ativas: preservar dados duráveis e exigir nova utilização válida para carregar.
+- [x] Consolidar assembly/disassembly preservando identidade sempre que tecnicamente possível; liberar recursos do sublevel desmontado e aplicar regras de instalação estática.
+- [x] Tratar split com RCU seguindo o bloco físico, redescoberta de câmeras e transferência correta das referências.
+- [x] Tratar merge com seleção aleatória no servidor da unidade efetiva, persistir o resultado sem novo sorteio ao carregar e aplicar D06 aos vínculos anteriores.
+- [x] Reconciliar vários RCUs/sessões na estrutura resultante sem duplicar tickets, sinais ou cotas.
+- [x] Auditar destruição, troca de item, remoção de equipamento, morte, logout, revogação, timeout e indisponibilidade do destino.
+- [x] Exercitar reconexão por indisponibilidade transitória e transição de dimensão, sem reconectar após encerramento definitivo.
+- [x] Provar cancelamento/limpeza idempotentes durante respostas tardias, carregamento parcial e falhas de tracking/renderização.
+- [x] Reiniciar servidor com vínculos salvos e sessões antes ativas: preservar dados duráveis e exigir nova utilização válida para carregar.
 
 **Verificação:** cenários de lifecycle com dois pilotos e dois observadores; encerramento de uma sessão preservando outras; destruição em carregamento; split/merge com sessões; reconexão; restart; perda abrupta de conexão.
 

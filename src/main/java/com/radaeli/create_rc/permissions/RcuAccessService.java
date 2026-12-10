@@ -45,6 +45,10 @@ public final class RcuAccessService {
             return;
         }
         MinecraftServer server = level.getServer();
+        if (RcuRegistry.isRetired(server, unit.rcuId())) {
+            player.displayClientMessage(Component.translatable("message.create_rc.rcu.retired"), true);
+            return;
+        }
         Optional<RcuEntry> entry = PermissionService.entry(server, unit.rcuId());
         if (entry.isEmpty()) {
             player.displayClientMessage(Component.translatable("command.create_rc.access.not_indexed", pos.toShortString()), true);

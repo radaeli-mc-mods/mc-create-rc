@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * Items that can be bound to an RCU: the controllers of every {@link ControllerKind} and the FPV Goggles. Only
@@ -36,12 +37,21 @@ public final class PairableItems {
         return binding == null ? null : binding.rcuId();
     }
 
-    /** Whether the player holds a controller bound to {@code rcuId} in either hand. Read from the server's inventory. */
-    public static boolean holdsBindingTo(Player player, UUID rcuId) {
-        return holdsController(player.getMainHandItem(), rcuId) || holdsController(player.getOffhandItem(), rcuId);
+    /**
+     * Whether the player holds a controller bound to {@code rcuId} in either hand. Read from the server's inventory.
+     *
+     * @param resolve what a bound identity stands for now, so that a binding to a merged RCU reaches the survivor
+     */
+    public static boolean holdsBindingTo(Player player, UUID rcuId, UnaryOperator<UUID> resolve) {
+        return holdsController(player.getMainHandItem(), rcuId, resolve)
+                || holdsController(player.getOffhandItem(), rcuId, resolve);
     }
 
-    private static boolean holdsController(ItemStack stack, UUID rcuId) {
-        return isController(stack) && rcuId.equals(boundRcu(stack));
+    private static boolean holdsController(ItemStack stack, UUID rcuId, UnaryOperator<UUID> resolve) {
+        if (!isController(stack)) {
+            return false;
+        }
+        UUID bound = boundRcu(stack);
+        return bound != null && rcuId.equals(resolve.apply(bound));
     }
 }

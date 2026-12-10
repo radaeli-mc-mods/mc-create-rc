@@ -3,6 +3,7 @@ package com.radaeli.create_rc.fpv.camera;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.registry.ModContent;
 import dev.ryanhcode.sable.Sable;
 import net.minecraft.core.BlockPos;
@@ -68,7 +69,7 @@ public final class CameraLinkHandler {
         if (camera == null) {
             return CameraLinkRules.Outcome.UNKNOWN_RCU;
         }
-        UUID rcuId = PairableItems.boundRcu(stack);
+        UUID rcuId = RcuRegistry.resolve(level.getServer(), PairableItems.boundRcu(stack));
         Optional<RcuEntry> entry = rcuId == null ? Optional.empty() : PermissionService.entry(level.getServer(), rcuId);
         boolean allowed = entry.isPresent()
                 && PermissionService.allowsExternally(player, level, pos)

@@ -58,7 +58,7 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-1.md`). 
 
 ### Contrato de merge (D06, proposta antes da fase 1)
 
-Proposta, a confirmar: quando dois sublevels com RCUs são unificados, o servidor escolhe um RCU sobrevivente de forma aleatória e persiste essa escolha. Os demais RCUs deixam de ser instalações válidas e suas identidades antigas passam a ser **aliases** persistidos para o sobrevivente, para que vínculos anteriores redirecionem. A fase 1 não implementa merge. O índice grava `Version = 1`; a tabela de aliases entra na fase 9 com migração dessa versão.
+Proposta, a confirmar: quando dois sublevels com RCUs são unificados, o servidor escolhe um RCU sobrevivente de forma aleatória e persiste essa escolha. Os demais RCUs deixam de ser instalações válidas e suas identidades antigas passam a ser **aliases** persistidos para o sobrevivente, para que vínculos anteriores redirecionem. A fase 1 não implementa merge. A fase 9 implementou o contrato (F9-04 e F9-05): o índice passou a `Version = 4`, com a lista `Aliases`; índices de versões anteriores carregam sem aliases.
 
 ### Limitações desta fase
 
@@ -256,6 +256,32 @@ Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-8.md`). 
 - O `no_wilderness` do FTB (exigir claim para interagir fora dela) não é aplicado ao controle remoto: ele depende da dimensão do jogador, não da instalação.
 - Com dois pares de óculos vinculados a RCUs diferentes, só o par de maior prioridade vale; não há escolha pelo jogador.
 - Com Linked Controller e Tweaked Controller ativos ao mesmo tempo, só o Linked Controller pilota remotamente.
+
+## Fase 9 — lifecycle, failsafe e edge cases
+
+Implementada e aguardando validação em jogo (ver `docs/VALIDACAO-FASE-9.md`, que traz o destino de vínculo, sessão, sinal, referência, tracking e perspectiva em cada caminho).
+
+| ID | Decisão | Base |
+|---|---|---|
+| F9-01 | Movimentos para fora de um sublevel são julgados no fim do tick, não dentro do `afterMove`: só então os blocos e os sublevels estão no lugar final. | Sable `moveBlocks` |
+| F9-02 | Desmontagem preserva a identidade, mas encerra os pilotos (`CloseReason.DISASSEMBLED`), porque instalação estática não é pilotada (F3-09, plano D05). O FPV segue as regras de câmera estática. | Plano D05; PRD 7.2 |
+| F9-03 | Split não tem tratamento próprio: o RCU segue o bloco, as câmeras são redescobertas pelo sublevel e `LoadingService.follow` move as referências. | PRD 7.3 |
+| F9-04 | Merge é detectado quando RCUs que vieram de estruturas diferentes terminam o tick no mesmo sublevel (`RcuMergeRules.isMerge`). Vários RCUs montados juntos têm uma só origem e continuam independentes. O servidor sorteia o sobrevivente entre os candidatos ordenados, para a ordem de movimento dos blocos não importar. | Plano D06; PRD 7.4 |
+| F9-05 | Os demais viram aliases persistidos (`RcuIndex.aliases`, sem cadeias nem ciclos). Itens, óculos e câmeras ligadas não são reescritos: o servidor resolve o alias na leitura. O bloco aposentado não é instalação, não aceita pairing nem configuração de acesso, e mover o bloco não o ressuscita. Sessões abertas passam ao sobrevivente (`SessionManager.retarget`) e a permissão é reavaliada com as regras dele. | Plano D06 |
+| F9-06 | Sublevel destruído (`SubLevelRemovalReason.REMOVED`) invalida os RCUs que estavam nele; descarregamento não. Os que foram movidos antes, numa desmontagem ou num merge, já estão em outro lugar e não são afetados. | PRD 7.5 |
+| F9-07 | Referências de carregamento seguem a instalação em todos os sentidos: mudam de sublevel, são liberadas quando ela fica estática e adquiridas, dentro das cotas, quando uma sessão aberta passa a estar num sublevel. | Plano fase 9: sem tickets nem cotas duplicados |
+| F9-08 | Equipamento, permissão, espectador e presença do jogador são revalidados em toda sessão aberta, também em `LOADING` e `INTERRUPTED`. | Plano fase 9: sem sessão válida não há recurso |
+| F9-09 | Mudança de dimensão e respawn interrompem a vista FPV (`DIMENSION_CHANGED`), que o servidor reabre no tick seguinte; o cliente descartou o contexto remoto junto com o mundo. O piloto não é interrompido. | PRD 14.3 |
+| F9-10 | Falha de streaming interrompe a sessão (`TRACKING_LOST`) e é tentada 3 vezes; depois encerra com `DESTINATION_LOST`. A exceção fica contida no viewer que falhou. No cliente, 100 ticks seguidos de falha no mundo remoto fecham a vista. | Plano fase 9 |
+| F9-11 | A varredura de integridade corrige a saída `POWERED` que não corresponde a nenhum piloto, como a de um bloco salvo antes de um reinício. | PRD 4.6; F2-06 |
+| F9-12 | Leituras feitas a cada tick (RCU, câmeras) usam `loading/LoadedBlocks` (`getChunkNow`). `Level.getBlockState` e `getBlockEntity` colocam um ticket temporário no chunk, que a leitura repetida renovava sem fim. | GameTest da fase 9; plano fase 9: recursos liberados no prazo |
+| F9-13 | Reiniciar o servidor não restaura sessão nem carregamento; vínculos, índice, aliases e permissões permanecem. | Plano fase 9; F2-06 |
+
+### Limitações desta fase
+
+- O sorteio do merge pode deixar o conjunto com o RCU de outro jogador (PRD 7.4). O contrato D06 segue como proposta a confirmar.
+- Sem cliente real nem reinício real do servidor dedicado.
+- Exceções dentro de `renderLevel` do mundo remoto não são tratadas; só o tick do mundo remoto é contado.
 
 ## Alcance dos links remotos
 

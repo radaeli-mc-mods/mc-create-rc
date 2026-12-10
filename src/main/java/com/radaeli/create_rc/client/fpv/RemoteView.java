@@ -2,6 +2,7 @@ package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.platform.Window;
 import com.radaeli.create_rc.fpv.StreamCoverage;
+import com.radaeli.create_rc.fpv.FailureBudget;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
@@ -85,6 +86,8 @@ public final class RemoteView {
         private final RemotePacketContext context;
         private FpvPayloads.CameraView camera;
         private boolean warned;
+        /** Ticks in a row the remote level may fail before the view is given up on (about five seconds). */
+        private final FailureBudget failures = new FailureBudget(100);
 
         private Active(UUID session, ClientLevel level, FpvPayloads.CameraView camera) {
             this.session = session;
@@ -400,6 +403,7 @@ public final class RemoteView {
         ClientLevel listening = connection.getLevel();
         ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
         minecraft.level = current.level;
+        boolean broken = false;
         try {
             current.level.tickEntities();
             current.level.tick(() -> true);
@@ -413,7 +417,9 @@ public final class RemoteView {
             if (levelRenderer != null) {
                 levelRenderer.tick();
             }
+            current.failures.reset();
         } catch (RuntimeException failure) {
+            broken = current.failures.fail();
             if (!current.warned) {
                 current.warned = true;
                 LOGGER.warn("The remote level failed to tick", failure);
@@ -422,6 +428,17 @@ public final class RemoteView {
             ((ClientPacketListenerAccessor) connection).createRc$setLevel(listening);
             minecraft.level = physical;
         }
+        if (broken) {
+            giveUp(current);
+        }
+    }
+
+    /** A view that keeps failing is closed rather than shown frozen; the server is told, as for the FPV key. */
+    private static void giveUp(Active current) {
+        LOGGER.warn("Remote view {} kept failing; closing it", current.session);
+        cancelLocally();
+        FpvHud.dismiss();
+        PacketDistributor.sendToServer(new FpvPayloads.Activity(FpvPayloads.Activity.Action.STOP));
     }
 
     /* Rendering. */

@@ -113,7 +113,7 @@ public final class GogglesTests {
                 .thenExecute(() -> {
                     RcuScene.hold(player, goggles(id));
                     check(ActiveController.boundRcu(player) == null, "bound goggles were read as the controller");
-                    check(!PairableItems.holdsBindingTo(player, id), "goggles satisfied the pilot binding check");
+                    check(!PairableItems.holdsBindingTo(player, id, bound -> bound), "goggles satisfied the pilot binding check");
                     check(PilotActivity.start(level.getServer(), player) == SessionService.Outcome.NOT_PAIRED,
                             "goggles started a pilot");
                     check(SessionRegistry.all().isEmpty(), "goggles left a session behind");

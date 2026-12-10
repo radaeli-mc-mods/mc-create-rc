@@ -165,6 +165,10 @@ public final class SessionService {
             return Outcome.UNKNOWN_RCU;
         }
         RcuEntry entry = found.get();
+        // A spectator cannot start a session, and does not keep one by switching game mode.
+        if (player.isSpectator()) {
+            return Outcome.DENIED;
+        }
         if (!PermissionService.mayUse(entry, player.getUUID())) {
             return Outcome.DENIED;
         }
@@ -184,9 +188,10 @@ public final class SessionService {
             if (FpvGoggles.worn(player).isEmpty()) {
                 return Outcome.NO_GOGGLES;
             }
-            return intent.rcuId().equals(FpvGoggles.wornBinding(player)) ? null : Outcome.NOT_PAIRED;
+            return intent.rcuId().equals(RcuRegistry.resolve(server, FpvGoggles.wornBinding(player)))
+                    ? null : Outcome.NOT_PAIRED;
         }
-        if (!PairableItems.holdsBindingTo(player, intent.rcuId())) {
+        if (!PairableItems.holdsBindingTo(player, intent.rcuId(), id -> RcuRegistry.resolve(server, id))) {
             return Outcome.NOT_PAIRED;
         }
         return null;

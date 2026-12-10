@@ -22,5 +22,7 @@ public enum CloseReason {
     TIMEOUT,
     /** The destination sublevel was destroyed, or could not be found or loaded (phase 4). */
     DESTINATION_LOST,
+    /** The structure was disassembled: a static installation cannot be piloted (D05). */
+    DISASSEMBLED,
     SERVER_STOPPING
 }

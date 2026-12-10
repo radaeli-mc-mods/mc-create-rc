@@ -35,10 +35,11 @@ import java.util.UUID;
  * the controller keeps Create's native range. The route is checked every tick and whenever an FPV session of
  * the player changes state; leaving it recomputes the receivers at once, so no input stays behind.
  *
- * <p>Every tick, each active pilot is checked against the player's authority and controller. A pilot that
- * no longer has them is closed with its reason, and its inputs leave the networks in that same tick. A pilot
- * whose installation has been unloaded is interrupted; the client's next heartbeat reconnects it once the
- * installation is back. Interrupted and connecting sessions are validated when they reconnect, not here.
+ * <p>Every tick, each pilot is checked against the player's authority and controller, whatever its state, so
+ * that one still loading or interrupted does not keep a vehicle loaded for a player who gave it up. A pilot
+ * that no longer has them is closed with its reason, and its inputs leave the networks in that same tick. An
+ * active pilot whose installation has been unloaded is interrupted; the client's next heartbeat reconnects it
+ * once the installation is back.
  *
  * <p>Server thread only.
  */
@@ -85,9 +86,6 @@ public final class PilotLink {
 
     private static void check(MinecraftServer current) {
         for (Session session : SessionRegistry.pilot().sessions()) {
-            if (session.state() != SessionState.ACTIVE) {
-                continue;
-            }
             UUID id = session.id();
             UUID rcuId = session.intent().rcuId();
             ServerPlayer player = current.getPlayerList().getPlayer(session.intent().playerId());
@@ -102,6 +100,9 @@ public final class PilotLink {
             Optional<CloseReason> ended = endReason(current, player, session);
             if (ended.isPresent()) {
                 SessionRegistry.pilot().close(id, ended.get());
+                continue;
+            }
+            if (session.state() != SessionState.ACTIVE) {
                 continue;
             }
             if (!isReady(current, rcuId)) {
@@ -157,7 +158,7 @@ public final class PilotLink {
         if (refusal != null) {
             return Optional.of(reasonFor(refusal, player));
         }
-        if (!ActiveController.inUseBoundTo(player, session.intent().rcuId())) {
+        if (!ActiveController.inUseBoundTo(player, session.intent().rcuId(), id -> RcuRegistry.resolve(current, id))) {
             return Optional.of(replacementReason(player));
         }
         return Optional.empty();
@@ -223,14 +224,7 @@ public final class PilotLink {
             if (level.isLoaded(pos)
                     && level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit
                     && rcuId.equals(unit.rcuId())) {
-                BlockState state = level.getBlockState(pos);
-                boolean powered = PilotOutput.strength(level, pos) > 0;
-                if (state.hasProperty(RemoteControlUnitBlock.POWERED)
-                        && state.getValue(RemoteControlUnitBlock.POWERED) != powered) {
-                    level.setBlock(pos, state.setValue(RemoteControlUnitBlock.POWERED, powered), Block.UPDATE_ALL);
-                } else {
-                    level.updateNeighborsAt(pos, state.getBlock());
-                }
+                PilotOutput.refresh(level, pos);
             }
         });
     }

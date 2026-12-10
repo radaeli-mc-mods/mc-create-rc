@@ -132,7 +132,8 @@ public final class RemoteReach {
      */
     @Nullable
     static FpvPayloads.ReachStatus statusFor(MinecraftServer server, ServerPlayer player) {
-        UUID rcuId = FpvService.observedRcu(player.getUUID()).orElseGet(() -> FpvGoggles.wornBinding(player));
+        UUID rcuId = FpvService.observedRcu(player.getUUID())
+                .orElseGet(() -> RcuRegistry.resolve(server, FpvGoggles.wornBinding(player)));
         if (rcuId == null) {
             return null;
         }

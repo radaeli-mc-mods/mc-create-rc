@@ -51,6 +51,8 @@ public final class CreateRcMod {
         modBus.addListener(FpvNetworking::register);
         modBus.addListener(RcuAccessNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
+        // Before the sessions are checked, so that a camera moved this tick is already where it went.
+        NeoForge.EVENT_BUS.addListener(CameraRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(PilotLink::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(LoadingService::onServerTickPost);
@@ -65,8 +67,9 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(CameraLinkHandler::onRightClickBlock);
-        NeoForge.EVENT_BUS.addListener(CameraRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(FpvService::onChangedDimension);
+        NeoForge.EVENT_BUS.addListener(FpvService::onRespawn);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onLivingDeath);
         PilotLink.register();
         LoadingService.register();

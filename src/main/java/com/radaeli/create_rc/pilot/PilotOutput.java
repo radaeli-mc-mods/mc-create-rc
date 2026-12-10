@@ -1,11 +1,14 @@
 package com.radaeli.create_rc.pilot;
 
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.UUID;
 
@@ -29,5 +32,26 @@ public final class PilotOutput {
         boolean piloted = SessionRegistry.pilot().anyMatch(
                 session -> session.state() == SessionState.ACTIVE && rcuId.equals(session.intent().rcuId()));
         return PilotOutputRule.strengthFor(piloted);
+    }
+
+    /** Whether the block at {@code pos} is an RCU still showing an output that no longer matches its pilots. */
+    public static boolean isStale(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.hasProperty(RemoteControlUnitBlock.POWERED)
+                && state.getValue(RemoteControlUnitBlock.POWERED) != strength(level, pos) > 0;
+    }
+
+    /** Brings the block at {@code pos}, if it is an RCU, and its neighbours up to date with the output. */
+    public static void refresh(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.hasProperty(RemoteControlUnitBlock.POWERED)) {
+            return;
+        }
+        if (isStale(level, pos)) {
+            level.setBlock(pos, state.setValue(RemoteControlUnitBlock.POWERED, strength(level, pos) > 0),
+                    Block.UPDATE_ALL);
+        } else {
+            level.updateNeighborsAt(pos, state.getBlock());
+        }
     }
 }

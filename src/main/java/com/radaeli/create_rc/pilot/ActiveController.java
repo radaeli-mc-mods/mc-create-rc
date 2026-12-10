@@ -6,6 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * The controller a player is using, read from the player's own hands. Runs on both sides.
@@ -46,10 +47,15 @@ public final class ActiveController {
         return null;
     }
 
-    /** Whether a controller of any kind that the player is using is bound to {@code rcuId}. */
-    public static boolean inUseBoundTo(Player player, UUID rcuId) {
+    /**
+     * Whether a controller of any kind that the player is using is bound to {@code rcuId}.
+     *
+     * @param resolve what a bound identity stands for now (see {@link PairableItems#holdsBindingTo})
+     */
+    public static boolean inUseBoundTo(Player player, UUID rcuId, UnaryOperator<UUID> resolve) {
         for (ControllerKind kind : ControllerKind.all()) {
-            if (rcuId.equals(boundRcu(player, kind))) {
+            UUID bound = boundRcu(player, kind);
+            if (bound != null && rcuId.equals(resolve.apply(bound))) {
                 return true;
             }
         }

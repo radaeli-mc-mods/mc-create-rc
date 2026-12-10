@@ -22,7 +22,9 @@ public final class RcuReconciler {
          * The identity is still alive at its recorded location, so this block is a copy (for
          * example a copied block entity or a schematic). It must mint a new identity.
          */
-        REPLACE_COPIED_ID
+        REPLACE_COPIED_ID,
+        /** A merge retired this identity: the block stays where it is and is no installation (D06). */
+        IGNORE_RETIRED
     }
 
     private RcuReconciler() {
@@ -34,11 +36,15 @@ public final class RcuReconciler {
      * @param observedAt           where the block was found
      * @param liveAtExistingLocation whether an RCU with {@code blockId} is loaded at
      *                             {@code existing.location()}; only consulted when that location differs
+     * @param retired              whether a merge retired {@code blockId}
      */
     public static Action decide(UUID blockId, Optional<RcuEntry> existing, RcuLocation observedAt,
-                                boolean liveAtExistingLocation) {
+                                boolean liveAtExistingLocation, boolean retired) {
         if (blockId == null) {
             return Action.ASSIGN_NEW_ID;
+        }
+        if (retired) {
+            return Action.IGNORE_RETIRED;
         }
         if (existing.isEmpty()) {
             return Action.REGISTER;

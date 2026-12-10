@@ -55,6 +55,9 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2i;
 import org.joml.Vector3f;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -93,6 +96,7 @@ import java.util.UUID;
  * <p>Server thread only.
  */
 public final class RemoteViewTracker {
+    private static final Logger LOGGER = LoggerFactory.getLogger("create_rc.fpv");
     public static final RemoteViewTracker INSTANCE = new RemoteViewTracker();
 
     /** Chunks sent in full to one viewer per tick at most, whatever the byte budget. Provisional (D08). */
@@ -117,7 +121,7 @@ public final class RemoteViewTracker {
         private ResourceKey<Level> dimension;
         private Vec3 camera;
         private final int radius;
-        private final boolean ticketed;
+        private boolean ticketed;
         @Nullable
         private ChunkPos center;
         @Nullable
@@ -165,14 +169,19 @@ public final class RemoteViewTracker {
         sendWeather(level, viewer);
     }
 
-    /** Moves the camera of a session. A change of dimension restarts the stream from nothing. */
-    public void move(UUID session, ServerLevel level, Vec3 camera) {
+    /**
+     * Moves the camera of a session. A change of dimension restarts the stream from nothing.
+     *
+     * @param ticketed as in {@link #open}; it changes when the structure holding the camera is assembled or
+     *                 disassembled, and a static camera must stop loading chunks at once
+     */
+    public void move(UUID session, ServerLevel level, Vec3 camera, boolean ticketed) {
         Viewer viewer = viewers.get(session);
         if (viewer == null) {
             return;
         }
+        viewer.ticketed = ticketed;
         if (viewer.dimension != level.dimension()) {
-            boolean ticketed = viewer.ticketed;
             int radius = viewer.radius;
             ServerPlayer player = viewer.player;
             close(session);
@@ -237,26 +246,44 @@ public final class RemoteViewTracker {
         return viewers.size();
     }
 
-    public void tick(MinecraftServer server) {
+    /**
+     * Sends each view its share of this tick.
+     *
+     * @return the sessions whose stream failed; they are closed here, and what happens to them is the caller's
+     */
+    public List<UUID> tick(MinecraftServer server) {
+        List<UUID> failed = new ArrayList<>();
         for (Viewer viewer : List.copyOf(viewers.values())) {
             ServerLevel level = server.getLevel(viewer.dimension);
             if (level == null || viewer.player.hasDisconnected()) {
                 close(viewer.session);
                 continue;
             }
-            updateTicket(level, viewer);
-            updateChunks(level, viewer);
-            updateSublevels(level, viewer);
-            if (server.getTickCount() % ENTITY_SCAN_INTERVAL == 0) {
-                updateEntities(level, viewer);
+            try {
+                stream(server, level, viewer);
+            } catch (RuntimeException failure) {
+                // One broken view must neither stop the server nor leave its ticket behind.
+                LOGGER.warn("The stream of FPV session {} failed", viewer.session, failure);
+                close(viewer.session);
+                failed.add(viewer.session);
             }
-            if (level.getGameTime() - viewer.lastTimeSync >= 20) {
-                viewer.lastTimeSync = level.getGameTime();
-                queue(viewer, new ClientboundSetTimePacket(level.getGameTime(), level.getDayTime(),
-                        level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)));
-            }
-            flush(viewer);
         }
+        return failed;
+    }
+
+    private void stream(MinecraftServer server, ServerLevel level, Viewer viewer) {
+        updateTicket(level, viewer);
+        updateChunks(level, viewer);
+        updateSublevels(level, viewer);
+        if (server.getTickCount() % ENTITY_SCAN_INTERVAL == 0) {
+            updateEntities(level, viewer);
+        }
+        if (level.getGameTime() - viewer.lastTimeSync >= 20) {
+            viewer.lastTimeSync = level.getGameTime();
+            queue(viewer, new ClientboundSetTimePacket(level.getGameTime(), level.getDayTime(),
+                    level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)));
+        }
+        flush(viewer);
     }
 
     /** The server is going away: tickets and state are dropped. */

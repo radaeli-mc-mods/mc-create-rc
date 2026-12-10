@@ -26,6 +26,8 @@ public final class RcuGameTestMod {
             event.register(FpvCameraSwitchTests.class);
             event.register(GogglesTests.class);
             event.register(GogglesSessionTests.class);
+            event.register(StructureChangeTests.class);
+            event.register(SessionRecoveryTests.class);
         });
     }
 }

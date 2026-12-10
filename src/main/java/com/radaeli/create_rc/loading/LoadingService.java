@@ -146,16 +146,29 @@ public final class LoadingService {
         REFERENCES.release(session.id(), now, LoadingConfig.gracePeriodTicks());
     }
 
-    /** A split or merge can move an installation to another sublevel; its sessions' references follow it. */
+    /**
+     * Keeps every session's reference on the sublevel its installation is on now. A split or a merge moves it to
+     * another sublevel, a disassembly leaves it static, and an assembly puts a static one on a sublevel.
+     */
     private static void follow(MinecraftServer current, long now) {
         for (Session session : SessionRegistry.all()) {
-            Optional<UUID> held = REFERENCES.sublevelOf(session.id());
-            if (held.isEmpty()) {
+            Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
+            if (entry.isEmpty()) {
                 continue;
             }
-            Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
-            @Nullable UUID currentSublevel = entry.map(RcuEntry::sublevelId).orElse(null);
-            if (entry.isEmpty() || held.get().equals(currentSublevel)) {
+            @Nullable UUID currentSublevel = entry.get().sublevelId();
+            Optional<UUID> held = REFERENCES.sublevelOf(session.id());
+            if (held.isEmpty()) {
+                // A session that had nothing to hold, now on a sublevel: it takes a reference within the quotas,
+                // and goes without one while they are full.
+                if (currentSublevel != null && LoadingConfig.remoteLoading()
+                        && REFERENCES.acquire(session.id(), session.intent().playerId(), currentSublevel,
+                        LoadingConfig.maxSublevelsPerPlayer(), LoadingConfig.maxSublevelsGlobal()).admitted()) {
+                    LOADER.request(current, entry.get().location().dimension(), currentSublevel);
+                }
+                continue;
+            }
+            if (held.get().equals(currentSublevel)) {
                 continue;
             }
             if (currentSublevel == null) {

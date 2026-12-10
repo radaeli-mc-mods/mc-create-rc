@@ -1,6 +1,8 @@
 package com.radaeli.create_rc.fpv.camera;
 
+import com.radaeli.create_rc.loading.LoadedBlocks;
 import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuRegistry;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
@@ -79,7 +81,7 @@ public final class CameraRegistry {
         Map<UUID, CameraRef> byId = new HashMap<>();
         for (CameraRef ref : all) {
             byId.put(ref.id(), ref);
-            candidates.add(toSelection(ref));
+            candidates.add(toSelection(server, ref));
         }
         List<CameraRef> result = new ArrayList<>();
         for (CameraSelection.Camera camera : CameraSelection.select(installation, candidates, STATIC_LINK_RANGE)) {
@@ -106,7 +108,7 @@ public final class CameraRegistry {
                 it.remove();
                 continue;
             }
-            if (!level.isLoaded(tracked.getValue().pos())) {
+            if (!LoadedBlocks.isLoaded(level, tracked.getValue().pos())) {
                 continue;
             }
             CameraRef ref = read(level, tracked.getKey(), tracked.getValue().pos());
@@ -208,7 +210,7 @@ public final class CameraRegistry {
             TRACKED.remove(id);
             return null;
         }
-        if (!level.isLoaded(place.pos())) {
+        if (!LoadedBlocks.isLoaded(level, place.pos())) {
             return null;
         }
         CameraRef ref = read(level, id, place.pos());
@@ -221,7 +223,8 @@ public final class CameraRegistry {
     /** Reads the camera from its block entity, or {@code null} if the block there no longer carries {@code id}. */
     @Nullable
     private static CameraRef read(ServerLevel level, UUID id, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof FpvCameraBlockEntity camera) || camera.isRemoved()
+        // Open views read every tracked camera each tick: that must not keep any of their chunks loaded.
+        if (!(LoadedBlocks.entity(level, pos) instanceof FpvCameraBlockEntity camera) || camera.isRemoved()
                 || !id.equals(camera.cameraId()) || !(camera.getBlockState().getBlock() instanceof FpvCameraBlock)) {
             return null;
         }
@@ -231,8 +234,9 @@ public final class CameraRegistry {
                 camera.getBlockState().getValue(FpvCameraBlock.FACING), camera.fov(), camera.linkedRcu());
     }
 
-    private static CameraSelection.Camera toSelection(CameraRef ref) {
+    private static CameraSelection.Camera toSelection(MinecraftServer server, CameraRef ref) {
+        // A camera linked to an RCU that was merged since belongs to the one that took its place.
         return new CameraSelection.Camera(ref.id(), ref.dimension().location().toString(), ref.sublevel(),
-                ref.pos().getX(), ref.pos().getY(), ref.pos().getZ(), ref.linkedRcu());
+                ref.pos().getX(), ref.pos().getY(), ref.pos().getZ(), RcuRegistry.resolve(server, ref.linkedRcu()));
     }
 }

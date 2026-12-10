@@ -93,6 +93,11 @@ public final class SessionRegistry {
         return closeWhere(session -> session.intent().rcuId().equals(rcuId), reason);
     }
 
+    /** Sessions of a merged RCU carry on with the one that took its place. */
+    public static int retarget(UUID from, UUID to) {
+        return PILOT.retarget(from, to) + FPV.retarget(from, to);
+    }
+
     public static void tick(long now) {
         PILOT.tick(now);
         FPV.tick(now);

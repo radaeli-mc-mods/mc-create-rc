@@ -20,10 +20,12 @@ public final class RcuSavedData extends SavedData {
             new SavedData.Factory<>(RcuSavedData::new, RcuSavedData::load);
 
     /**
-     * Version 2 added the shared list, version 3 the last chunk of each sublevel. Older files load with an
-     * empty list and no chunks.
+     * Version 2 added the shared list, version 3 the last chunk of each sublevel, version 4 the identities retired
+     * by merges. Older files load with an empty list, no chunks and no aliases.
      */
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
+    private static final String TAG_ALIASES = "Aliases";
+    private static final String KEY_SURVIVOR = "Survivor";
     private static final String TAG_CHUNKS = "SublevelChunks";
     private static final String KEY_CHUNK_X = "ChunkX";
     private static final String KEY_CHUNK_Z = "ChunkZ";
@@ -68,6 +70,14 @@ public final class RcuSavedData extends SavedData {
             chunkTag.putInt(KEY_CHUNK_Z, chunk.z());
             chunks.add(chunkTag);
         });
+        ListTag aliases = new ListTag();
+        index.aliases().forEach((retired, survivor) -> {
+            CompoundTag alias = new CompoundTag();
+            alias.putUUID(KEY_ID, retired);
+            alias.putUUID(KEY_SURVIVOR, survivor);
+            aliases.add(alias);
+        });
+        tag.put(TAG_ALIASES, aliases);
         tag.putInt(TAG_VERSION, VERSION);
         tag.put(TAG_ENTRIES, entries);
         tag.put(TAG_CHUNKS, chunks);
@@ -86,6 +96,14 @@ public final class RcuSavedData extends SavedData {
             if (chunkTag.hasUUID(KEY_SUBLEVEL)) {
                 index.rememberChunk(chunkTag.getUUID(KEY_SUBLEVEL), new SublevelChunk(
                         chunkTag.getString(KEY_DIMENSION), chunkTag.getInt(KEY_CHUNK_X), chunkTag.getInt(KEY_CHUNK_Z)));
+            }
+        }
+        // After the entries: retiring also drops an entry that should not have been saved beside its own alias.
+        ListTag aliases = tag.getList(TAG_ALIASES, Tag.TAG_COMPOUND);
+        for (int i = 0; i < aliases.size(); i++) {
+            CompoundTag alias = aliases.getCompound(i);
+            if (alias.hasUUID(KEY_ID) && alias.hasUUID(KEY_SURVIVOR)) {
+                index.retire(alias.getUUID(KEY_ID), alias.getUUID(KEY_SURVIVOR));
             }
         }
         return new RcuSavedData(index);

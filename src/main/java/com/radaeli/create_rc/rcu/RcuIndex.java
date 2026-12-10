@@ -21,6 +21,48 @@ public final class RcuIndex {
     private final Map<RcuLocation, UUID> byLocation = new HashMap<>();
     /** Last world chunk of each sublevel that holds an indexed RCU. */
     private final Map<UUID, SublevelChunk> lastChunks = new HashMap<>();
+    /**
+     * Identities retired by a merge (D06), each pointing at the RCU that took its place. Kept for good: a retired
+     * block never becomes an installation again, and items bound to it keep reaching the survivor.
+     */
+    private final Map<UUID, UUID> aliases = new HashMap<>();
+
+    /** The identity that answers for {@code id}: itself, or the survivor of the merges that retired it. */
+    public UUID resolve(UUID id) {
+        UUID current = id;
+        // A chain is as long as the number of merges; the bound only guards a corrupted file against a cycle.
+        for (int hops = 0; hops <= aliases.size(); hops++) {
+            UUID next = aliases.get(current);
+            if (next == null) {
+                return current;
+            }
+            current = next;
+        }
+        return id;
+    }
+
+    /** Whether a merge retired {@code id}. */
+    public boolean isRetired(UUID id) {
+        return aliases.containsKey(id);
+    }
+
+    /**
+     * Retires {@code retired} in favour of {@code survivor}: its entry is removed and the identity becomes an alias.
+     *
+     * @return whether anything changed; a retirement that would point an identity at itself is refused
+     */
+    public boolean retire(UUID retired, UUID survivor) {
+        if (retired.equals(survivor) || resolve(survivor).equals(retired)) {
+            return false;
+        }
+        remove(retired);
+        return !survivor.equals(aliases.put(retired, survivor));
+    }
+
+    /** A snapshot of every alias, for saving. */
+    public Map<UUID, UUID> aliases() {
+        return Map.copyOf(aliases);
+    }
 
     public Optional<RcuEntry> find(UUID id) {
         return Optional.ofNullable(byId.get(id));
@@ -102,5 +144,6 @@ public final class RcuIndex {
         byId.clear();
         byLocation.clear();
         lastChunks.clear();
+        aliases.clear();
     }
 }

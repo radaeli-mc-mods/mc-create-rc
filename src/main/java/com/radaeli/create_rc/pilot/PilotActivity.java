@@ -2,6 +2,7 @@ package com.radaeli.create_rc.pilot;
 
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.session.CloseReason;
 import com.radaeli.create_rc.session.Session;
 import com.radaeli.create_rc.session.SessionKind;
@@ -53,7 +54,7 @@ public final class PilotActivity {
         if (player.isSpectator()) {
             return SessionService.Outcome.DENIED;
         }
-        UUID rcuId = ActiveController.boundRcu(player, kind);
+        UUID rcuId = RcuRegistry.resolve(server, ActiveController.boundRcu(player, kind));
         endPilotsExcept(playerId, rcuId);
         if (rcuId == null) {
             // An unbound controller keeps Create's behaviour; there is nothing to refuse.

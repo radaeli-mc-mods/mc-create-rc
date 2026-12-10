@@ -1,16 +1,25 @@
 package com.radaeli.create_rc.rcu;
 
+import com.radaeli.create_rc.loading.LoadedBlocks;
+import com.radaeli.create_rc.permissions.PermissionService;
+import com.radaeli.create_rc.pilot.PilotOutput;
 import com.radaeli.create_rc.session.CloseReason;
+import com.radaeli.create_rc.session.Session;
 import com.radaeli.create_rc.session.SessionRegistry;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelObserver;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -19,9 +28,14 @@ import org.joml.Vector3dc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -38,7 +52,11 @@ import java.util.UUID;
  *
  * <p>Destruction is recognised in {@code Block.onRemove}, except while a move is in progress. An
  * unloaded installation keeps its identity; it is invalidated only when its chunk is loaded and the
- * block is missing.
+ * block is missing, or when Sable destroys the sublevel that holds it.
+ *
+ * <p>Moves out of a sublevel are judged at the end of their tick: one that left the RCU static ends its pilots
+ * (D05), and one that put it on a sublevel next to the RCU of another structure is a merge, in which one RCU is
+ * drawn to stay and the others become aliases of it (D06).
  */
 public final class RcuRegistry {
     static final Logger LOGGER = LoggerFactory.getLogger("create_rc.rcu");
@@ -52,6 +70,17 @@ public final class RcuRegistry {
     private static final Set<PendingCheck> PENDING = new LinkedHashSet<>();
     private static final Set<RcuLocation> MOVING = new HashSet<>();
 
+    /** An RCU that Sable moved off the sublevel {@code from}, judged once the move is over. */
+    private record Arrival(UUID id, UUID from, ServerLevel level, BlockPos pos) {
+    }
+
+    private record LostSublevel(ServerLevel level, UUID id) {
+    }
+
+    private static final List<Arrival> ARRIVALS = new ArrayList<>();
+    private static final Set<LostSublevel> LOST = new LinkedHashSet<>();
+    private static final Set<ServerLevel> OBSERVED = Collections.newSetFromMap(new IdentityHashMap<>());
+
     private RcuRegistry() {
     }
 
@@ -62,6 +91,7 @@ public final class RcuRegistry {
 
     public static void onServerTickPost(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        server.getAllLevels().forEach(RcuRegistry::observe);
         if (!PENDING.isEmpty()) {
             List<PendingCheck> batch = List.copyOf(PENDING);
             PENDING.clear();
@@ -72,6 +102,8 @@ public final class RcuRegistry {
                 }
             }
         }
+        judgeMoves(server);
+        forgetLost(server);
         if (server.getTickCount() % SWEEP_INTERVAL_TICKS == 0) {
             sweep(server);
         }
@@ -80,6 +112,20 @@ public final class RcuRegistry {
     public static void onServerStopping() {
         PENDING.clear();
         MOVING.clear();
+        ARRIVALS.clear();
+        LOST.clear();
+        OBSERVED.clear();
+    }
+
+    /** The identity that answers for {@code id} after any merge (D06); {@code null} stays {@code null}. */
+    @Nullable
+    public static UUID resolve(MinecraftServer server, @Nullable UUID id) {
+        return id == null ? null : indexOf(server).resolve(id);
+    }
+
+    /** Whether a merge retired {@code id}, so that the block carrying it is no installation any more. */
+    public static boolean isRetired(MinecraftServer server, @Nullable UUID id) {
+        return id != null && indexOf(server).isRetired(id);
     }
 
     /** Diagnostics: the RCU identity stored on the block at {@code pos}, if it is an RCU. */
@@ -118,8 +164,7 @@ public final class RcuRegistry {
         if (level == null) {
             return false;
         }
-        return level.isLoaded(posOf(entry.location()))
-                && isRcuAt(server, entry.location(), entry.id());
+        return isRcuAt(server, entry.location(), entry.id());
     }
 
     /** The server level of an indexed installation, or {@code null} if that dimension is not known. */
@@ -157,6 +202,16 @@ public final class RcuRegistry {
         RcuLocation destination = locationOf(to, toPos);
         UUID sublevel = sublevelAt(to, toPos);
         RcuIndex index = indexOf(to.getServer());
+        if (index.isRetired(unit.rcuId())) {
+            return;
+        }
+        UUID source = sublevelAt(from, fromPos);
+        if (source == null) {
+            source = index.find(unit.rcuId()).map(RcuEntry::sublevelId).orElse(null);
+        }
+        if (source != null) {
+            ARRIVALS.add(new Arrival(unit.rcuId(), source, to, toPos.immutable()));
+        }
         RcuEntry entry = index.find(unit.rcuId())
                 .map(existing -> existing.withLocation(destination, sublevel))
                 .orElseGet(() -> new RcuEntry(unit.rcuId(), unit.owner(), unit.accessMode(),
@@ -180,7 +235,7 @@ public final class RcuRegistry {
                 && isRcuAt(server, existing.get().location(), blockId);
         UUID sublevel = sublevelAt(level, pos);
 
-        switch (RcuReconciler.decide(blockId, existing, here, liveElsewhere)) {
+        switch (RcuReconciler.decide(blockId, existing, here, liveElsewhere, isRetired(server, blockId))) {
             case ASSIGN_NEW_ID -> mint(server, index, unit, here, sublevel, "placed");
             case REPLACE_COPIED_ID -> mint(server, index, unit, here, sublevel, "copied");
             case REGISTER -> put(server, index,
@@ -193,6 +248,154 @@ public final class RcuRegistry {
                 }
             }
             case RELOCATE -> put(server, index, existing.get().withLocation(here, sublevel), "relocated");
+            case IGNORE_RETIRED -> {
+            }
+        }
+    }
+
+    /**
+     * Looks at where the RCUs moved off a sublevel ended up. The blocks and the sublevels are in their final
+     * place by now, which they are not necessarily while the move runs.
+     */
+    private static void judgeMoves(MinecraftServer server) {
+        if (ARRIVALS.isEmpty()) {
+            return;
+        }
+        List<Arrival> arrivals = List.copyOf(ARRIVALS);
+        ARRIVALS.clear();
+        Map<UUID, List<RcuMergeRules.Unit>> onto = new LinkedHashMap<>();
+        Map<UUID, ServerLevel> levels = new LinkedHashMap<>();
+        for (Arrival arrival : arrivals) {
+            if (!isRcuAt(server, locationOf(arrival.level(), arrival.pos()), arrival.id())) {
+                continue;
+            }
+            UUID sublevel = sublevelAt(arrival.level(), arrival.pos());
+            if (sublevel == null) {
+                disassembled(server, arrival.id());
+            } else if (!sublevel.equals(arrival.from())) {
+                onto.computeIfAbsent(sublevel, id -> new ArrayList<>())
+                        .add(new RcuMergeRules.Unit(arrival.id(), arrival.from()));
+                levels.put(sublevel, arrival.level());
+            }
+        }
+        onto.forEach((sublevel, units) -> {
+            Set<UUID> arrived = new HashSet<>();
+            units.forEach(unit -> arrived.add(unit.id()));
+            for (RcuEntry entry : indexOf(server).entries()) {
+                if (sublevel.equals(entry.sublevelId()) && !arrived.contains(entry.id())
+                        && isRcuAt(server, entry.location(), entry.id())) {
+                    units.add(new RcuMergeRules.Unit(entry.id(), sublevel));
+                }
+            }
+            if (RcuMergeRules.isMerge(units)) {
+                merge(server, levels.get(sublevel), units);
+            }
+        });
+    }
+
+    /** Draws the RCU that stays and turns the others into aliases of it, saved so the draw never repeats. */
+    private static void merge(MinecraftServer server, ServerLevel level, List<RcuMergeRules.Unit> units) {
+        RcuIndex index = indexOf(server);
+        UUID survivor = RcuMergeRules.survivor(units, level.random.nextInt(Integer.MAX_VALUE));
+        Set<ServerPlayer> told = new LinkedHashSet<>();
+        for (RcuMergeRules.Unit unit : units) {
+            UUID retired = unit.id();
+            Optional<RcuEntry> entry = index.find(retired);
+            if (retired.equals(survivor) || entry.isEmpty() || !index.retire(retired, survivor)) {
+                continue;
+            }
+            told.addAll(playersOn(server, retired));
+            SessionRegistry.retarget(retired, survivor);
+            refreshOutput(server, entry.get().location());
+            LOGGER.info("RCU {} merged into {}; its identity is now an alias", retired, survivor);
+        }
+        markDirty(server);
+        index.find(survivor).ifPresent(entry -> refreshOutput(server, entry.location()));
+        // The survivor has its own access settings, which apply from now on to whoever came with an alias.
+        PermissionService.reevaluate(server, survivor);
+        Component message = Component.translatable("message.create_rc.rcu.merged", survivor.toString().substring(0, 8));
+        told.forEach(player -> player.displayClientMessage(message, true));
+    }
+
+    /** The installation became static: it keeps its identity, but it cannot be piloted any more (D05). */
+    private static void disassembled(MinecraftServer server, UUID id) {
+        Set<ServerPlayer> pilots = new LinkedHashSet<>();
+        for (Session session : SessionRegistry.pilot().sessions()) {
+            if (session.intent().rcuId().equals(id)) {
+                playerOf(server, session).ifPresent(pilots::add);
+            }
+        }
+        int closed = SessionRegistry.pilot().closeWhere(session -> session.intent().rcuId().equals(id),
+                CloseReason.DISASSEMBLED);
+        if (closed > 0) {
+            Component message = Component.translatable("message.create_rc.pilot.disassembled");
+            pilots.forEach(player -> player.displayClientMessage(message, true));
+        }
+    }
+
+    private static Set<ServerPlayer> playersOn(MinecraftServer server, UUID rcuId) {
+        Set<ServerPlayer> players = new LinkedHashSet<>();
+        for (Session session : SessionRegistry.all()) {
+            if (session.intent().rcuId().equals(rcuId)) {
+                playerOf(server, session).ifPresent(players::add);
+            }
+        }
+        return players;
+    }
+
+    private static Optional<ServerPlayer> playerOf(MinecraftServer server, Session session) {
+        ServerPlayer player = server.getPlayerList().getPlayer(session.intent().playerId());
+        return player != null ? Optional.of(player) : SessionRegistry.holderOf(session.id());
+    }
+
+    private static void observe(ServerLevel level) {
+        if (OBSERVED.contains(level) || SubLevelContainer.getContainer(level) == null) {
+            return;
+        }
+        OBSERVED.add(level);
+        SubLevelContainer.getContainer(level).addObserver(new SubLevelObserver() {
+            @Override
+            public void onSubLevelRemoved(SubLevel subLevel, SubLevelRemovalReason reason) {
+                // Unloading is not destruction: the sublevel comes back with its blocks.
+                if (reason == SubLevelRemovalReason.REMOVED) {
+                    LOST.add(new LostSublevel(level, subLevel.getUniqueId()));
+                }
+            }
+        });
+    }
+
+    /**
+     * Invalidates the RCUs that went down with a destroyed sublevel (PRD 7.5). Those that were moved off it
+     * first, as a disassembly or a merge does, are already recorded elsewhere and are not affected.
+     */
+    private static void forgetLost(MinecraftServer server) {
+        if (LOST.isEmpty()) {
+            return;
+        }
+        List<LostSublevel> lost = List.copyOf(LOST);
+        LOST.clear();
+        for (LostSublevel sublevel : lost) {
+            if (server.getLevel(sublevel.level().dimension()) != sublevel.level()) {
+                continue;
+            }
+            RcuIndex index = indexOf(server);
+            for (RcuEntry entry : index.entries()) {
+                if (!sublevel.id().equals(entry.sublevelId())) {
+                    continue;
+                }
+                index.remove(entry.id());
+                markDirty(server);
+                SessionRegistry.closeAllForRcu(entry.id(), CloseReason.RCU_DESTROYED);
+                LOGGER.info("RCU {} went down with sublevel {}; identity invalidated", entry.id(), sublevel.id());
+            }
+        }
+    }
+
+    /** Makes the neighbours of the RCU at {@code location} read its output again, if its chunk is loaded. */
+    private static void refreshOutput(MinecraftServer server, RcuLocation location) {
+        ServerLevel level = levelOf(server, location);
+        if (level != null && level.isLoaded(posOf(location))) {
+            PilotOutput.refresh(level, posOf(location));
         }
     }
 
@@ -208,10 +411,10 @@ public final class RcuRegistry {
                 continue;
             }
             BlockPos pos = posOf(entry.location());
-            if (!level.isLoaded(pos)) {
+            if (!LoadedBlocks.isLoaded(level, pos)) {
                 continue;
             }
-            if (level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit
+            if (LoadedBlocks.entity(level, pos) instanceof RemoteControlUnitBlockEntity unit
                     && entry.id().equals(unit.rcuId())) {
                 UUID sublevel = sublevelAt(level, pos);
                 if (!Objects.equals(sublevel, entry.sublevelId())) {
@@ -220,6 +423,10 @@ public final class RcuRegistry {
                 SubLevel containing = Sable.HELPER.getContaining(level, pos);
                 if (containing != null) {
                     rememberChunk(server, containing);
+                }
+                // A block saved while a pilot was active comes back powered, with no session behind it.
+                if (PilotOutput.isStale(level, pos)) {
+                    PilotOutput.refresh(level, pos);
                 }
                 continue;
             }
@@ -280,9 +487,8 @@ public final class RcuRegistry {
         if (level == null) {
             return false;
         }
-        BlockPos pos = posOf(location);
-        return level.isLoaded(pos)
-                && level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit
+        // Sessions ask this every tick: it must not keep the chunk loaded by asking.
+        return LoadedBlocks.entity(level, posOf(location)) instanceof RemoteControlUnitBlockEntity unit
                 && id.equals(unit.rcuId());
     }
 
