@@ -1,5 +1,8 @@
 package com.radaeli.create_rc.gametest;
 
+import com.radaeli.create_rc.loading.LoadingConfig;
+import com.radaeli.create_rc.permissions.RcuAccessPayloads;
+import com.radaeli.create_rc.permissions.RcuAccessService;
 import com.radaeli.create_rc.rcu.RcuUpgradeService;
 import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
@@ -96,6 +99,48 @@ public final class RcuUpgradeTests {
                 .thenSucceed();
     }
 
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "upgrade_cards",
+            timeoutTicks = 300)
+    public static void theHomeCardsFollowTheInstalledAntenna(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = new BlockPos(7510, 100, 3000);
+        RcuScene.force(level, pos, 1);
+        ServerPlayer owner = RcuScene.placer(level);
+        UUID[] id = new UUID[1];
+
+        helper.startSequence()
+                .thenExecute(() -> RcuScene.placeBareUnit(level, pos, owner))
+                .thenWaitUntil(() -> {
+                    id[0] = RcuScene.unitId(level, pos);
+                    check(id[0] != null, "identity not assigned yet");
+                })
+                .thenExecute(() -> {
+                    RemoteControlUnitBlockEntity unit = RcuScene.unit(level, pos);
+                    RcuScene.stand(owner, pos);
+
+                    // One card per upgrade type, in slot order; the empty antenna slot tells the native range.
+                    List<RcuAccessPayloads.UpgradeCard> cards = RcuAccessService.upgradeCards(unit);
+                    check(cards.size() == UpgradeType.values().length, "cards: " + cards.size());
+                    RcuAccessPayloads.UpgradeCard antenna = cards.get(UpgradeType.ANTENNA.slot());
+                    check(antenna.typeKey().equals(UpgradeType.ANTENNA.translationKey()), "type: " + antenna.typeKey());
+                    check(antenna.installed().isEmpty(), "an empty slot shows " + antenna.installed());
+                    check(antenna.lines().get(0).valueKey().equals("upgrade.create_rc.antenna.native"),
+                            "the empty slot does not show the native range: " + antenna.lines());
+
+                    // With the brass antenna, the card holds it and its range from the server's config.
+                    useOn(level, pos, owner, new ItemStack(ModContent.BRASS_ANTENNA.get()));
+                    antenna = RcuAccessService.upgradeCards(unit).get(UpgradeType.ANTENNA.slot());
+                    check(antenna.installed().is(ModContent.BRASS_ANTENNA.get()), "card item: " + antenna.installed());
+                    check(antenna.lines().get(0).valueKey().equals("upgrade.create_rc.antenna.blocks")
+                                    && antenna.lines().get(0).args().equals(
+                                    List.of(String.valueOf(LoadingConfig.rangeSettings().tier2Blocks()))),
+                            "the card does not show the brass range: " + antenna.lines());
+                })
+                .thenExecute(() -> RcuScene.releaseAll())
+                .thenSucceed();
+    }
+
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "upgrade_menu",
             timeoutTicks = 300)
     public static void theMenuMovesAntennasBothWaysAndOnlyTakesAntennas(GameTestHelper helper) {
@@ -116,7 +161,7 @@ public final class RcuUpgradeTests {
                     RemoteControlUnitBlockEntity unit = RcuScene.unit(level, pos);
                     RcuScene.stand(owner, pos);
                     owner.getInventory().clearContent();
-                    RcuUpgradesMenu menu = new RcuUpgradesMenu(1, owner.getInventory(), unit);
+                    RcuUpgradesMenu menu = new RcuUpgradesMenu(1, owner.getInventory(), unit, unit.rcuId());
 
                     check(menu.slots.size() == 1 + 36, "the menu has " + menu.slots.size() + " slots");
                     check(menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).x == 80 && menu.getSlot(0).y == 35,

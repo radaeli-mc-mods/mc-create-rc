@@ -20,6 +20,7 @@ import com.radaeli.ruilib.ui.UiPalette;
 import com.radaeli.ruilib.ui.UiScreen;
 import com.radaeli.ruilib.ui.UiTheme;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -30,11 +31,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * RCU permissions screen built exclusively with r-ui-lib, following the Slate &amp; Copper-RF
- * visual direction: crisp dark slate panel, 1px hairline border, 2px left idle/active stripe,
- * instant-apply access mode radio selector, and two-click confirmation for allowlist revocations.
+ * RCU access settings, a flow screen of the home ({@link RcuHomeScreen}), built with r-ui-lib in the Slate &amp;
+ * Copper-RF look ({@link RcuTheme}): the access mode radio selector, applied as it is picked, and the shared list
+ * with two-click confirmation for revocations. The back button returns to the home with the latest snapshot.
  */
-public final class RcuAccessScreen extends UiScreen {
+public final class RcuAccessScreen extends UiScreen implements RcuSnapshotView {
     private static final int PANEL_W = 280;
     private static final int STRIPE_W = 2;
     private static final int PAD_LEFT = 10;
@@ -45,30 +46,10 @@ public final class RcuAccessScreen extends UiScreen {
     private static final int REVOKE_BTN_W = 54;
     private static final int REVOKE_ARM_MILLIS = 3_000;
 
-    private static final UiPalette RC_PALETTE = new UiPalette(
-            0x55090A0C, // screen backdrop dim (blur stays strictly behind the panel)
-            0xF2141619, // panel
-            0xFF1A1D22, // card / surface
-            0xFF2B3038, // border
-            0xFF262B33, // divider
-            0xFFECEFF4, // text
-            0xFF8A93A2, // mutedText
-            0xFFD67B5B, // accent (Copper-RF)
-            0xFF20242B, // button
-            0xFF292E37, // buttonHover
-            0xFF1A1D22, // buttonPressed
-            0xFF4A505C, // disabled
-            0xFFC87456, // focus (Copper-RF idle)
-            0x88000000, // overlay
-            0xFF6BE06B, // success (Signal Mint)
-            0xFFE4B763, // warning (Caution Amber)
-            0xFFE05252  // error (Telemetry Red)
-    );
-
-    private static final UiTheme RC_THEME = new UiTheme(RC_PALETTE, UiTheme.DARK.tokens());
-
-    private static final int ACCENT_IDLE = 0xFFC87456;
-    private static final int TEXT_PRIMARY = 0xFFE2E6EC;
+    private static final UiPalette RC_PALETTE = RcuTheme.PALETTE;
+    private static final UiTheme RC_THEME = RcuTheme.THEME;
+    private static final int ACCENT_IDLE = RcuTheme.ACCENT_IDLE;
+    private static final int TEXT_PRIMARY = RcuTheme.TEXT_PRIMARY;
 
     private RcuAccessPayloads.Snapshot data;
     @Nullable
@@ -79,10 +60,7 @@ public final class RcuAccessScreen extends UiScreen {
     private final Row shellRow;
     private final Column bodyColumn;
 
-    private final Label ownerLabel;
-    private final Label shortIdLabel;
-    private final Label kindLabel;
-    private final Label liveLabel;
+    private final RcuHeader header;
     private final Label readOnlyLabel;
     private final Column modeHost;
     private final Label countLabel;
@@ -101,16 +79,13 @@ public final class RcuAccessScreen extends UiScreen {
         super(Component.translatable("screen.create_rc.rcu_access.title"), rootColumn, RC_THEME);
         this.data = initial;
 
-        this.ownerLabel = new Label(Component.empty(), RC_PALETTE.mutedText());
-        this.shortIdLabel = new Label(Component.empty(), RC_PALETTE.accent());
-        this.kindLabel = new Label(Component.empty(), RC_PALETTE.mutedText());
-        this.liveLabel = new Label(Component.empty());
+        this.header = new RcuHeader(Component.translatable("screen.create_rc.rcu_access.heading"), this::back);
         this.readOnlyLabel = new Label(Component.empty(), RC_PALETTE.warning());
         this.modeHost = new Column(0, Alignment.START, Alignment.STRETCH);
         this.countLabel = new Label(Component.empty(), RC_PALETTE.mutedText());
         this.inactiveHintHost = new Column(0, Alignment.START, Alignment.STRETCH);
 
-        this.nameField = new TextField(Component.translatable("screen.create_rc.rcu_access.player_hint"));
+        this.nameField = new TextField(Component.translatable("screen.create_rc.rcu_access.placeholder"));
         this.nameField.setMaxLength(16);
         this.nameField.setPreferredSize(CONTENT_W - ADD_BTN_W - 4, 18);
 
@@ -136,18 +111,7 @@ public final class RcuAccessScreen extends UiScreen {
     private void buildBody() {
         bodyColumn.add(Spacer.fixed(1, PAD_Y - 4));
 
-        Row headerTop = new Row(4, Alignment.START, Alignment.CENTER);
-        headerTop.add(new Label(Component.translatable("screen.create_rc.rcu_access.title"), RC_PALETTE.text()));
-        headerTop.add(Spacer.flex());
-        headerTop.add(ownerLabel);
-        bodyColumn.add(headerTop);
-
-        Row headerMeta = new Row(0, Alignment.START, Alignment.CENTER);
-        headerMeta.add(shortIdLabel);
-        headerMeta.add(kindLabel);
-        headerMeta.add(Spacer.flex());
-        headerMeta.add(liveLabel);
-        bodyColumn.add(headerMeta);
+        header.addTo(bodyColumn);
 
         bodyColumn.add(new Divider(Divider.Orientation.HORIZONTAL, 1, null, Insets.symmetric(0, 2)));
 
@@ -175,18 +139,7 @@ public final class RcuAccessScreen extends UiScreen {
 
         bodyColumn.add(allowlistPanel);
 
-        bodyColumn.add(new Divider(Divider.Orientation.HORIZONTAL, 1, null, Insets.symmetric(0, 2)));
-
-        Row footer = new Row(4, Alignment.START, Alignment.CENTER);
-        // The antenna and other upgrades live in their own container menu (phase 10); the server checks access.
-        Button upgrades = new Button(Component.translatable("gui.create_rc.rcu_access.upgrades"),
-                () -> PacketDistributor.sendToServer(new RcuAccessPayloads.OpenUpgrades(data.rcuId())));
-        upgrades.setPreferredSize(64, 18);
-        footer.add(upgrades);
-        footer.add(feedbackLabel);
-        footer.add(Spacer.flex());
-        footer.add(new Label(Component.translatable("screen.create_rc.rcu_access.esc"), RC_PALETTE.mutedText()));
-        bodyColumn.add(footer);
+        bodyColumn.add(feedbackLabel);
 
         bodyColumn.add(Spacer.fixed(1, PAD_Y - 4));
     }
@@ -203,10 +156,17 @@ public final class RcuAccessScreen extends UiScreen {
         shellRow.add(Spacer.fixed(PAD_RIGHT, 1));
     }
 
+    /** Back to the home, with what this screen last heard from the server. */
+    private void back() {
+        Minecraft.getInstance().setScreen(new RcuHomeScreen(data));
+    }
+
+    @Override
     public boolean isFor(UUID rcuId) {
         return data.rcuId().equals(rcuId);
     }
 
+    @Override
     public void update(RcuAccessPayloads.Snapshot updated) {
         boolean clearInput = "command.create_rc.access.allowed_added".equals(updated.feedbackKey()) && !updated.feedbackError();
         this.data = updated;
@@ -264,18 +224,7 @@ public final class RcuAccessScreen extends UiScreen {
     private void syncView(boolean clearInput) {
         rebuildShellStripe();
 
-        boolean active = data.activePilots() > 0 || data.activeObservers() > 0;
-        ownerLabel.setText(Component.translatable("screen.create_rc.rcu_access.owner", data.ownerName()));
-        shortIdLabel.setText(Component.literal("#" + data.shortId()));
-        Component kind = Component.translatable(data.isSublevel()
-                ? "screen.create_rc.rcu_access.kind.sublevel"
-                : "screen.create_rc.rcu_access.kind.static");
-        kindLabel.setText(Component.literal(" · ").append(kind));
-
-        liveLabel.setText((active
-                ? Component.translatable("screen.create_rc.rcu_access.live", data.activePilots(), data.activeObservers())
-                : Component.translatable("screen.create_rc.rcu_access.idle"))
-                .withColor(active ? RC_PALETTE.success() : RC_PALETTE.mutedText()));
+        header.sync(data);
 
         readOnlyLabel.setText(data.canEdit()
                 ? Component.empty()
@@ -390,7 +339,7 @@ public final class RcuAccessScreen extends UiScreen {
 
     private net.minecraft.network.chat.MutableComponent feedbackComponent() {
         if (data.feedbackKey().isEmpty()) {
-            return Component.translatable("screen.create_rc.rcu_access.instant_hint");
+            return Component.empty();
         }
         if ("command.create_rc.access.mode_set".equals(data.feedbackKey())) {
             return Component.translatable(

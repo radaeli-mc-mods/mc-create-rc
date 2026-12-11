@@ -3,55 +3,67 @@ package com.radaeli.create_rc.client.rcu;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.radaeli.create_rc.loading.LoadingConfig;
+import com.radaeli.create_rc.permissions.RcuAccessPayloads;
 import com.radaeli.create_rc.range.AntennaItem;
-import com.radaeli.create_rc.range.AntennaRanges;
-import com.radaeli.create_rc.range.LinkRange;
 import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
+import com.radaeli.create_rc.rcu.UpgradeImpact;
+import com.radaeli.create_rc.rcu.UpgradeType;
 import com.radaeli.create_rc.registry.ModContent;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
- * The RCU's upgrades (phase 10): a plain container screen, so JEI and other inventory mods see the antenna slot.
- * Drawn without a texture, in the HUD's colours: an andesite panel with a copper rim, the antenna socket in the
- * middle, what the fitted antenna gives on the left and a turning preview of the RCU wearing it on the right. The
- * preview plays the same drop-in animation as the block when the antenna changes.
+ * The RCU's upgrades (phase 10), a flow screen of the home: a plain container screen, so JEI and other inventory
+ * mods see the antenna slot. Drawn without a texture in the home's look ({@link RcuTheme}): a slate panel with the
+ * copper stripe, the antenna socket in the middle, what the fitted antenna gives on the left and a turning preview
+ * of the RCU wearing it on the right, which plays the block's drop-in animation when the antenna changes. What the
+ * antenna gives comes from the server (the range is the admin's config), in the same snapshot the home reads; the
+ * back button returns to the home.
  */
-public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgradesMenu> {
-    private static final int PANEL = 0xFF2B2B2B;
-    private static final int PANEL_LIGHT = 0xFF3B3B3C;
-    private static final int RIM = 0xFF9A5038;
-    private static final int RIM_LIGHT = 0xFFC87456;
-    private static final int WELL = 0xFF171B23;
-    private static final int SLOT_EDGE_DARK = 0xFF13161D;
-    private static final int SLOT_EDGE_LIGHT = 0xFF464C5F;
-    private static final int TEXT = 0xFFF4EDE2;
-    private static final int MUTED = 0xFFB5A796;
-    private static final int COPPER = 0xFFE0895A;
-    private static final int GREEN = 0xFF6BE06B;
+public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgradesMenu> implements RcuSnapshotView {
+    private static final int PANEL = 0xFF141619;
+    private static final int PANEL_LIGHT = 0xFF1A1D22;
+    private static final int BORDER = 0xFF2B3038;
+    private static final int STRIPE = RcuTheme.ACCENT_IDLE;
+    private static final int WELL = RcuTheme.WELL;
+    private static final int SLOT_EDGE_DARK = 0xFF08090B;
+    private static final int SLOT_EDGE_LIGHT = 0xFF2B3038;
+    private static final int TEXT = 0xFFECEFF4;
+    private static final int MUTED = 0xFF8A93A2;
+    private static final int COPPER = 0xFFD67B5B;
+    private static final int BUTTON = 0xFF20242B;
+    private static final int BUTTON_HOVER = 0xFF292E37;
 
     private static final int INFO_X = 8;
     private static final int INFO_W = 66;
     private static final int PREVIEW_X = 106;
-    private static final int PREVIEW_Y = 14;
+    private static final int PREVIEW_Y = 22;
     private static final int PREVIEW_W = 62;
-    private static final int PREVIEW_H = 60;
+    private static final int PREVIEW_H = 48;
 
+    @Nullable
+    private RcuAccessPayloads.Snapshot latest;
     private int shownTier = -1;
     private int previousTier;
     private long changedAt;
@@ -61,6 +73,54 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         imageWidth = 176;
         imageHeight = 166;
         inventoryLabelY = RcuUpgradesMenu.INVENTORY_Y - 11;
+        titleLabelX = 10;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        Component back = Component.translatable("screen.create_rc.rcu.back");
+        int w = font.width(back) + 14;
+        addRenderableWidget(new BackButton(leftPos + imageWidth - w - 5, topPos + 4, w, 11, back));
+    }
+
+    @Override
+    public boolean isFor(UUID rcuId) {
+        return menu.rcuId().equals(rcuId);
+    }
+
+    @Override
+    public void update(RcuAccessPayloads.Snapshot snapshot) {
+        latest = snapshot;
+    }
+
+    /**
+     * Back to the home. With a snapshot already here the home opens at once and the server's answer refreshes it;
+     * otherwise the menu closes and the home opens when the answer arrives.
+     */
+    private void back() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        if (latest != null) {
+            backToHome(latest);
+        } else {
+            player.closeContainer();
+        }
+        PacketDistributor.sendToServer(new RcuAccessPayloads.OpenHome(menu.rcuId()));
+    }
+
+    /** Closes this menu on both sides and opens the home in its place, without passing through the game. */
+    void backToHome(RcuAccessPayloads.Snapshot snapshot) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        player.connection.send(new ServerboundContainerClosePacket(menu.containerId));
+        minecraft.setScreen(new RcuHomeScreen(snapshot));
+        player.containerMenu = player.inventoryMenu;
     }
 
     @Override
@@ -73,12 +133,12 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
-        // Panel with a copper rim, lit from the top left.
-        graphics.fill(x, y, x + imageWidth, y + imageHeight, RIM);
-        graphics.fill(x + 1, y + 1, x + imageWidth, y + 2, RIM_LIGHT);
-        graphics.fill(x + 1, y + 1, x + 2, y + imageHeight, RIM_LIGHT);
-        graphics.fill(x + 2, y + 2, x + imageWidth - 2, y + imageHeight - 2, PANEL);
-        graphics.fill(x + 2, y + 2, x + imageWidth - 2, y + 12, PANEL_LIGHT);
+        // Slate panel with a hairline border and the copper stripe on the left, as on the home.
+        graphics.fill(x, y, x + imageWidth, y + imageHeight, BORDER);
+        graphics.fill(x + 1, y + 1, x + imageWidth - 1, y + imageHeight - 1, PANEL);
+        graphics.fill(x + 1, y + 1, x + imageWidth - 1, y + 18, PANEL_LIGHT);
+        graphics.fill(x + 1, y + 18, x + imageWidth - 1, y + 19, BORDER);
+        graphics.fill(x + 1, y + 1, x + 3, y + imageHeight - 1, STRIPE);
         // Wells behind the info column and the preview.
         graphics.fill(x + INFO_X - 2, y + 22, x + INFO_X + INFO_W + 2, y + 70, WELL);
         graphics.fill(x + PREVIEW_X, y + PREVIEW_Y, x + PREVIEW_X + PREVIEW_W, y + PREVIEW_Y + PREVIEW_H, WELL);
@@ -99,7 +159,7 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
 
     private void slotFrame(GuiGraphics graphics, int sx, int sy, boolean socket) {
         if (socket) {
-            graphics.fill(sx - 4, sy - 4, sx + 20, sy + 20, RIM);
+            graphics.fill(sx - 4, sy - 4, sx + 20, sy + 20, COPPER);
             graphics.fill(sx - 3, sy - 3, sx + 19, sy + 19, PANEL_LIGHT);
         }
         graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, SLOT_EDGE_DARK);
@@ -109,21 +169,27 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, titleLabelX, titleLabelY, TEXT, false);
+        graphics.drawString(font, title, titleLabelX, 6, TEXT, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, MUTED, false);
         Component socket = Component.translatable("container.create_rc.rcu_upgrades.antenna");
         graphics.drawString(font, socket, RcuUpgradesMenu.ANTENNA_X + 8 - font.width(socket) / 2,
                 RcuUpgradesMenu.ANTENNA_Y - 14, MUTED, false);
     }
 
-    /** What the fitted antenna gives: its name in copper, then the range it adds, from the local config. */
+    /**
+     * What the fitted antenna gives: its name in copper, then the first line of the server's report (the range), or
+     * what the empty slot leaves. The whole report is on the home.
+     */
     private void info(GuiGraphics graphics, ItemStack antenna) {
         int x = leftPos + INFO_X;
         int y = topPos + 26;
+        RcuAccessPayloads.ImpactLine first = firstAntennaLine();
         if (!(antenna.getItem() instanceof AntennaItem item)) {
-            for (FormattedCharSequence line : font.split(Component.translatable("container.create_rc.rcu_upgrades.empty"), INFO_W)) {
-                graphics.drawString(font, line, x, y, MUTED, false);
-                y += font.lineHeight + 1;
+            if (first != null) {
+                for (FormattedCharSequence line : font.split(lineText(first), INFO_W)) {
+                    graphics.drawString(font, line, x, y, MUTED, false);
+                    y += font.lineHeight + 1;
+                }
             }
             return;
         }
@@ -133,17 +199,60 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
             y += font.lineHeight + 1;
         }
         y += 3;
-        LinkRange range = AntennaRanges.of(item.tier().level(), LoadingConfig.rangeSettings());
-        Component text = range.isUnlimited()
-                ? Component.translatable("container.create_rc.rcu_upgrades.unlimited")
-                : Component.translatable("container.create_rc.rcu_upgrades.range", range.blocks());
-        for (FormattedCharSequence line : font.split(text, INFO_W)) {
-            graphics.drawString(font, line, x, y, GREEN, false);
-            y += font.lineHeight + 1;
+        // The report can lag one round trip behind the slot; it only shows when it describes an antenna.
+        if (first != null && !first.labelKey().isEmpty()) {
+            int color = RcuTheme.color(UpgradeImpact.Emphasis.ofOrdinal(first.emphasis()));
+            for (FormattedCharSequence line : font.split(lineText(first), INFO_W)) {
+                graphics.drawString(font, line, x, y, color, false);
+                y += font.lineHeight + 1;
+            }
         }
         // The tier mark of DESIGN-CONTROLE D4: one pin per tier.
         for (int i = 0; i < item.tier().level(); i++) {
             graphics.fill(x + i * 4, y + 3, x + i * 4 + 2, y + 6, COPPER);
+        }
+    }
+
+    @Nullable
+    private RcuAccessPayloads.ImpactLine firstAntennaLine() {
+        if (latest == null || latest.upgrades().size() <= UpgradeType.ANTENNA.slot()) {
+            return null;
+        }
+        List<RcuAccessPayloads.ImpactLine> lines = latest.upgrades().get(UpgradeType.ANTENNA.slot()).lines();
+        return lines.isEmpty() ? null : lines.get(0);
+    }
+
+    private static Component lineText(RcuAccessPayloads.ImpactLine line) {
+        Component value = Component.translatable(line.valueKey(), line.args().toArray());
+        return line.labelKey().isEmpty()
+                ? value
+                : Component.translatable("container.create_rc.rcu_upgrades.line", Component.translatable(line.labelKey()), value);
+    }
+
+    /** A flat button in the panel's colours, so the vanilla widget does not break the look. */
+    private final class BackButton extends AbstractButton {
+        BackButton(int x, int y, int width, int height, Component message) {
+            super(x, y, width, height, message);
+        }
+
+        @Override
+        public void onPress() {
+            back();
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            graphics.fill(getX(), getY(), getX() + width, getY() + height, BORDER);
+            graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1,
+                    isHoveredOrFocused() ? BUTTON_HOVER : BUTTON);
+            int textY = getY() + (height - font.lineHeight) / 2 + 1;
+            graphics.drawString(font, "\u2039", getX() + 4, textY, COPPER, false);
+            graphics.drawString(font, getMessage(), getX() + 10, textY, isHoveredOrFocused() ? TEXT : MUTED, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
         }
     }
 

@@ -19,7 +19,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The two ways a player changes an RCU's upgrades: the upgrades menu, opened from the access screen, and an antenna
+ * The two ways a player changes an RCU's upgrades: the upgrades menu, opened from the RCU home, and an antenna
  * installed straight from the hand. Both ask for the same permission as configuring the RCU (the owner, or an
  * operator), and both are decided on the server.
  */
@@ -55,8 +55,14 @@ public final class RcuUpgradeService {
             player.displayClientMessage(Component.translatable("command.create_rc.access.no_permission"), true);
             return false;
         }
-        player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RcuUpgradesMenu(id, inventory, unit),
-                Component.translatable("container.create_rc.rcu_upgrades")), buffer -> buffer.writeBlockPos(pos));
+        UUID id = entry.get().id();
+        player.openMenu(new SimpleMenuProvider((menuId, inventory, ignored) -> new RcuUpgradesMenu(menuId, inventory, unit, id),
+                Component.translatable("container.create_rc.rcu_upgrades")), buffer -> {
+            buffer.writeBlockPos(pos);
+            buffer.writeUUID(id);
+        });
+        // The menu's report of what the upgrades do comes from the server's config, in a refresh of the home's data.
+        RcuAccessService.sendRefresh(player, entry.get(), unit);
         return true;
     }
 

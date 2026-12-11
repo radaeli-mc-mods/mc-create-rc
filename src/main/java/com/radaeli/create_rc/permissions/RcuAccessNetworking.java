@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-/** Registers the RCU access screen payloads; client handlers stay off the dedicated server. */
+/** Registers the RCU screen payloads (home, access, upgrades report); client handlers stay off the dedicated server. */
 public final class RcuAccessNetworking {
     private static final String PROTOCOL_VERSION = "1";
 
@@ -27,6 +27,8 @@ public final class RcuAccessNetworking {
                 RcuAccessNetworking::setMode);
         registrar.playToServer(RcuAccessPayloads.OpenUpgrades.TYPE, RcuAccessPayloads.OpenUpgrades.STREAM_CODEC,
                 RcuAccessNetworking::openUpgrades);
+        registrar.playToServer(RcuAccessPayloads.OpenHome.TYPE, RcuAccessPayloads.OpenHome.STREAM_CODEC,
+                RcuAccessNetworking::openHome);
         registrar.playToServer(RcuAccessPayloads.AddAllowed.TYPE, RcuAccessPayloads.AddAllowed.STREAM_CODEC,
                 RcuAccessNetworking::addAllowed);
         registrar.playToServer(RcuAccessPayloads.RevokeAllowed.TYPE, RcuAccessPayloads.RevokeAllowed.STREAM_CODEC,
@@ -47,6 +49,12 @@ public final class RcuAccessNetworking {
     private static void openUpgrades(RcuAccessPayloads.OpenUpgrades payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             context.enqueueWork(() -> RcuUpgradeService.open(player, payload.rcuId()));
+        }
+    }
+
+    private static void openHome(RcuAccessPayloads.OpenHome payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> RcuAccessService.openHome(player, payload.rcuId()));
         }
     }
 

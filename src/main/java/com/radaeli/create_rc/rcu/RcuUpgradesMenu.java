@@ -14,6 +14,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.UUID;
+
 /**
  * The menu of an RCU's upgrade slots (PROPOSTA A11): a vanilla container menu, separate from the permissions
  * screen. The upgrade slots come first, then the player's inventory and hotbar, laid out for a 176 x 166 screen.
@@ -36,25 +38,27 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
     private static final int END = HOTBAR_START + 9;
 
     private final BlockPos pos;
+    private final UUID rcuId;
     @Nullable
     private final RemoteControlUnitBlockEntity unit;
     private final Container upgrades;
 
-    /** Client side, from the extra data of {@code openMenu}: the position of the RCU block. */
+    /** Client side, from the extra data of {@code openMenu}: the position of the RCU block and its installation id. */
     public RcuUpgradesMenu(int id, Inventory inventory, FriendlyByteBuf data) {
-        this(id, inventory, data.readBlockPos(), new RcuUpgradeContainer(() -> {
+        this(id, inventory, data.readBlockPos(), data.readUUID(), new RcuUpgradeContainer(() -> {
         }), null);
     }
 
-    /** Server side, around the real container of {@code unit}. */
-    public RcuUpgradesMenu(int id, Inventory inventory, RemoteControlUnitBlockEntity unit) {
-        this(id, inventory, unit.getBlockPos(), unit.upgrades(), unit);
+    /** Server side, around the real container of {@code unit}, the installation {@code rcuId}. */
+    public RcuUpgradesMenu(int id, Inventory inventory, RemoteControlUnitBlockEntity unit, UUID rcuId) {
+        this(id, inventory, unit.getBlockPos(), rcuId, unit.upgrades(), unit);
     }
 
-    private RcuUpgradesMenu(int id, Inventory inventory, BlockPos pos, Container upgrades,
+    private RcuUpgradesMenu(int id, Inventory inventory, BlockPos pos, UUID rcuId, Container upgrades,
                             @Nullable RemoteControlUnitBlockEntity unit) {
         super(ModContent.RCU_UPGRADES_MENU.get(), id);
         this.pos = pos;
+        this.rcuId = rcuId;
         this.unit = unit;
         this.upgrades = upgrades;
         addSlot(new Slot(upgrades, UpgradeType.ANTENNA.slot(), ANTENNA_X, ANTENNA_Y) {
@@ -81,6 +85,11 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
     /** The RCU block this menu is about, in its own level's coordinates (a plot position on a sublevel). */
     public BlockPos pos() {
         return pos;
+    }
+
+    /** The installation this menu belongs to, so the screen can go back to its home. */
+    public UUID rcuId() {
+        return rcuId;
     }
 
     /**

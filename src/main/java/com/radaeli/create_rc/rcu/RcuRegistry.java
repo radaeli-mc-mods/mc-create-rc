@@ -2,6 +2,7 @@ package com.radaeli.create_rc.rcu;
 
 import com.radaeli.create_rc.loading.LoadedBlocks;
 import com.radaeli.create_rc.permissions.PermissionService;
+import com.radaeli.create_rc.permissions.RcuAccessService;
 import com.radaeli.create_rc.pilot.PilotOutput;
 import com.radaeli.create_rc.session.CloseReason;
 import com.radaeli.create_rc.session.Session;
@@ -201,6 +202,7 @@ public final class RcuRegistry {
         if (id == null) {
             return;
         }
+        RcuAccessService.upgradesChanged(id);
         MinecraftServer server = level.getServer();
         RcuIndex index = indexOf(server);
         RcuLocation here = locationOf(level, unit.getBlockPos());

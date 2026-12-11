@@ -20,6 +20,7 @@ import com.radaeli.create_rc.pilot.PilotNetworking;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuCommands;
 import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.permissions.RcuAccessService;
 import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.registry.ModSounds;
 import com.radaeli.create_rc.session.SessionRegistry;
@@ -54,6 +55,7 @@ public final class CreateRcMod {
         modBus.addListener(RcuAccessNetworking::register);
         modBus.addListener(TransmitterNetworking::register);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(RcuAccessService::onServerTickPost);
         // Before the sessions are checked, so that a camera moved this tick is already where it went.
         NeoForge.EVENT_BUS.addListener(CameraRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(PilotLink::onServerTickPost);
