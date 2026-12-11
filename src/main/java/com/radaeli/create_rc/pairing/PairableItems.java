@@ -3,6 +3,7 @@ package com.radaeli.create_rc.pairing;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.pilot.ControllerKind;
+import com.radaeli.create_rc.transmitter.Transmitters;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -38,13 +39,15 @@ public final class PairableItems {
     }
 
     /**
-     * Whether the player holds a controller bound to {@code rcuId} in either hand. Read from the server's inventory.
+     * Whether the player holds a controller bound to {@code rcuId} in either hand, or wears a transmitter bound to it.
+     * Read from the server's inventory.
      *
      * @param resolve what a bound identity stands for now, so that a binding to a merged RCU reaches the survivor
      */
     public static boolean holdsBindingTo(Player player, UUID rcuId, UnaryOperator<UUID> resolve) {
         return holdsController(player.getMainHandItem(), rcuId, resolve)
-                || holdsController(player.getOffhandItem(), rcuId, resolve);
+                || holdsController(player.getOffhandItem(), rcuId, resolve)
+                || holdsController(Transmitters.worn(player), rcuId, resolve);
     }
 
     private static boolean holdsController(ItemStack stack, UUID rcuId, UnaryOperator<UUID> resolve) {

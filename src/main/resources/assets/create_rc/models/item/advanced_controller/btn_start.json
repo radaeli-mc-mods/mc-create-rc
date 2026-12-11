@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "0": "create_rc:item/advanced_controller",
+    "particle": "create_rc:item/advanced_controller"
+  },
+  "elements": [
+    {
+      "name": "btn_start",
+      "from": [
+        9,
+        4,
+        11
+      ],
+      "to": [
+        10,
+        5,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            7.75,
+            5.75,
+            8
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            6,
+            7.75,
+            6.25,
+            8
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            5.75,
+            7.75,
+            6,
+            8
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            6.25,
+            7.75,
+            6.5,
+            8
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            7.75,
+            6.75,
+            8
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            6.75,
+            7.75,
+            7,
+            8
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

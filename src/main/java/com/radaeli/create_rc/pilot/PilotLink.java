@@ -121,7 +121,15 @@ public final class PilotLink {
         UUID id = session.id();
         UUID rcuId = session.intent().rcuId();
         Optional<RemoteSignalRouter.Target> target = targetOf(current, rcuId);
-        String blocker = target.isEmpty() ? "installation has no sublevel yet" : RemoteReach.routeBlocker(current, player, rcuId);
+        String blocker;
+        if (target.isEmpty()) {
+            blocker = "installation has no sublevel yet";
+        } else if (player != null && TransmitterPilot.inUseBoundTo(current, player, rcuId)) {
+            // The transmitter has no transmission of Create's own: either it is within sight or the view extends it.
+            blocker = RemoteReach.transmitterRouteBlocker(current, player, rcuId);
+        } else {
+            blocker = RemoteReach.routeBlocker(current, player, rcuId);
+        }
         boolean was = RemoteSignalRouter.INSTANCE.isBound(id);
         if (blocker == null) {
             RemoteSignalRouter.INSTANCE.bind(current, id, session.intent().playerId(), target.get());
@@ -158,7 +166,8 @@ public final class PilotLink {
         if (refusal != null) {
             return Optional.of(reasonFor(refusal, player));
         }
-        if (!ActiveController.inUseBoundTo(player, session.intent().rcuId(), id -> RcuRegistry.resolve(current, id))) {
+        if (!ActiveController.inUseBoundTo(player, session.intent().rcuId(), id -> RcuRegistry.resolve(current, id))
+                && !TransmitterPilot.inUseBoundTo(current, player, session.intent().rcuId())) {
             return Optional.of(replacementReason(player));
         }
         return Optional.empty();

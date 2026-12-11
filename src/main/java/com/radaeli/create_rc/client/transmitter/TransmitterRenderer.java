@@ -9,6 +9,7 @@ import com.radaeli.create_rc.transmitter.TransmitterRig;
 import com.radaeli.create_rc.transmitter.TransmitterShape;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
@@ -52,6 +53,10 @@ public final class TransmitterRenderer {
                 event.register(part(tier, part, false));
                 event.register(part(tier, part, true));
             }
+            for (TransmitterControls.Control control : TransmitterControls.of(tier)) {
+                event.register(part(tier, control.part(), false));
+                event.register(part(tier, control.part(), true));
+            }
         }
     }
 
@@ -67,6 +72,13 @@ public final class TransmitterRenderer {
     public static void draw(PoseStack poseStack, MultiBufferSource buffer, int light, TransmitterTier tier, boolean lit,
                             TransmitterRig.Placement placement, float unit, float blockScale,
                             TransmitterMotion.Frame frame, float[] sticks) {
+        draw(poseStack, buffer, light, tier, lit, placement, unit, blockScale, frame, sticks, TransmitterControls.Pose.REST);
+    }
+
+    /** As above, with the controls pressed, the keypad keys lit and the screen's bars as {@code controls} says. */
+    public static void draw(PoseStack poseStack, MultiBufferSource buffer, int light, TransmitterTier tier, boolean lit,
+                            TransmitterRig.Placement placement, float unit, float blockScale,
+                            TransmitterMotion.Frame frame, float[] sticks, TransmitterControls.Pose controls) {
         TransmitterShape shape = tier.shape();
         VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
         poseStack.pushPose();
@@ -78,9 +90,18 @@ public final class TransmitterRenderer {
         poseStack.translate(-TransmitterRig.PIVOT[0] / 16F, -TransmitterRig.PIVOT[1] / 16F, -TransmitterRig.PIVOT[2] / 16F);
 
         model(poseStack, consumer, tier, "body", lit, light);
+        for (TransmitterControls.Control control : TransmitterControls.of(tier)) {
+            control(poseStack, consumer, tier, control, controls.press(control.input()), lit, light);
+        }
+        TransmitterControls.screen(poseStack, buffer, tier, controls.bars());
         for (TransmitterShape.Stick stick : shape.sticks()) {
+            String click = TransmitterControls.clickOf(tier, stick.part());
+            float pressed = click == null ? 0F : controls.press(click);
+            poseStack.pushPose();
+            poseStack.translate(0F, -TransmitterControls.KEY_TRAVEL * pressed / 16F, 0F);
             stick(poseStack, consumer, tier, stick.part(), stick.pivot(), sticks[stick.input() * 2],
                     sticks[stick.input() * 2 + 1], lit, light);
+            poseStack.popPose();
         }
         antenna(poseStack, consumer, tier, shape.rightAntenna(), frame.antenna(), lit, light);
         antenna(poseStack, consumer, tier, shape.leftAntenna(), frame.antennaLeft(), lit, light);
@@ -88,6 +109,7 @@ public final class TransmitterRenderer {
             poseStack.pushPose();
             turnAbout(poseStack, half.hinge(), half.angle(frame.keypad()));
             model(poseStack, consumer, tier, half.part(), lit, light);
+            TransmitterControls.keypad(poseStack, buffer, tier, half.part().endsWith("left"), controls);
             poseStack.popPose();
         }
 
@@ -151,11 +173,46 @@ public final class TransmitterRenderer {
         poseStack.popPose();
     }
 
+    /**
+     * One control of the body, moved by how far it is pressed: keys sink, switches flip about their hinge,
+     * triggers and paddles slide into the body. A pressed control glows redstone red (D7).
+     */
+    private static void control(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier,
+                                TransmitterControls.Control control, float press, boolean lit, int light) {
+        poseStack.pushPose();
+        switch (control.kind()) {
+            case KEY -> poseStack.translate(0F, -TransmitterControls.KEY_TRAVEL * press / 16F, 0F);
+            case TRIGGER -> poseStack.translate(0F, 0F, TransmitterControls.TRIGGER_TRAVEL * press / 16F);
+            case PADDLE -> poseStack.translate(0F, 0F, TransmitterControls.PADDLE_TRAVEL * press / 16F);
+            case SWITCH -> {
+                float[] pivot = control.pivot();
+                poseStack.translate(pivot[0] / 16F, pivot[1] / 16F, pivot[2] / 16F);
+                poseStack.mulPose(Axis.XP.rotationDegrees(TransmitterControls.SWITCH_THROW * press));
+                poseStack.translate(-pivot[0] / 16F, -pivot[1] / 16F, -pivot[2] / 16F);
+            }
+        }
+        // Keys and switches light once they are down; triggers as soon as they are pulled.
+        float glow = control.kind() == TransmitterControls.Kind.TRIGGER ? Math.min(1F, press * 4F)
+                : press > 0.5F ? 1F : 0F;
+        if (glow > 0F) {
+            model(poseStack, consumer, tier, control.part(), lit, LightTexture.FULL_BRIGHT, 1F, 1F - 0.75F * glow,
+                    1F - 0.8F * glow);
+        } else {
+            model(poseStack, consumer, tier, control.part(), lit, light);
+        }
+        poseStack.popPose();
+    }
+
     private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
                               boolean lit, int light) {
+        model(poseStack, consumer, tier, part, lit, light, 1F, 1F, 1F);
+    }
+
+    private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
+                              boolean lit, int light, float r, float g, float b) {
         BakedModel model = Minecraft.getInstance().getModelManager().getModel(part(tier, part, lit));
         Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(poseStack.last(), consumer, null,
-                model, 1F, 1F, 1F, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout());
+                model, r, g, b, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout());
     }
 
     /* The strap. */

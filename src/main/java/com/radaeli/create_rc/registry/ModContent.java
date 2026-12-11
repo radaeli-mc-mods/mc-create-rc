@@ -12,6 +12,8 @@ import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
+import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
+import com.radaeli.create_rc.transmitter.menu.TransmitterConfigMenu;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
@@ -34,9 +36,9 @@ import static com.radaeli.create_rc.neoforge.CreateRcMod.MOD_ID;
 public final class ModContent {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
 
@@ -94,6 +96,10 @@ public final class ModContent {
     public static final DeferredHolder<MenuType<?>, MenuType<RcuUpgradesMenu>> RCU_UPGRADES_MENU =
             MENUS.register("rcu_upgrades", () -> IMenuTypeExtension.create(RcuUpgradesMenu::new));
 
+    /** The menu that configures one transmitter; the extra data says where the player carries it. */
+    public static final DeferredHolder<MenuType<?>, MenuType<TransmitterConfigMenu>> TRANSMITTER_CONFIG_MENU =
+            MENUS.register("transmitter_config", () -> IMenuTypeExtension.create(TransmitterConfigMenu::new));
+
     public static final DeferredItem<AntennaItem> COPPER_ANTENNA = antenna(AntennaTier.COPPER);
     public static final DeferredItem<AntennaItem> BRASS_ANTENNA = antenna(AntennaTier.BRASS);
     public static final DeferredItem<AntennaItem> DISH_ANTENNA = antenna(AntennaTier.DISH);
@@ -108,6 +114,15 @@ public final class ModContent {
             DATA_COMPONENTS.registerComponentType("rcu_binding", builder -> builder
                     .persistent(RcuBinding.CODEC)
                     .networkSynchronized(RcuBinding.STREAM_CODEC));
+
+    /**
+     * What each button and axis of a transmitter sends and which keys drive it (only what differs from the tier's
+     * defaults). Saved with the item and synchronised: the client drives its input from the keys it holds.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<TransmitterBindings>>
+            TRANSMITTER_BINDINGS = DATA_COMPONENTS.registerComponentType("transmitter_bindings", builder -> builder
+            .persistent(TransmitterBindings.CODEC)
+            .networkSynchronized(TransmitterBindings.STREAM_CODEC));
 
     private ModContent() {
     }

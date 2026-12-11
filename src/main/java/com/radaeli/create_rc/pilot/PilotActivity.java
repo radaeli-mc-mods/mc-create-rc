@@ -18,8 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Pilot sessions as the player experiences them: switching a controller on (a Linked Controller, or a Tweaked
- * Controller when that mod is installed) starts one, staying in use keeps it alive, and switching off ends it. Every decision is taken here on the server, from the
+ * Pilot sessions as the player experiences them: switching a controller on (a Linked Controller, a Tweaked
+ * Controller when that mod is installed, or raising the worn transmitter) starts one, staying in use keeps it alive, and switching off ends it. Every decision is taken here on the server, from the
  * player's inventory and the RCU index. The client's report only says when to look.
  *
  * <p>Server thread only.
@@ -54,7 +54,9 @@ public final class PilotActivity {
         if (player.isSpectator()) {
             return SessionService.Outcome.DENIED;
         }
-        UUID rcuId = RcuRegistry.resolve(server, ActiveController.boundRcu(player, kind));
+        UUID rcuId = kind == ControllerKind.TRANSMITTER
+                ? TransmitterPilot.boundRcu(server, player)
+                : RcuRegistry.resolve(server, ActiveController.boundRcu(player, kind));
         endPilotsExcept(playerId, rcuId);
         if (rcuId == null) {
             // An unbound controller keeps Create's behaviour; there is nothing to refuse.

@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "0": "create_rc:item/intermediate_controller",
+    "particle": "create_rc:item/intermediate_controller"
+  },
+  "elements": [
+    {
+      "name": "btn_dpad_up",
+      "from": [
+        4,
+        4,
+        9
+      ],
+      "to": [
+        5,
+        5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15.5,
+            5,
+            15.75,
+            5.25
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            0,
+            5.25,
+            0.25,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            15.75,
+            5,
+            16,
+            5.25
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            0.25,
+            5.25,
+            0.5,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            5.25,
+            0.75,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0.75,
+            5.25,
+            1,
+            5.5
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

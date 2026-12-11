@@ -1,0 +1,86 @@
+{
+  "textures": {
+    "0": "create_rc:item/advanced_controller",
+    "particle": "create_rc:item/advanced_controller"
+  },
+  "elements": [
+    {
+      "name": "btn_rb",
+      "from": [
+        10,
+        4,
+        3
+      ],
+      "to": [
+        11,
+        6,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            5,
+            9.25,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            5,
+            9.75,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            9.25,
+            5,
+            9.5,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            9.75,
+            5,
+            10,
+            5.5
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            14,
+            7.25,
+            14.25,
+            7.5
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            14.25,
+            7.25,
+            14.5,
+            7.5
+          ],
+          "texture": "#0"
+        }
+      },
+      "rotation": {
+        "angle": 22.5,
+        "axis": "x",
+        "origin": [
+          10.5,
+          4,
+          3.5
+        ]
+      }
+    }
+  ]
+}

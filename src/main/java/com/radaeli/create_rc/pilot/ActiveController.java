@@ -19,6 +19,10 @@ public final class ActiveController {
     }
 
     public static ActiveControllerRule.Hand handOf(Player player, ControllerKind kind) {
+        if (kind == ControllerKind.TRANSMITTER) {
+            // Worn, not held: see TransmitterPilot.
+            return ActiveControllerRule.Hand.NONE;
+        }
         return ActiveControllerRule.select(kind.matches(player.getMainHandItem()), kind.matches(player.getOffhandItem()));
     }
 

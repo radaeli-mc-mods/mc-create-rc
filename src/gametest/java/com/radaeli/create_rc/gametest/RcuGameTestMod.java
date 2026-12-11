@@ -31,6 +31,7 @@ public final class RcuGameTestMod {
             event.register(TransmitterTests.class);
             event.register(AntennaRangeTests.class);
             event.register(RcuUpgradeTests.class);
+            event.register(TransmitterControlTests.class);
         });
     }
 }

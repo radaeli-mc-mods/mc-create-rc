@@ -2,7 +2,6 @@ package com.radaeli.create_rc.gametest;
 
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.registry.ModContent;
-import com.radaeli.create_rc.transmitter.StickInput;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterPoseService;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
@@ -136,7 +135,7 @@ public final class TransmitterTests {
                 .thenExecute(() -> {
                     player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
                     RcuScene.hold(player, transmitter());
-                    player.setShiftKeyDown(true);
+                    player.setShiftKeyDown(false);
                     check(use(player, InteractionHand.MAIN_HAND).consumesAction(), "not put on over a chestplate");
                     check(!Transmitters.worn(player).isEmpty(), "not worn");
                     if (Integrations.curios()) {
@@ -168,7 +167,7 @@ public final class TransmitterTests {
                     check(TransmitterPoseService.isActive(player.getUUID()), "the key did not raise it");
                     TransmitterPoseService.toggle(player);
                     check(TransmitterPoseService.isActive(player.getUUID()), "lowered while it still moved");
-                    TransmitterPoseService.sticks(player, StickInput.pack(1, 0, 0, -1));
+                    TransmitterPoseService.input(player, 0b1L, new byte[]{15, 0, 0, -15, 0, 0});
                 })
                 .thenIdle(length)
                 .thenExecute(() -> {

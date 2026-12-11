@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "0": "create_rc:item/basic_controller",
+    "particle": "create_rc:item/basic_controller"
+  },
+  "elements": [
+    {
+      "name": "btn_w",
+      "from": [
+        11,
+        4,
+        6
+      ],
+      "to": [
+        12,
+        5,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.5,
+            3.5,
+            2.75,
+            3.75
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            3,
+            3.5,
+            3.25,
+            3.75
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            2.75,
+            3.5,
+            3,
+            3.75
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            3.25,
+            3.5,
+            3.5,
+            3.75
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            3.5,
+            3.5,
+            3.75,
+            3.75
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            3.75,
+            3.5,
+            4,
+            3.75
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+package com.radaeli.create_rc.pilot;
+
+import com.radaeli.create_rc.pairing.PairableItems;
+import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.transmitter.TransmitterPoseService;
+import com.radaeli.create_rc.transmitter.Transmitters;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
+
+/**
+ * Piloting with the worn transmitter. Unlike a hand-held controller, which the client reports, the transmitter is in
+ * use exactly when the server has it raised ({@link TransmitterPoseService}), so the pilot session follows that:
+ * raising a bound transmitter starts it, lowering or taking the transmitter off ends it, and while it is up the
+ * session is kept alive from the server's own tick. The checks every tick in {@link PilotLink} use
+ * {@link #inUseBoundTo}, so a transmitter that is lowered, taken off, rebound or lost ends the session through the
+ * same paths as the other controllers.
+ *
+ * <p>Server thread only.
+ */
+public final class TransmitterPilot {
+    /** Ticks between two keep-alives of the session while the transmitter is up. */
+    public static final int KEEP_ALIVE_TICKS = PilotActivityPayload.HEARTBEAT_INTERVAL_TICKS;
+
+    private TransmitterPilot() {
+    }
+
+    /** The installation the worn transmitter is bound to (after merges), or {@code null}. */
+    @Nullable
+    public static UUID boundRcu(MinecraftServer server, ServerPlayer player) {
+        return RcuRegistry.resolve(server, PairableItems.boundRcu(Transmitters.worn(player)));
+    }
+
+    /** Whether the player has a transmitter raised that is bound to {@code rcuId}. */
+    public static boolean inUseBoundTo(MinecraftServer server, ServerPlayer player, UUID rcuId) {
+        return TransmitterPoseService.isActive(player.getUUID()) && rcuId.equals(boundRcu(server, player));
+    }
+
+    /** The transmitter was raised: starts the pilot session of its installation, if it is bound to one. */
+    public static void raised(MinecraftServer server, ServerPlayer player) {
+        if (boundRcu(server, player) == null) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.create_rc.transmitter.unbound_rcu"), true);
+            return;
+        }
+        PilotActivity.handle(server, player, new PilotActivityPayload(PilotActivityPayload.Action.START,
+                ControllerKind.TRANSMITTER));
+    }
+
+    /** The transmitter was lowered or taken off: its pilot session ends. */
+    public static void lowered(ServerPlayer player) {
+        PilotActivity.stop(player);
+    }
+
+    /** Called while the transmitter is up, every {@link #KEEP_ALIVE_TICKS}. */
+    public static void keepAlive(MinecraftServer server, ServerPlayer player) {
+        if (boundRcu(server, player) != null) {
+            PilotActivity.heartbeat(server, player);
+        }
+    }
+}

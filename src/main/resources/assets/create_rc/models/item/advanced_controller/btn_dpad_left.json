@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "0": "create_rc:item/advanced_controller",
+    "particle": "create_rc:item/advanced_controller"
+  },
+  "elements": [
+    {
+      "name": "btn_dpad_left",
+      "from": [
+        3,
+        4,
+        10
+      ],
+      "to": [
+        4,
+        5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            7.5,
+            9.75,
+            7.75
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            10,
+            7.5,
+            10.25,
+            7.75
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            9.75,
+            7.5,
+            10,
+            7.75
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            10.25,
+            7.5,
+            10.5,
+            7.75
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            10.5,
+            7.5,
+            10.75,
+            7.75
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            10.75,
+            7.5,
+            11,
+            7.75
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

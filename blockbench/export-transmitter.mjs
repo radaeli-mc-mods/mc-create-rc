@@ -10,6 +10,8 @@
 //                                                    refuses cubes outside -16..32, and the antenna reaches z = -22
 //                                                    when out, so the ant_* groups are exported 16 further along z
 //                                                    (ANTENNA_SHIFT); the renderer moves them back.
+//   models/item/<id>/btn_*.json, trig_*.json          each control of the body on its own (also _bound), so the
+//                                                    renderer presses and lights it; the body model leaves them out
 //   models/item/<id>.json                            the inventory model: every group, each telescopic antenna
 //                                                    (ant_section_* or ant_<side>_section_*) retracted, each section
 //                                                    showing 1 unit (DESIGN-CONTROLE T2), and each keypad half
@@ -78,9 +80,22 @@ const ANTENNA_SHIFT = 16;
 const shifted = (e, dz) => ({ ...e, from: [e.from[0], e.from[1], e.from[2] + dz], to: [e.to[0], e.to[1], e.to[2] + dz] });
 const partModel = (elements, texture) => json({ textures: { 0: `create_rc:item/${texture}`, particle: `create_rc:item/${texture}` }, elements });
 
+// Buttons, switches, triggers and paddles of the body (btn_*, trig_*) are also exported one model each, and left
+// out of the body's own model, so the renderer can press, flip and light them one by one (DESIGN-CONTROLE D5, D7).
+const CONTROL = /^(btn|trig)_/;
+const controls = [];
+for (const g of groups) {
+  if (g.name !== 'body') continue;
+  for (const e of g.elements.filter(e => CONTROL.test(e.name))) {
+    write(`models/item/${id}/${e.name}.json`, partModel([mcElement(e)], id));
+    write(`models/item/${id}/${e.name}_bound.json`, partModel([mcElement(e)], `${id}_bound`));
+    controls.push(e.name);
+  }
+}
+
 for (const g of groups) {
   const dz = g.name.startsWith('ant_') ? ANTENNA_SHIFT : 0;
-  const elements = g.elements.map(e => mcElement(shifted(e, dz)));
+  const elements = g.elements.filter(e => g.name !== 'body' || !CONTROL.test(e.name)).map(e => mcElement(shifted(e, dz)));
   for (const e of elements) {
     if ([...e.from, ...e.to].some(v => v < -16 || v > 32)) throw new Error(`${g.name}/${e.name} is outside -16..32`);
   }
@@ -151,4 +166,4 @@ const inventory = {
 };
 write(`models/item/${id}.json`, json(inventory));
 
-console.log(`Exported ${id}: ${groups.length} groups (${groups.map(g => `${g.name}:${g.elements.length}`).join(', ')}), ${bb.elements.length} cubes.`);
+console.log(`Exported ${id}: ${controls.length} controls, ${groups.length} groups (${groups.map(g => `${g.name}:${g.elements.length}`).join(', ')}), ${bb.elements.length} cubes.`);

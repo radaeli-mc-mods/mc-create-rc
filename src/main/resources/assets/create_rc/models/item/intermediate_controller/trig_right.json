@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "0": "create_rc:item/intermediate_controller",
+    "particle": "create_rc:item/intermediate_controller"
+  },
+  "elements": [
+    {
+      "name": "trig_right",
+      "from": [
+        11,
+        1,
+        2
+      ],
+      "to": [
+        14,
+        3,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            3.5,
+            8.25,
+            4
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            0.5,
+            4.5,
+            0.75,
+            5
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            8.25,
+            3.5,
+            9,
+            4
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            0.75,
+            4.5,
+            1,
+            5
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            1.5,
+            5,
+            2.25,
+            5.25
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            2.25,
+            5,
+            3,
+            5.25
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

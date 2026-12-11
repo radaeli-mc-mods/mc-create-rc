@@ -3,6 +3,8 @@ package com.radaeli.create_rc.transmitter.net;
 import com.radaeli.create_rc.client.transmitter.TransmitterClientPayloads;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.transmitter.TransmitterPoseService;
+import com.radaeli.create_rc.transmitter.config.TransmitterConfigService;
+import com.radaeli.create_rc.transmitter.config.TransmitterLearn;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -14,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Registers the transmitter payloads; client handlers only on the physical client. */
 public final class TransmitterNetworking {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
 
     private TransmitterNetworking() {
     }
@@ -26,9 +28,50 @@ public final class TransmitterNetworking {
                 TransmitterNetworking::toggle);
         registrar.playToClient(TransmitterPayloads.Pose.TYPE, TransmitterPayloads.Pose.STREAM_CODEC,
                 client ? TransmitterClientPayloads::pose : ignored());
-        registrar.playBidirectional(TransmitterPayloads.Sticks.TYPE, TransmitterPayloads.Sticks.STREAM_CODEC,
-                new DirectionalPayloadHandler<>(client ? TransmitterClientPayloads::sticks : ignored(),
-                        TransmitterNetworking::sticks));
+        registrar.playBidirectional(TransmitterPayloads.Input.TYPE, TransmitterPayloads.Input.STREAM_CODEC,
+                new DirectionalPayloadHandler<>(client ? TransmitterClientPayloads::input : ignored(),
+                        TransmitterNetworking::input));
+        registerConfig(registrar, client);
+    }
+
+    private static void registerConfig(PayloadRegistrar registrar, boolean client) {
+        registrar.playToServer(ConfigPayloads.OpenConfig.TYPE, ConfigPayloads.OpenConfig.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.openWorn(player)));
+        registrar.playToServer(ConfigPayloads.SetFrequency.TYPE, ConfigPayloads.SetFrequency.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.setFrequency(player, payload)));
+        registrar.playToServer(ConfigPayloads.SetKey.TYPE, ConfigPayloads.SetKey.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.setKey(player, payload)));
+        registrar.playToServer(ConfigPayloads.Swap.TYPE, ConfigPayloads.Swap.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.swap(player, payload)));
+        registrar.playToServer(ConfigPayloads.SetAxis.TYPE, ConfigPayloads.SetAxis.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.setAxis(player, payload)));
+        registrar.playToServer(ConfigPayloads.ToggleButton.TYPE, ConfigPayloads.ToggleButton.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.toggle(player, payload)));
+        registrar.playToServer(ConfigPayloads.Clear.TYPE, ConfigPayloads.Clear.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.clear(player, payload)));
+        registrar.playToServer(ConfigPayloads.Discover.TYPE, ConfigPayloads.Discover.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.discover(player, payload)));
+        registrar.playToServer(ConfigPayloads.LearnMode.TYPE, ConfigPayloads.LearnMode.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> {
+                    if (payload.active()) {
+                        TransmitterLearn.start(player);
+                    } else {
+                        TransmitterLearn.stop(player.getUUID());
+                    }
+                }));
+        registrar.playToServer(ConfigPayloads.Learn.TYPE, ConfigPayloads.Learn.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterLearn.handle(player, payload.link(),
+                        payload.slot())));
+        registrar.playToClient(ConfigPayloads.ImportReport.TYPE, ConfigPayloads.ImportReport.STREAM_CODEC,
+                client ? TransmitterClientPayloads::importReport : ignored());
+        registrar.playToClient(ConfigPayloads.DiscoveryResult.TYPE, ConfigPayloads.DiscoveryResult.STREAM_CODEC,
+                client ? TransmitterClientPayloads::discoveryResult : ignored());
+    }
+
+    private static void onServer(IPayloadContext context, java.util.function.Consumer<ServerPlayer> work) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> work.accept(player));
+        }
     }
 
     private static <T extends CustomPacketPayload> IPayloadHandler<T> ignored() {
@@ -42,9 +85,9 @@ public final class TransmitterNetworking {
         }
     }
 
-    private static void sticks(TransmitterPayloads.Sticks payload, IPayloadContext context) {
+    private static void input(TransmitterPayloads.Input payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
-            context.enqueueWork(() -> TransmitterPoseService.sticks(player, payload.state()));
+            context.enqueueWork(() -> TransmitterPoseService.input(player, payload.buttons(), payload.axes()));
         }
     }
 }

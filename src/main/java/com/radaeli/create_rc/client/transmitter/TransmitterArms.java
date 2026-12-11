@@ -215,7 +215,7 @@ public final class TransmitterArms {
 
         TransmitterShape shape = tier.shape();
         TransmitterRenderer.draw(poseStack, buffers, light, tier, TransmitterPoses.inUse(player.getUUID()), placement, 1F,
-                TransmitterRig.VIEW_SCALE * 16F, frame, sticks);
+                TransmitterRig.VIEW_SCALE * 16F, frame, sticks, TransmitterInputs.controls(player.getUUID(), true));
         if (frame.strapOn() > 0.5F && frame.carry() < 1F) {
             // From both hooks down and out of view, beside the transmitter rather than across its face.
             TransmitterRenderer.Strap strap = new TransmitterRenderer.Strap();

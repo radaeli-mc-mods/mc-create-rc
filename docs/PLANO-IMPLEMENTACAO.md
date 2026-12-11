@@ -301,18 +301,18 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** entregar um controle remoto do mod que absorve os comandos de uma contraption sem configuração repetida.
 
-**Estado:** não iniciada.
+**Estado:** implementada — aguardando validação em jogo. Relatório em [VALIDACAO-FASE-11.md](VALIDACAO-FASE-11.md). Servidor, dados, importação, descoberta e modo aprender têm testes unitários e GameTests; entrada do cliente, tela de configuração, controles animados e HUD só compilam e ainda não foram vistos no jogo.
 
 ### Tarefas
 
-- [ ] Item do tier básico (8 botões e 1 joystick), receita, vínculo com o RCU e novo `ControllerKind`.
-- [ ] Componente de bindings (botões e eixos, um par de frequência por direção) e regras puras de mapeamento com testes unitários.
-- [ ] Entrada por teclado com passos e retorno ao centro; mouse e gamepad por GLFW, com captura de eixo. Lógica baseada no Aeroworks (MIT), com o aviso de licença original mantido.
-- [ ] Roteamento pelo `RemoteSignalRouter` (`BUTTON` e `AXIS`), enviando só quando um valor muda.
-- [ ] Descoberta dos receptores no sublevel do RCU e tela para organizar os comandos.
-- [ ] Importação por cópia do Linked Controller e da Linked Typewriter, e do Tweaked Controllers quando presente, devolvendo sempre o original e listando o que não couber.
-- [ ] Modo aprender, como no Linked Controller.
-- [ ] Animações na mão, em primeira e terceira pessoa, e HUD do FPV com o desenho do controle básico reagindo aos inputs.
+- [x] Item do tier básico (8 botões e 1 joystick), receita, vínculo com o RCU e novo `ControllerKind`. *(`ControllerKind.TRANSMITTER`, receita `basic_controller`; vale para os três tiers.)*
+- [x] Componente de bindings (botões e eixos, um par de frequência por direção) e regras puras de mapeamento com testes unitários.
+- [x] Entrada por teclado com passos e retorno ao centro; mouse e gamepad por GLFW, com captura de eixo. Lógica baseada no Aeroworks (MIT), com o aviso de licença original mantido. *(O texto MIT original não estava disponível localmente: `THIRD_PARTY_NOTICES.md` credita e marca o aviso original como pendente.)*
+- [x] Roteamento pelo `RemoteSignalRouter` (`BUTTON` e `AXIS`), enviando só quando um valor muda.
+- [x] Descoberta dos receptores no sublevel do RCU e tela para organizar os comandos. *(`client/transmitter/TransmitterConfigScreen`: abas Botões/Teclado/Eixos, frequências fantasma, captura de tecla, arrastar para trocar, ajustes do eixo e prévia 3D.)*
+- [x] Importação por cópia do Linked Controller e da Linked Typewriter, e do Tweaked Controllers quando presente, devolvendo sempre o original e listando o que não couber.
+- [x] Modo aprender, como no Linked Controller. *(Lógica do cliente e do servidor; falta ver em jogo.)*
+- [x] Animações na mão, em primeira e terceira pessoa, e HUD do FPV com o desenho do controle básico reagindo aos inputs. *(Botões como peças próprias: teclas afundam e acendem, chaves viram, gatilhos e pás entram no corpo; `TransmitterHud` desenha o modelo 3D no rodapé do FPV.)*
 
 **Verificação:** GameTests de importação de cada origem, descoberta, roteamento analógico e soltura fora do alcance; teste sem o Tweaked carregado.
 

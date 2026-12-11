@@ -127,7 +127,14 @@ final class AssetsTest {
             assertPngSize("textures/item/" + id + ".png", 64, 64);
             assertPngSize("textures/item/" + id + "_bound.png", 64, 64);
             int cubes = 0;
-            for (String part : tier.shape().parts()) {
+            List<String> parts = new java.util.ArrayList<>(tier.shape().parts());
+            // The body's controls are exported one model each (btn_*, trig_*) and left out of the body model.
+            try (var files = java.nio.file.Files.list(ASSETS.resolve("models/item/" + id))) {
+                files.map(file -> file.getFileName().toString().replace(".json", ""))
+                        .filter(name -> (name.startsWith("btn_") || name.startsWith("trig_")) && !name.endsWith("_bound"))
+                        .sorted().forEach(parts::add);
+            }
+            for (String part : parts) {
                 String path = "models/item/" + id + "/" + part + ".json";
                 assertUvOneToOne(path, 64);
                 assertOnlySwapsTexture(path, "models/item/" + id + "/" + part + "_bound.json");

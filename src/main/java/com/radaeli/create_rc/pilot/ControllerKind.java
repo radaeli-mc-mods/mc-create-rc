@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.pilot;
 
 import com.radaeli.create_rc.integration.Integrations;
+import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.simibubi.create.content.redstone.link.controller.LinkedControllerItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -12,12 +13,18 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>The Tweaked Controller is recognised by its registry name, so this class never loads a class of that mod.
  * Without the mod installed no item carries that name and the kind matches nothing.
+ *
+ * <p>The mod's own transmitter is the exception to "in the hand": it is worn, and the server alone decides when it
+ * is in use (it is raised), so it has no hand ({@link ActiveController#handOf}) and no client report. It matches
+ * as an item so that it can be bound to an RCU like the others.
  */
 public enum ControllerKind {
     /** Create's Linked Controller. */
     LINKED,
     /** Create: Tweaked Controllers' Tweaked Linked Controller (optional). */
-    TWEAKED;
+    TWEAKED,
+    /** This mod's own worn transmitter, in any of its tiers. */
+    TRANSMITTER;
 
     private static final ControllerKind[] KINDS = values();
     private static final ResourceLocation TWEAKED_ITEM =
@@ -30,6 +37,7 @@ public enum ControllerKind {
         return switch (this) {
             case LINKED -> stack.getItem() instanceof LinkedControllerItem;
             case TWEAKED -> TWEAKED_ITEM.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            case TRANSMITTER -> stack.getItem() instanceof TransmitterItem;
         };
     }
 

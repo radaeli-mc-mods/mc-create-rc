@@ -2,7 +2,8 @@ package com.radaeli.create_rc.client.transmitter;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.radaeli.create_rc.client.fpv.FpvKeys;
-import com.radaeli.create_rc.transmitter.StickInput;
+import com.radaeli.create_rc.transmitter.Transmitters;
+import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -12,72 +13,81 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Set;
 
 /**
  * The input while the local player's transmitter is in use: everything goes to the transmitter, nothing to the
- * player. The player does not walk, jump, sneak, attack, use, pick a hotbar slot, drop or open the inventory; the
- * mouse still turns the head, and chat, the pause menu, the perspective key, the FPV key and this key still work.
+ * player. The player does not walk, jump, sneak, attack, use, pick a hotbar slot, drop or open the inventory, and
+ * a key that is on a button or axis of the transmitter is kept from every other binding (so T on a T2 does not open
+ * the chat); the mouse still turns the head unless a bound axis reads it, and the pause menu, the perspective key,
+ * the FPV key and the transmitter's own keys still work. What the keys mean is {@link TransmitterController}'s.
  *
- * <p>No real controls yet: the movement keys (WASD by default) drive the left stick and the arrow keys the right
- * one, so the animation can be tried. The camera keys, which default to the arrows, give way to the right stick.
+ * <p>The configure key opens the configuration menu while the transmitter is down; while it is up it only leaves
+ * learn mode, because its default (K) is also a default key of the T2 and T3.
  */
 public final class TransmitterInput {
     /** The interaction key: brings the worn transmitter up and opens the antenna, or puts it back. */
     public static final KeyMapping TOGGLE = new KeyMapping("key.create_rc.transmitter_toggle",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, FpvKeys.CATEGORY);
-
-    private static final Set<Integer> RIGHT_STICK_KEYS = Set.of(GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN,
-            GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT);
+    /** Opens the configuration of the worn transmitter. */
+    public static final KeyMapping CONFIGURE = new KeyMapping("key.create_rc.transmitter_config",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, FpvKeys.CATEGORY);
 
     private TransmitterInput() {
     }
 
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE);
+        event.register(CONFIGURE);
     }
 
-    /** Before the game handles its keys: the transmitter's key, and the keys it takes while in use. */
+    /** Before the game handles its keys: the transmitter's keys, and the keys it takes while in use. */
     static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
         while (TOGGLE.consumeClick()) {
             TransmitterPoses.toggle();
         }
-        if (!TransmitterPoses.ownCaptures()) {
+        boolean captures = TransmitterPoses.ownCaptures();
+        while (CONFIGURE.consumeClick()) {
+            if (TransmitterLearnMode.wanted()) {
+                TransmitterLearnMode.end();
+            } else if (!captures && minecraft.screen == null && minecraft.player != null
+                    && !Transmitters.worn(minecraft.player).isEmpty()) {
+                PacketDistributor.sendToServer(ConfigPayloads.OpenConfig.INSTANCE);
+            }
+        }
+        if (!captures) {
             return;
         }
         Options options = minecraft.options;
-        drain(options.keyInventory, options.keyDrop, options.keySwapOffhand, options.keyPickItem, options.keyAttack,
-                options.keyUse, options.keyJump, options.keyShift, options.keySprint, options.keyAdvancements);
+        boolean learning = TransmitterLearnMode.active();
+        if (!learning) {
+            drain(options.keyAttack, options.keyUse);
+        }
+        drain(options.keyInventory, options.keyDrop, options.keySwapOffhand, options.keyPickItem, options.keyJump,
+                options.keyShift, options.keySprint, options.keyAdvancements);
         drain(options.keyHotbarSlots);
-        for (KeyMapping camera : new KeyMapping[]{FpvKeys.CAMERA_PREVIOUS, FpvKeys.CAMERA_NEXT}) {
-            if (camera.getKey().getType() == InputConstants.Type.KEYSYM && RIGHT_STICK_KEYS.contains(camera.getKey().getValue())) {
-                drain(camera);
+        Set<Integer> used = TransmitterController.usedKeysyms();
+        if (used.isEmpty()) {
+            return;
+        }
+        for (KeyMapping mapping : options.keyMappings) {
+            boolean ours = mapping == TOGGLE || mapping == CONFIGURE || mapping == FpvKeys.TOGGLE
+                    || mapping == options.keyTogglePerspective;
+            if (!ours && mapping.getKey().getType() == InputConstants.Type.KEYSYM
+                    && used.contains(mapping.getKey().getValue())) {
+                drain(mapping);
             }
         }
     }
 
-    /** After the tick: the sticks, while the transmitter is up. */
+    /** After the tick: the controls are read and reported while the transmitter is up. */
     static void onClientTickPost(ClientTickEvent.Post event) {
-        if (!TransmitterPoses.ownCaptures()) {
-            return;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen != null || minecraft.player == null) {
-            TransmitterPoses.ownSticks(StickInput.CENTRED);
-            return;
-        }
-        Options options = minecraft.options;
-        long window = minecraft.getWindow().getWindow();
-        TransmitterPoses.ownSticks(StickInput.pack(
-                StickInput.axis(options.keyLeft.isDown(), options.keyRight.isDown()),
-                StickInput.axis(options.keyDown.isDown(), options.keyUp.isDown()),
-                StickInput.axis(InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT),
-                        InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT)),
-                StickInput.axis(InputConstants.isKeyDown(window, GLFW.GLFW_KEY_DOWN),
-                        InputConstants.isKeyDown(window, GLFW.GLFW_KEY_UP))));
+        TransmitterController.tick();
+        TransmitterLearnMode.tick();
     }
 
     /** The player stands still while the transmitter is up. */
@@ -96,9 +106,9 @@ public final class TransmitterInput {
         input.shiftKeyDown = false;
     }
 
-    /** Attacking and using never reach the world while the transmitter is up. */
+    /** Attacking and using never reach the world while the transmitter is up (using does in learn mode). */
     static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
-        if (TransmitterPoses.ownCaptures()) {
+        if (TransmitterPoses.ownCaptures() && !(TransmitterLearnMode.active() && event.isUseItem())) {
             event.setSwingHand(false);
             event.setCanceled(true);
         }

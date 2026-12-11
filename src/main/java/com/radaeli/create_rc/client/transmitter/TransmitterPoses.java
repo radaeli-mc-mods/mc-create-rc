@@ -1,6 +1,8 @@
 package com.radaeli.create_rc.client.transmitter;
 
 import com.radaeli.create_rc.transmitter.StickInput;
+import com.radaeli.create_rc.transmitter.control.ControlLayout;
+import com.radaeli.create_rc.transmitter.control.ControlSignals;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.Transmitters;
@@ -16,6 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -23,8 +26,8 @@ import java.util.UUID;
 
 /**
  * Where every player's transmitter is on this client, how it moves and where its sticks point, from what the
- * server tells ({@link TransmitterPayloads.Pose}, {@link TransmitterPayloads.Sticks}) and, for the local player,
- * from the interaction key and the keys that drive the sticks.
+ * server tells ({@link TransmitterPayloads.Pose}, {@link TransmitterPayloads.Input}) and, for the local player,
+ * from the interaction key and the controller ({@link TransmitterController}).
  *
  * <p>The local player's key is predicted: the motion starts at once and the server's echo of the same motion is
  * not replayed. Any other answer from the server wins. Players whose transmitter hangs still are not kept. Time is
@@ -57,25 +60,44 @@ public final class TransmitterPoses {
         }
     }
 
-    /** The sticks drawn for a player: where the keys point, and where the easing has got to. */
-    private static final class Sticks {
-        private byte target = StickInput.CENTRED;
-        private final float[] drawn = new float[4];
+    /**
+     * The input of a player's transmitter: the targets the client reported (a button mask and axis bytes) and what
+     * is drawn, eased towards them like a spring so a key sinks over a few frames instead of snapping.
+     */
+    private static final class InputState {
+        private long buttons;
+        private byte[] target = new byte[0];
+        private final float[] axes = new float[ControlLayout.KEYPAD_KEYS];
+        private final float[] presses = new float[ControlSignals.MAX_BUTTONS + 1];
+        private final float[] sticks = new float[4];
         private long updated = Util.getMillis();
 
-        private float[] advance(long now) {
+        private void advance(long now, ControlLayout layout) {
             float seconds = (now - updated) / 1000F;
             updated = now;
-            for (int i = 0; i < 4; i++) {
-                drawn[i] = StickInput.approach(drawn[i], StickInput.unpack(target, i), seconds);
+            for (int i = 0; i < layout.axisCount(); i++) {
+                float want = i < target.length ? target[i] / (float) ControlSignals.MAX : 0F;
+                axes[i] = StickInput.approach(axes[i], want, seconds);
             }
-            return drawn;
+            for (int i = 0; i < layout.buttonCount(); i++) {
+                presses[i] = StickInput.approach(presses[i], ControlSignals.bit(buttons, i) ? 1F : 0F, seconds);
+            }
+            for (int i = 0; i < SHAPE.length; i++) {
+                int axis = layout.axisIndex(SHAPE[i]);
+                sticks[i] = axis < 0 ? 0F : axes[axis];
+            }
         }
     }
 
+    private static final String[] SHAPE = {"left_x", "left_y", "right_x", "right_y"};
+
     private static final Map<UUID, Entry> ENTRIES = new HashMap<>();
-    private static final Map<UUID, Sticks> STICKS = new HashMap<>();
+    private static final Map<UUID, InputState> INPUTS = new HashMap<>();
     private static final float[] CENTRED = new float[4];
+    private static final byte[] NO_AXES = new byte[0];
+    private static long ownSent;
+    private static byte[] ownSentAxes = NO_AXES;
+    private static int sinceSent;
 
     private TransmitterPoses() {
     }
@@ -92,10 +114,74 @@ public final class TransmitterPoses {
         return entry == null || entry.rightHand;
     }
 
-    /** The drawn sticks of {@code player}: left x, left y, right x, right y, each -1 to 1. */
+    /** The drawn sticks of {@code player}: left x, left y, right x, right y, each -1 to 1 (0 where the tier has none). */
     public static float[] sticks(UUID player) {
-        Sticks sticks = STICKS.get(player);
-        return sticks == null ? CENTRED : sticks.advance(Util.getMillis());
+        InputState state = advanced(player);
+        return state == null ? CENTRED : state.sticks;
+    }
+
+    /** The buttons held by {@code player} now, one bit per button of the tier's {@link ControlLayout} (not eased). */
+    public static long buttons(UUID player) {
+        InputState state = INPUTS.get(player);
+        return state == null ? 0L : state.buttons;
+    }
+
+    /** The drawn axes of {@code player}, in the order of the tier's layout, each -1 to 1 (eased); empty at rest. */
+    public static float[] axes(UUID player) {
+        InputState state = advanced(player);
+        return state == null ? CENTRED : state.axes;
+    }
+
+    /** The eased signed value (-1 to 1) of the axis {@code id} of {@code player}'s transmitter, 0 when it has none. */
+    public static float axis(UUID player, String id) {
+        InputState state = advanced(player);
+        Entry entry = ENTRIES.get(player);
+        if (state == null || entry == null) {
+            return 0F;
+        }
+        int index = ControlLayout.of(entry.tier).axisIndex(id);
+        return index < 0 ? 0F : state.axes[index];
+    }
+
+    /**
+     * How far the control {@code id} (a button, a trigger or a stick direction as in the layout) of {@code player}'s
+     * transmitter is pressed, 0 to 1, eased.
+     */
+    public static float press(UUID player, String id) {
+        InputState state = advanced(player);
+        Entry entry = ENTRIES.get(player);
+        if (state == null || entry == null) {
+            return 0F;
+        }
+        ControlLayout layout = ControlLayout.of(entry.tier);
+        int button = layout.buttonIndex(id);
+        if (button >= 0) {
+            return state.presses[button];
+        }
+        int axis = layout.axisIndex(id);
+        return axis < 0 ? 0F : Math.abs(state.axes[axis]);
+    }
+
+    /** Whether the button {@code id} of {@code player}'s transmitter is held (not eased). */
+    public static boolean held(UUID player, String id) {
+        Entry entry = ENTRIES.get(player);
+        InputState state = INPUTS.get(player);
+        if (state == null || entry == null) {
+            return false;
+        }
+        int button = ControlLayout.of(entry.tier).buttonIndex(id);
+        return button >= 0 && ControlSignals.bit(state.buttons, button);
+    }
+
+    @Nullable
+    private static InputState advanced(UUID player) {
+        InputState state = INPUTS.get(player);
+        Entry entry = ENTRIES.get(player);
+        if (state == null || entry == null) {
+            return null;
+        }
+        state.advance(Util.getMillis(), ControlLayout.of(entry.tier));
+        return state;
     }
 
     /** Whether {@code player}'s transmitter is in use or on its way up or down. */
@@ -148,23 +234,46 @@ public final class TransmitterPoses {
         ENTRIES.put(id, new Entry(up ? TransmitterMotion.ACTIVATE : TransmitterMotion.DEACTIVATE, now, true,
                 Transmitters.wornTier(player)));
         if (!up) {
-            ownSticks(StickInput.CENTRED);
+            ownInput(0L, NO_AXES);
         }
         PacketDistributor.sendToServer(TransmitterPayloads.Toggle.INSTANCE);
     }
 
-    /** The local player's sticks; sent to the server only when they change. */
-    static void ownSticks(byte state) {
+    /**
+     * The local player's input this tick: shown at once, and sent to the server when it changes and, while anything
+     * is held, every {@link TransmitterPayloads.Input#REFRESH_TICKS} ticks so the server's expiry does not cut it.
+     */
+    static void ownInput(long buttons, byte[] axes) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return;
         }
-        Sticks sticks = STICKS.computeIfAbsent(player.getUUID(), id -> new Sticks());
-        if (sticks.target != state) {
-            sticks.advance(Util.getMillis());
-            sticks.target = state;
-            PacketDistributor.sendToServer(new TransmitterPayloads.Sticks(player.getUUID(), state));
+        boolean rest = buttons == 0L && allZero(axes);
+        byte[] sent = rest ? NO_AXES : axes;
+        InputState state = INPUTS.computeIfAbsent(player.getUUID(), id -> new InputState());
+        Entry entry = ENTRIES.get(player.getUUID());
+        if (entry != null) {
+            state.advance(Util.getMillis(), ControlLayout.of(entry.tier));
         }
+        state.buttons = buttons;
+        state.target = sent;
+        sinceSent++;
+        boolean changed = buttons != ownSent || !Arrays.equals(sent, ownSentAxes);
+        if (changed || !rest && sinceSent >= TransmitterPayloads.Input.REFRESH_TICKS) {
+            ownSent = buttons;
+            ownSentAxes = sent.clone();
+            sinceSent = 0;
+            PacketDistributor.sendToServer(new TransmitterPayloads.Input(player.getUUID(), buttons, sent));
+        }
+    }
+
+    private static boolean allZero(byte[] axes) {
+        for (byte value : axes) {
+            if (value != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /* From the server. */
@@ -179,7 +288,7 @@ public final class TransmitterPoses {
             return;
         }
         if (!motion.endsActive()) {
-            setSticks(id, StickInput.CENTRED);
+            setInput(id, 0L, NO_AXES);
         }
         if (motion == TransmitterMotion.SET_HANG) {
             ENTRIES.remove(id);
@@ -197,10 +306,15 @@ public final class TransmitterPoses {
         ENTRIES.put(id, new Entry(motion, now, rightHand, player == null ? null : Transmitters.wornTier(player)));
     }
 
-    static void setSticks(UUID id, byte state) {
-        Sticks sticks = STICKS.computeIfAbsent(id, key -> new Sticks());
-        sticks.advance(Util.getMillis());
-        sticks.target = state;
+    /** The input of another player, from the server. */
+    static void setInput(UUID id, long buttons, byte[] axes) {
+        InputState state = INPUTS.computeIfAbsent(id, key -> new InputState());
+        Entry entry = ENTRIES.get(id);
+        if (entry != null) {
+            state.advance(Util.getMillis(), ControlLayout.of(entry.tier));
+        }
+        state.buttons = buttons;
+        state.target = axes;
     }
 
     /* Ticking. */
@@ -231,7 +345,7 @@ public final class TransmitterPoses {
                 iterator.remove();
             }
         }
-        STICKS.keySet().removeIf(id -> !ENTRIES.containsKey(id));
+        INPUTS.keySet().removeIf(id -> !ENTRIES.containsKey(id));
     }
 
     private static void sound(ClientLevel level, Player player, TransmitterMotion.Sound cue) {
@@ -279,6 +393,9 @@ public final class TransmitterPoses {
 
     static void clear() {
         ENTRIES.clear();
-        STICKS.clear();
+        INPUTS.clear();
+        ownSent = 0L;
+        ownSentAxes = NO_AXES;
+        sinceSent = 0;
     }
 }
