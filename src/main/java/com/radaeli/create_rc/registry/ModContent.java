@@ -18,7 +18,10 @@ import com.radaeli.create_rc.transmitter.upgrade.TransmitterUpgradeRecipe;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -43,6 +46,8 @@ public final class ModContent {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
 
@@ -133,6 +138,25 @@ public final class ModContent {
             TRANSMITTER_UPGRADE_SERIALIZER = RECIPE_SERIALIZERS.register("transmitter_upgrade",
             TransmitterUpgradeRecipe.Serializer::new);
 
+    /** The mod's creative tab, with the FPV Goggles as its icon. */
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> CREATIVE_TAB = CREATIVE_TABS.register(
+            MOD_ID, () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup." + MOD_ID))
+                    .icon(() -> new ItemStack(FPV_GOGGLES.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(REMOTE_CONTROL_UNIT_ITEM);
+                        output.accept(FPV_CAMERA_ITEM);
+                        output.accept(FPV_GOGGLES);
+                        output.accept(BASIC_CONTROLLER);
+                        output.accept(INTERMEDIATE_CONTROLLER);
+                        output.accept(ADVANCED_CONTROLLER);
+                        output.accept(COPPER_ANTENNA);
+                        output.accept(BRASS_ANTENNA);
+                        output.accept(DISH_ANTENNA);
+                        output.accept(AETHER_ANTENNA);
+                    })
+                    .build());
+
     private ModContent() {
     }
 
@@ -147,5 +171,6 @@ public final class ModContent {
         BLOCK_ENTITY_TYPES.register(modBus);
         DATA_COMPONENTS.register(modBus);
         RECIPE_SERIALIZERS.register(modBus);
+        CREATIVE_TABS.register(modBus);
     }
 }

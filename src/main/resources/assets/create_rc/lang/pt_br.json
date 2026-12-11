@@ -70,6 +70,7 @@
   "message.create_rc.camera.rcu_not_static": "Essa RCU está em um sublevel; só RCUs estáticas podem ser associadas. Câmeras em um sublevel são associadas automaticamente",
   "message.create_rc.camera.other_dimension": "Essa RCU está em outra dimensão",
   "message.create_rc.camera.too_far": "Essa RCU está longe demais da câmera (limite: %s blocos)",
+  "itemGroup.create_rc": "Create: RC",
   "item.create_rc.fpv_goggles": "Óculos FPV",
   "item.create_rc.basic_controller": "Transmissor RC (T1)",
   "item.create_rc.intermediate_controller": "Transmissor RC (T2)",

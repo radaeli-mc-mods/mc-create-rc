@@ -26,7 +26,6 @@ import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.transmitter.TransmitterPoseService;
 import com.radaeli.create_rc.transmitter.config.TransmitterImport;
 import com.radaeli.create_rc.transmitter.net.TransmitterNetworking;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -34,7 +33,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
@@ -49,7 +47,6 @@ public final class CreateRcMod {
     public CreateRcMod(IEventBus modBus, ModContainer modContainer) {
         ModContent.register(modBus);
         ModSounds.register(modBus);
-        modBus.addListener(CreateRcMod::addToCreativeTabs);
         modBus.addListener(PilotNetworking::register);
         modBus.addListener(FpvNetworking::register);
         modBus.addListener(RcuAccessNetworking::register);
@@ -94,21 +91,6 @@ public final class CreateRcMod {
             ClientHooks.register(modBus);
         }
         LOGGER.info("{} initialized on NeoForge", MOD_ID);
-    }
-
-    private static void addToCreativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            event.accept(ModContent.REMOTE_CONTROL_UNIT_ITEM);
-            event.accept(ModContent.FPV_CAMERA_ITEM);
-            event.accept(ModContent.FPV_GOGGLES);
-            event.accept(ModContent.BASIC_CONTROLLER);
-            event.accept(ModContent.INTERMEDIATE_CONTROLLER);
-            event.accept(ModContent.ADVANCED_CONTROLLER);
-            event.accept(ModContent.COPPER_ANTENNA);
-            event.accept(ModContent.BRASS_ANTENNA);
-            event.accept(ModContent.DISH_ANTENNA);
-            event.accept(ModContent.AETHER_ANTENNA);
-        }
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
