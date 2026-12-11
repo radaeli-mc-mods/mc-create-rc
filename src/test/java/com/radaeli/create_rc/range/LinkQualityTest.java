@@ -30,7 +30,6 @@ class LinkQualityTest {
     void theQualityFallsLinearlyInsideTheZone() {
         assertEquals(0.5F, at(925).quality(), 1e-6F);
         assertEquals(1F / 3F, at(950).quality(), 1e-6F);
-        assertTrue(at(851).warning());
         assertTrue(at(851).quality() < 1F);
     }
 
@@ -52,11 +51,12 @@ class LinkQualityTest {
     }
 
     @Test
-    void theBarsFallWithTheQuality() {
-        // The zone is 150 blocks, from 850: the bars are the quality in quarters, rounded up.
-        assertEquals(4, at(860).bars());
-        assertEquals(3, at(900).bars());
-        assertEquals(2, at(940).bars());
+    void theBarsFallFromThreeToOneInsideTheZone() {
+        // The zone is 150 blocks, from 850: four bars outside it, the quality in thirds, rounded up, inside.
+        assertEquals(4, at(850).bars());
+        assertEquals(3, at(851).bars());
+        assertEquals(3, at(890).bars());
+        assertEquals(2, at(930).bars());
         assertEquals(1, at(990).bars());
         int previous = 4;
         for (int distance = 850; distance <= 1000; distance += 5) {
@@ -64,6 +64,14 @@ class LinkQualityTest {
             assertTrue(bars <= previous, "the bars rose at " + distance);
             previous = bars;
         }
+    }
+
+    @Test
+    void theWarningStartsHalfwayIntoTheZone() {
+        assertFalse(at(851).warning());
+        assertFalse(at(920).warning());
+        assertTrue(at(925).warning());
+        assertTrue(at(999).warning());
     }
 
     @Test
@@ -95,7 +103,7 @@ class LinkQualityTest {
     void theZoneIsClampedToNinetyPercent() {
         // A zone of 1.0 would start at distance 0; it is cut to 0.9, so the first 10% are still perfect.
         assertEquals(1F, LinkQuality.of(THOUSAND, true, 100, 1.0).quality());
-        assertTrue(LinkQuality.of(THOUSAND, true, 101, 1.0).warning());
+        assertTrue(LinkQuality.of(THOUSAND, true, 101, 1.0).quality() < 1F);
     }
 
     @Test
@@ -103,6 +111,7 @@ class LinkQualityTest {
         assertEquals(100, LinkQuality.FULL.percent());
         assertEquals(0, LinkQuality.OUT_OF_RANGE.percent());
         assertEquals(50, at(925).percent());
+        assertEquals(99, at(850.1).percent(), "a link just inside the zone is not clear");
     }
 
     @Test

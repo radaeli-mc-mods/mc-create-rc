@@ -299,7 +299,7 @@ public final class SessionRecoveryTests {
         MinecraftServer server = level.getServer();
         LifecycleScene.reset(server);
         PilotScene.Rig rig = PilotScene.Rig.at(level, new BlockPos(6400, 100, 8000));
-        ServerPlayer pilot = PilotScene.pilot(level, rig.origin().offset(0, 0, PilotScene.STANDOFF));
+        ServerPlayer pilot = PilotScene.pilot(level, rig.origin().offset(0, 0, PilotScene.NEARBY));
         RcuScene.Vehicle[] vehicle = new RcuScene.Vehicle[1];
 
         PilotScene.build(helper.startSequence(), rig, pilot, built -> vehicle[0] = built)

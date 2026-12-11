@@ -57,6 +57,12 @@ final class PilotScene {
      */
     static final int STANDOFF = 600;
 
+    /**
+     * How far a pilot stands in the tests about loading: within Create's own range, where a pilot without FPV still
+     * reaches its installation and so keeps it loaded.
+     */
+    static final int NEARBY = 100;
+
     private PilotScene() {
     }
 

@@ -235,7 +235,9 @@ public final class AntennaRangeTests {
                 .thenExecuteAfter(2, () -> {
                     check(!RemoteReach.fpvLink(server, pilot, rig.rcuId()).quality().inRange(),
                             "a range in blocks reached another dimension");
-                    check(FpvService.start(server, pilot, rig.rcuId(), null, true) == SessionService.Outcome.OUT_OF_RANGE,
+                    check(FpvService.start(server, pilot, rig.rcuId(), null, true) == SessionService.Outcome.OPENED,
+                            "the view did not open");
+                    check(requireFpv(pilot).interruptCause().orElse(null) == InterruptCause.OUT_OF_RANGE,
                             "a view opened across dimensions without an unlimited antenna");
                 })
                 .thenExecute(() -> {
@@ -249,7 +251,7 @@ public final class AntennaRangeTests {
 
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "antenna_fpv_range",
             timeoutTicks = 1200)
-    public static void anFpvViewOutOfRangeIsInterruptedResumesAndEventuallyCloses(GameTestHelper helper) {
+    public static void anFpvViewOutOfRangeIsInterruptedResumesAndWaitsForTheLink(GameTestHelper helper) {
         RcuScene.releaseAll();
         LoadingConfig.override("rangeSettings", TEST_RANGES);
         ServerLevel level = helper.getLevel();
@@ -295,19 +297,22 @@ public final class AntennaRangeTests {
                         SessionState.ACTIVE))
                 .thenExecute(() -> moveTo(observer, origin, 900))
                 .thenExecuteAfter(SessionManager.RECONNECT_WINDOW_TICKS + 20, () -> {
-                    // It never came back: the failsafe of phase 9 ends it.
-                    Session view = fpvOf(observer);
-                    check(view == null || view.state() == SessionState.CLOSED, "the view outlived its window out of range");
-                    check(view == null || view.closeReason().orElse(null) == CloseReason.TIMEOUT,
-                            "closed by " + (view == null ? null : view.closeReason().orElse(null)));
+                    // Out of range has no window: the view waits for the link (A1).
+                    Session view = requireFpv(observer);
+                    expectState("long out of range", view, SessionState.INTERRUPTED);
+                    check(FpvSignal.byId(FpvService.status(server, view).signal()) == FpvSignal.SIGNAL_LOST,
+                            "the HUD is not told there is no signal");
+                    moveTo(observer, origin, 300);
                 })
+                .thenWaitUntil(() -> expectState("back in range, long after", requireFpv(observer),
+                        SessionState.ACTIVE))
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
     }
 
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "antenna_native_view",
             timeoutTicks = 600)
-    public static void withoutAnAntennaAViewOpensOnlyWithinCreatesRange(GameTestHelper helper) {
+    public static void withoutAnAntennaAViewBeyondCreatesRangeHasNoSignal(GameTestHelper helper) {
         RcuScene.releaseAll();
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
@@ -321,9 +326,10 @@ public final class AntennaRangeTests {
                 .thenExecute(() -> {
                     RcuEntry entry = RcuScene.entry(level, rig.rcuId());
                     check(entry.antennaTier() == 0, "a bare RCU has a tier in the index");
-                    check(FpvService.start(server, observer, rig.rcuId(), null, true) == SessionService.Outcome.OUT_OF_RANGE,
-                            "a view opened beyond Create's range without an antenna");
-                    check(fpvOf(observer) == null, "a refused view left a session");
+                    check(FpvService.start(server, observer, rig.rcuId(), null, true) == SessionService.Outcome.OPENED,
+                            "the view did not open");
+                    check(requireFpv(observer).interruptCause().orElse(null) == InterruptCause.OUT_OF_RANGE,
+                            "a view had signal beyond Create's range without an antenna");
                     moveTo(observer, origin, 100);
                     check(FpvService.start(server, observer, rig.rcuId(), null, true) == SessionService.Outcome.OPENED,
                             "the view did not open inside Create's range");

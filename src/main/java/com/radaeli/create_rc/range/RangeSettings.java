@@ -14,7 +14,7 @@ package com.radaeli.create_rc.range;
  */
 public record RangeSettings(int tier1Blocks, int tier2Blocks, int tier3Blocks, boolean tier4Unlimited,
                             int tier4Blocks, double degradationZone, boolean unlimitedCrossesDimensions) {
-    public static final RangeSettings DEFAULTS = new RangeSettings(512, 2048, 4096, true, 16384, 0.15, true);
+    public static final RangeSettings DEFAULTS = new RangeSettings(512, 2048, 4096, true, 16384, 0.30, true);
 
     public RangeSettings {
         degradationZone = Math.max(0, Math.min(0.9, degradationZone));

@@ -16,9 +16,12 @@ import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.storage.HoldingSubLevel;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -31,9 +34,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -50,6 +55,14 @@ public final class RemoteReach {
 
     /** Players that were last sent a visible readout, so the next empty one hides it once. */
     private static final Set<UUID> SHOWING = new HashSet<>();
+
+    /** How far the stored place of a sublevel may be from where its RCU was seen and still be the same place. */
+    private static final double SEEN_TOLERANCE = 64;
+    /** Where the RCU of a sublevel was while it was last loaded, by sublevel. In memory only. */
+    private static final Map<UUID, Seen> LAST_SEEN = new HashMap<>();
+
+    private record Seen(UUID rcu, Vec3 position) {
+    }
 
     private RemoteReach() {
     }
@@ -125,9 +138,20 @@ public final class RemoteReach {
             if (!level.dimension().equals(player.level().dimension())) {
                 return Optional.of(ReachRules.Position.ELSEWHERE);
             }
-            return worldPosition(level, entry)
+            return loadedPosition(level, entry)
+                    .or(() -> storedPosition(server, level, entry, player.getY()))
                     .map(pos -> new ReachRules.Position(true, pos.distanceTo(player.position())));
         });
+    }
+
+    /**
+     * Whether the inputs of a pilot of {@code player} reach the installation, by Create's native range or through the
+     * extension. True when the installation's position is not known, which is no reason to let go of it.
+     */
+    public static boolean pilotReaches(MinecraftServer server, ServerPlayer player, UUID rcuId) {
+        return positionOf(server, player, rcuId)
+                .map(position -> ReachRules.transmitterRoutes(setupOf(server, player, rcuId), position, nativeRange()))
+                .orElse(true);
     }
 
     /** Create's own link range, the one that applies without the extension. */
@@ -136,16 +160,50 @@ public final class RemoteReach {
     }
 
     /** The centre of the RCU in the world: through its sublevel's pose, or the block itself when static. */
-    private static Optional<Vec3> worldPosition(ServerLevel level, RcuEntry entry) {
+    private static Optional<Vec3> loadedPosition(ServerLevel level, RcuEntry entry) {
         BlockPos pos = RcuRegistry.blockPosOf(entry);
         Vec3 centre = Vec3.atCenterOf(pos);
         if (entry.sublevelId() == null) {
             return Optional.of(centre);
         }
         if (SubLevelContainer.getContainer(level).getSubLevel(entry.sublevelId()) instanceof ServerSubLevel subLevel) {
-            return Optional.of(subLevel.logicalPose().transformPosition(centre));
+            Vec3 world = subLevel.logicalPose().transformPosition(centre);
+            LAST_SEEN.put(entry.sublevelId(), new Seen(entry.id(), world));
+            return Optional.of(world);
         }
         return Optional.empty();
+    }
+
+    /**
+     * Where an unloaded sublevel is, from what Sable saved of it, read as {@code SublevelLoader} reads it: the bounds
+     * of the stored sublevel, or the last chunk it was seen in, which has no height, so {@code y} stands for it. The
+     * place where the RCU was seen last is used instead while it agrees with that, since it is exact.
+     */
+    private static Optional<Vec3> storedPosition(MinecraftServer server, ServerLevel level, RcuEntry entry, double y) {
+        UUID sublevel = entry.sublevelId();
+        if (sublevel == null) {
+            return Optional.empty();
+        }
+        HoldingSubLevel holding = SubLevelContainer.getContainer(level) instanceof ServerSubLevelContainer container
+                ? container.getHoldingChunkMap().getHoldingSubLevel(sublevel) : null;
+        String dimension = level.dimension().location().toString();
+        Optional<Vec3> stored = holding != null
+                ? Optional.of(centreOf(holding.data().bounds()))
+                : RcuRegistry.lastChunk(server, sublevel)
+                        .filter(chunk -> chunk.dimension().equals(dimension))
+                        .map(chunk -> new Vec3(chunk.x() * 16 + 8, y, chunk.z() * 16 + 8));
+        Seen seen = LAST_SEEN.get(sublevel);
+        if (seen != null && seen.rcu().equals(entry.id()) && stored
+                .map(found -> Math.hypot(found.x - seen.position().x, found.z - seen.position().z) <= SEEN_TOLERANCE)
+                .orElse(true)) {
+            return Optional.of(seen.position());
+        }
+        return stored;
+    }
+
+    private static Vec3 centreOf(BoundingBox3dc bounds) {
+        return new Vec3((bounds.minX() + bounds.maxX()) / 2, (bounds.minY() + bounds.maxY()) / 2,
+                (bounds.minZ() + bounds.maxZ()) / 2);
     }
 
     /* Temporary goggles readout (debug aid for the range work). */
@@ -168,6 +226,7 @@ public final class RemoteReach {
 
     public static void onServerStopping() {
         SHOWING.clear();
+        LAST_SEEN.clear();
     }
 
     /**
@@ -209,7 +268,7 @@ public final class RemoteReach {
         }
         RcuEntry entry = found.get();
         ServerLevel level = RcuRegistry.levelOf(server, entry);
-        Optional<Vec3> centre = level == null ? Optional.empty() : worldPosition(level, entry);
+        Optional<Vec3> centre = level == null ? Optional.empty() : loadedPosition(level, entry);
         if (centre.isEmpty()) {
             return census;
         }

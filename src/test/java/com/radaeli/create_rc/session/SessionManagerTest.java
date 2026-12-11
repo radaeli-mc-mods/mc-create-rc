@@ -183,6 +183,48 @@ class SessionManagerTest {
     }
 
     @Test
+    void anInterruptionOutOfRangeHasNoWindow() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+        manager.advance(session.id(), SessionState.ACTIVE, 1);
+        assertTrue(manager.loseRange(session.id(), 50));
+        long muchLater = 50 + SessionManager.RECONNECT_WINDOW_TICKS * 1000L;
+
+        manager.tick(muchLater);
+        assertEquals(SessionState.INTERRUPTED, session.state(), "it waits for the link for as long as it takes");
+
+        assertTrue(manager.beginReconnect(session.id(), muchLater));
+        assertEquals(SessionState.RECONNECTING, session.state());
+    }
+
+    @Test
+    void anInterruptedSessionThatGoesOutOfRangeStopsExpiring() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+        manager.advance(session.id(), SessionState.ACTIVE, 1);
+        manager.interrupt(session.id(), InterruptCause.DIMENSION_CHANGED, 50);
+
+        assertTrue(manager.loseRange(session.id(), 60));
+        assertEquals(InterruptCause.OUT_OF_RANGE, session.interruptCause().orElseThrow());
+
+        manager.tick(50 + SessionManager.RECONNECT_WINDOW_TICKS * 10L);
+        assertEquals(SessionState.INTERRUPTED, session.state());
+    }
+
+    @Test
+    void aSessionCanBeOutOfRangeBeforeItEverConnects() {
+        PilotSessionManager manager = new PilotSessionManager();
+        Session session = manager.open(pilotFor(UUID.randomUUID()), 0);
+
+        assertTrue(manager.loseRange(session.id(), 0));
+
+        assertEquals(SessionState.INTERRUPTED, session.state());
+        manager.tick(SessionManager.CONNECT_TIMEOUT_TICKS * 10L);
+        assertEquals(SessionState.INTERRUPTED, session.state());
+        assertFalse(manager.loseRange(UUID.randomUUID(), 0));
+    }
+
+    @Test
     void aLoadingSessionUsesTheLoadTimeoutInsteadOfTheConnectWindow() {
         PilotSessionManager manager = new PilotSessionManager();
         Session session = manager.open(pilotFor(UUID.randomUUID()), 0);

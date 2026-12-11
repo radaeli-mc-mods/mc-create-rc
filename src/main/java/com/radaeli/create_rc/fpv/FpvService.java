@@ -9,6 +9,7 @@ import com.radaeli.create_rc.fpv.goggles.GogglesPoseService;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
 import com.radaeli.create_rc.loading.LoadingConfig;
+import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
@@ -61,6 +62,8 @@ import java.util.UUID;
  *     camera that disappeared is replaced by the first one still available; with none left, the session is
  *     interrupted ({@link InterruptCause#CAMERA_UNAVAILABLE}) and reconnects by itself if one comes back within
  *     the reconnection window.</li>
+ *     <li>Out of range the view is lost but the session stays, with no time limit, showing static; it keeps nothing
+ *     loaded meanwhile, and comes back by itself when the link does. A view asked for out of range opens that way.</li>
  *     <li>The client proves it is still watching with heartbeats, like a pilot.</li>
  * </ul>
  *
@@ -122,11 +125,6 @@ public final class FpvService {
         }
         UseIntent intent = new UseIntent(SessionKind.FPV, player.getUUID(), target, null, diagnostic);
         Optional<RcuEntry> entry = PermissionService.entry(current, target);
-        // A view that could not hold for a tick is not opened at all (PROPOSTA 4.1).
-        if (entry.isPresent() && RemoteReach.fpvLink(current, player, target).outOfRange()
-                && SessionService.refusalFor(current, player, intent) == null) {
-            return SessionService.Outcome.OUT_OF_RANGE;
-        }
         if (entry.isPresent() && RcuRegistry.isReady(current, entry.get())
                 && CameraRegistry.camerasOf(current, entry.get()).isEmpty()
                 && SessionService.refusalFor(current, player, intent) == null) {
@@ -244,7 +242,11 @@ public final class FpvService {
                 case ACTIVE -> check(current, session, now);
                 case INTERRUPTED -> tryReconnect(current, session);
                 default -> {
-                    // CONNECTING and LOADING are advanced by start() and LoadingService.
+                    // CONNECTING and LOADING are advanced by start() and LoadingService. A link lost while waiting
+                    // for the installation ends the wait.
+                    if (outOfRange(current, session)) {
+                        loseSignal(current, session);
+                    }
                 }
             }
         }
@@ -364,14 +366,14 @@ public final class FpvService {
         UUID id = session.id();
         ServerPlayer player = playerOf(current, session);
         Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
-        if (entry.isEmpty() || !RcuRegistry.isReady(current, entry.get())) {
-            SessionRegistry.fpv().interrupt(id, InterruptCause.DESTINATION_UNLOADED, now);
-            return;
-        }
         // Recomputed on every check, so a changed or removed antenna takes effect on the next tick. Leaving the range
         // interrupts the view; the pilot of this player loses the extended link with it (PilotLink follows the view).
-        if (RemoteReach.fpvLink(current, player, session.intent().rcuId()).outOfRange()) {
-            SessionRegistry.fpv().interrupt(id, InterruptCause.OUT_OF_RANGE, now);
+        if (outOfRange(current, session)) {
+            loseSignal(current, session);
+            return;
+        }
+        if (entry.isEmpty() || !RcuRegistry.isReady(current, entry.get())) {
+            SessionRegistry.fpv().interrupt(id, InterruptCause.DESTINATION_UNLOADED, now);
             return;
         }
         List<CameraRegistry.CameraRef> cameras = CameraRegistry.camerasOf(current, entry.get());
@@ -400,15 +402,36 @@ public final class FpvService {
     private static void tryReconnect(MinecraftServer current, Session session) {
         ServerPlayer player = playerOf(current, session);
         Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
-        if (player == null || entry.isEmpty() || !RcuRegistry.isReady(current, entry.get())
-                || CameraRegistry.camerasOf(current, entry.get()).isEmpty()) {
+        if (player == null || entry.isEmpty()) {
             return;
         }
-        // Back in range, the view resumes; until then it keeps waiting, and the interruption window closes it.
-        if (RemoteReach.fpvLink(current, player, session.intent().rcuId()).outOfRange()) {
+        // Whatever interrupted it, out of range it now waits for the range, with no time limit.
+        if (outOfRange(current, session)) {
+            loseSignal(current, session);
             return;
         }
-        SessionService.reconnect(current, player, session.id());
+        if (session.interruptCause().orElse(null) == InterruptCause.OUT_OF_RANGE) {
+            // Back in range: the installation is asked for again, and the session loads it like any other. A camera
+            // is looked for once it is there.
+            if (LoadingService.resume(current, session)) {
+                SessionService.reconnect(current, player, session.id());
+            }
+            return;
+        }
+        if (RcuRegistry.isReady(current, entry.get()) && !CameraRegistry.camerasOf(current, entry.get()).isEmpty()) {
+            SessionService.reconnect(current, player, session.id());
+        }
+    }
+
+    private static boolean outOfRange(MinecraftServer current, Session session) {
+        ServerPlayer player = playerOf(current, session);
+        return player != null && RemoteReach.fpvLink(current, player, session.intent().rcuId()).outOfRange();
+    }
+
+    /** The view is out of range: it waits for the link, and keeps nothing loaded meanwhile. */
+    private static void loseSignal(MinecraftServer current, Session session) {
+        LoadingService.suspend(current, session);
+        SessionRegistry.fpv().loseRange(session.id(), current.getTickCount());
     }
 
     /* State changes. */

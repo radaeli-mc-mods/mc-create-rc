@@ -11,6 +11,7 @@ import java.util.Optional;
  * so that the mapping can be tested without a game.
  *
  * <ul>
+ *     <li>{@link #SIGNAL_LOST} is a view out of the antenna's range: full static, for as long as it takes.</li>
  *     <li>{@link #coversView()}: the player sees the signal screen instead of their own view: connecting,
  *     loading, or waiting for a transient interruption to end. The screen never covers a live image.</li>
  *     <li>{@link #CAMERA_UNAVAILABLE} gives the player's own view back (PRD 15.3) while the session waits for a
@@ -24,6 +25,7 @@ public enum FpvSignal {
     LOADING,
     CONNECTED,
     RECONNECTING,
+    SIGNAL_LOST,
     CAMERA_UNAVAILABLE,
     CONNECTION_LOST,
     ENDED;
@@ -36,8 +38,16 @@ public enum FpvSignal {
             case LOADING -> LOADING;
             case ACTIVE -> CONNECTED;
             case RECONNECTING -> RECONNECTING;
-            case INTERRUPTED -> cause.orElse(null) == InterruptCause.CAMERA_UNAVAILABLE ? CAMERA_UNAVAILABLE : RECONNECTING;
+            case INTERRUPTED -> cause.map(FpvSignal::ofInterruption).orElse(RECONNECTING);
             case CLOSED -> reason.map(FpvSignal::ofClose).orElse(ENDED);
+        };
+    }
+
+    private static FpvSignal ofInterruption(InterruptCause cause) {
+        return switch (cause) {
+            case CAMERA_UNAVAILABLE -> CAMERA_UNAVAILABLE;
+            case OUT_OF_RANGE -> SIGNAL_LOST;
+            default -> RECONNECTING;
         };
     }
 
@@ -50,7 +60,7 @@ public enum FpvSignal {
 
     /** The session is waiting for an image: the signal screen replaces the player's own view. */
     public boolean coversView() {
-        return this == CONNECTING || this == LOADING || this == RECONNECTING;
+        return this == CONNECTING || this == LOADING || this == RECONNECTING || this == SIGNAL_LOST;
     }
 
     /** The session is over; nothing more will be said about it. */

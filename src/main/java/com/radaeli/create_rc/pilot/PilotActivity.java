@@ -4,6 +4,7 @@ import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.session.CloseReason;
+import com.radaeli.create_rc.session.InterruptCause;
 import com.radaeli.create_rc.session.Session;
 import com.radaeli.create_rc.session.SessionKind;
 import com.radaeli.create_rc.session.SessionRegistry;
@@ -112,7 +113,12 @@ public final class PilotActivity {
         SessionRegistry.remember(id, player);
         switch (session.state()) {
             case ACTIVE -> SessionRegistry.pilot().touch(id, now);
-            case INTERRUPTED -> SessionService.reconnect(server, player, id);
+            case INTERRUPTED -> {
+                // Out of range, PilotLink reconnects it once the inputs reach the installation again.
+                if (session.interruptCause().orElse(null) != InterruptCause.OUT_OF_RANGE) {
+                    SessionService.reconnect(server, player, id);
+                }
+            }
             case CONNECTING, LOADING, RECONNECTING -> {
                 if (PilotLink.isReady(server, session.intent().rcuId())) {
                     SessionRegistry.pilot().advance(id, SessionState.ACTIVE, now);

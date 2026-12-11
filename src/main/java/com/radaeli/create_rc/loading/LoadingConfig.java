@@ -85,9 +85,9 @@ public final class LoadingConfig {
                 .define("tier4Unlimited", true);
         RANGE_TIER4_BLOCKS = builder.comment("Range of the aether antenna, in blocks, when it is not unlimited.")
                 .defineInRange("tier4Blocks", 16384, 1, 10_000_000);
-        RANGE_DEGRADATION_ZONE = builder.comment("The last fraction of a range where the link degrades: static in the FPV view,",
-                        "and a warning and falling signal bars on the HUD.")
-                .defineInRange("degradationZone", 0.15, 0.0, 0.9);
+        RANGE_DEGRADATION_ZONE = builder.comment("The last fraction of a range where the link degrades: static in the FPV view",
+                        "and falling signal bars on the HUD, with a warning from halfway into it.")
+                .defineInRange("degradationZone", 0.30, 0.0, 0.9);
         RANGE_CROSSES_DIMENSIONS = builder.comment("Whether an unlimited antenna also reaches other dimensions.",
                         "When false, it is unlimited only within the dimension of the installation.")
                 .define("unlimitedCrossesDimensions", true);

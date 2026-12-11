@@ -108,7 +108,24 @@ public abstract class SessionManager {
         return true;
     }
 
-    /** A transient problem. Only an active or loading session can be interrupted. */
+    /**
+     * The link to the installation is out of range. A session in any open state starts waiting for it, and a session
+     * that was already waiting for something else now waits for the range: unlike any other interruption, this one
+     * has no window, so the session stays until the link returns or something else closes it.
+     */
+    public final boolean loseRange(UUID id, long now) {
+        Session session = sessions.get(id);
+        if (session == null) {
+            return false;
+        }
+        if (session.state() == SessionState.INTERRUPTED) {
+            session.interruptedBy(InterruptCause.OUT_OF_RANGE);
+            return true;
+        }
+        return interrupt(id, InterruptCause.OUT_OF_RANGE, now);
+    }
+
+    /** A transient problem. A session that is still connecting, loading or reconnecting can be interrupted too. */
     public final boolean interrupt(UUID id, InterruptCause cause, long now) {
         Session session = sessions.get(id);
         if (session == null) {
@@ -123,13 +140,16 @@ public abstract class SessionManager {
         return true;
     }
 
-    /** Starts a reconnection. Allowed only while the interruption is still inside its window. */
+    /**
+     * Starts a reconnection. Allowed only while the interruption is still inside its window; one that is out of range
+     * has no window.
+     */
     public final boolean beginReconnect(UUID id, long now) {
         Session session = sessions.get(id);
         if (session == null || session.state() != SessionState.INTERRUPTED) {
             return false;
         }
-        if (now - session.stateSince() > RECONNECT_WINDOW_TICKS) {
+        if (!waitsForRange(session) && now - session.stateSince() > RECONNECT_WINDOW_TICKS) {
             return false;
         }
         SessionState previous = session.state();
@@ -225,9 +245,13 @@ public abstract class SessionManager {
             return now - session.stateSince() >= CONNECT_TIMEOUT_TICKS;
         }
         if (state == SessionState.INTERRUPTED) {
-            return now - session.stateSince() >= RECONNECT_WINDOW_TICKS;
+            return !waitsForRange(session) && now - session.stateSince() >= RECONNECT_WINDOW_TICKS;
         }
         return state == SessionState.ACTIVE && now - session.lastActivity() >= ACTIVITY_TIMEOUT_TICKS;
+    }
+
+    private static boolean waitsForRange(Session session) {
+        return session.interruptCause().orElse(null) == InterruptCause.OUT_OF_RANGE;
     }
 
     private void notifyChanged(Session session, SessionState previous) {

@@ -45,6 +45,13 @@ class FpvSignalTest {
     }
 
     @Test
+    void aViewOutOfRangeShowsStaticOverTheView() {
+        assertEquals(FpvSignal.SIGNAL_LOST, interrupted(InterruptCause.OUT_OF_RANGE));
+        assertTrue(FpvSignal.SIGNAL_LOST.coversView());
+        assertFalse(FpvSignal.SIGNAL_LOST.terminal(), "the session is still there, waiting for the link");
+    }
+
+    @Test
     void onlyWaitingStatesCoverTheView() {
         assertTrue(FpvSignal.CONNECTING.coversView());
         assertTrue(FpvSignal.LOADING.coversView());

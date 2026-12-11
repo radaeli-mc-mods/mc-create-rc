@@ -14,7 +14,7 @@ public enum SessionState {
 
     public boolean canMoveTo(SessionState next) {
         return switch (this) {
-            case CONNECTING -> next == LOADING || next == ACTIVE || next == CLOSED;
+            case CONNECTING -> next == LOADING || next == ACTIVE || next == INTERRUPTED || next == CLOSED;
             case LOADING -> next == ACTIVE || next == INTERRUPTED || next == CLOSED;
             case ACTIVE -> next == INTERRUPTED || next == CLOSED;
             case INTERRUPTED -> next == RECONNECTING || next == CLOSED;

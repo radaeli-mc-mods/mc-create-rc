@@ -29,6 +29,11 @@ class SessionStateTest {
     }
 
     @Test
+    void connectingCanBeInterruptedWhenTheLinkDoesNotReach() {
+        assertTrue(CONNECTING.canMoveTo(INTERRUPTED));
+    }
+
+    @Test
     void closedIsTerminal() {
         for (SessionState next : SessionState.values()) {
             assertFalse(CLOSED.canMoveTo(next), "closed must not move to " + next);

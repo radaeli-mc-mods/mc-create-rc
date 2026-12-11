@@ -5,15 +5,18 @@ package com.radaeli.create_rc.range;
  *
  * <p>The quality is 1 until the degradation zone starts (the last fraction of the range), then falls linearly to
  * 0 at the limit. The link is still up at the limit; one step beyond it, it is out of range. An unlimited range
- * has no zone. The bars are 0 out of range and 1 to 4 inside, so a link that still holds always shows a bar.
+ * has no zone. The bars are 0 out of range, 4 outside the zone and 3 down to 1 inside it, so a link that still
+ * holds always shows a bar. The warning starts halfway into the zone.
  *
  * @param inRange the range reaches the target
  * @param quality 0 to 1
  * @param bars    0 to {@link #MAX_BARS}
- * @param warning the link is inside the degradation zone
+ * @param warning the link is weak: halfway into the degradation zone or further
  */
 public record LinkQuality(boolean inRange, float quality, int bars, boolean warning) {
     public static final int MAX_BARS = 4;
+    /** At this quality or below the link is weak. */
+    private static final double WEAK_QUALITY = 0.5;
 
     /** A link that does not reach, or has no range at all. */
     public static final LinkQuality OUT_OF_RANGE = new LinkQuality(false, 0F, 0, false);
@@ -37,12 +40,12 @@ public record LinkQuality(boolean inRange, float quality, int bars, boolean warn
             return FULL;
         }
         double quality = Math.max(0, Math.min(1, (limit - distance) / (limit - zoneStart)));
-        int bars = Math.max(1, Math.min(MAX_BARS, (int) Math.ceil(quality * MAX_BARS)));
-        return new LinkQuality(true, (float) quality, bars, true);
+        int bars = Math.max(1, Math.min(MAX_BARS - 1, (int) Math.ceil(quality * (MAX_BARS - 1))));
+        return new LinkQuality(true, (float) quality, bars, quality <= WEAK_QUALITY);
     }
 
-    /** The quality as 0..100, for the network. */
+    /** The quality as 0..100, for the network. Only a clear link is 100: the receiver reads degradation from it. */
     public int percent() {
-        return Math.round(quality * 100F);
+        return quality >= 1F ? 100 : Math.min(99, Math.round(quality * 100F));
     }
 }

@@ -79,7 +79,7 @@ public final class StructureChangeTests {
                 blocks.add(origin.offset(x, 0, z));
             }
         }
-        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
+        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.NEARBY));
         UUID[] rcu = new UUID[1];
         UUID[] cameras = new UUID[2];
         UUID[] before = new UUID[1];

@@ -2,6 +2,7 @@ package com.radaeli.create_rc.pilot;
 
 import com.radaeli.create_rc.control.LinkRevival;
 import com.radaeli.create_rc.control.RemoteSignalRouter;
+import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuRegistry;
@@ -37,8 +38,9 @@ import java.util.UUID;
  *
  * <p>Every tick, each pilot is checked against the player's authority and controller, whatever its state, so
  * that one still loading or interrupted does not keep a vehicle loaded for a player who gave it up. A pilot
- * that no longer has them is closed with its reason, and its inputs leave the networks in that same tick. An
- * active pilot whose installation has been unloaded is interrupted; the client's next heartbeat reconnects it
+ * that no longer has them is closed with its reason, and its inputs leave the networks in that same tick. A pilot
+ * whose inputs no longer reach its installation, by Create's native range or through the view, holds no loading
+ * reference until they do. An active pilot whose installation has been unloaded is interrupted; the client's next heartbeat reconnects it
  * once the installation is back.
  *
  * <p>Server thread only.
@@ -102,6 +104,7 @@ public final class PilotLink {
                 SessionRegistry.pilot().close(id, ended.get());
                 continue;
             }
+            followReach(current, player, session);
             if (session.state() != SessionState.ACTIVE) {
                 continue;
             }
@@ -113,6 +116,24 @@ public final class PilotLink {
             // also bound here when it became active before the index knew its sublevel (just after assembly), and
             // follows the extended range as the player connects, disconnects or moves.
             syncRoute(current, session, player);
+        }
+    }
+
+    /**
+     * A pilot keeps its installation loaded only while its inputs reach it. Out of reach the session stays open but
+     * holds nothing, and once the installation unloads it waits for the link, with no time limit.
+     */
+    private static void followReach(MinecraftServer current, ServerPlayer player, Session session) {
+        UUID id = session.id();
+        UUID rcuId = session.intent().rcuId();
+        if (!RemoteReach.pilotReaches(current, player, rcuId)) {
+            LoadingService.suspend(current, session);
+            if (!isReady(current, rcuId)) {
+                SessionRegistry.pilot().loseRange(id, current.getTickCount());
+            }
+        } else if (LoadingService.resume(current, session)
+                && session.interruptCause().orElse(null) == InterruptCause.OUT_OF_RANGE) {
+            SessionService.reconnect(current, player, id);
         }
     }
 

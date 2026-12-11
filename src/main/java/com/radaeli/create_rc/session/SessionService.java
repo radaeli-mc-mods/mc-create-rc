@@ -4,6 +4,7 @@ import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.loading.LoadingService;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.permissions.PermissionService;
+import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import net.minecraft.server.MinecraftServer;
@@ -50,8 +51,6 @@ public final class SessionService {
         NO_CAMERA("message.create_rc.session.no_camera"),
         /** FPV needs the goggles worn: helmet slot, or a Curios goggles or head slot. */
         NO_GOGGLES("message.create_rc.session.no_goggles"),
-        /** The installation is beyond the range of its antenna, or of Create's own range when it has none. */
-        OUT_OF_RANGE("message.create_rc.session.out_of_range"),
         /** A territorial policy (FTB Chunks) does not let the player use the installation where it is. */
         PROTECTED("message.create_rc.session.protected");
 
@@ -80,6 +79,9 @@ public final class SessionService {
      * Opens a session for {@code intent}. The checks run in order: the installation exists, the player may
      * use it, the external policy allows it, the equipment is valid, the player is within its limits, and
      * the installation is ready.
+     *
+     * <p>A link that does not reach its installation still opens, but asks for no loading: an FPV view starts out of
+     * range, and so does a pilot whose installation is not loaded.
      */
     public static Result open(MinecraftServer server, ServerPlayer player, UseIntent intent) {
         if (!intent.playerId().equals(player.getUUID())) {
@@ -94,7 +96,11 @@ public final class SessionService {
         }
         RcuEntry entry = PermissionService.entry(server, intent.rcuId()).orElseThrow();
         boolean ready = RcuRegistry.isReady(server, entry);
-        switch (LoadingService.admit(server, player.getUUID(), entry, ready)) {
+        boolean reaches = reaches(server, player, intent);
+        switch (reaches ? LoadingService.admit(server, player.getUUID(), entry, ready) : null) {
+            case null -> {
+                // Out of reach: nothing is loaded until the link returns.
+            }
             case NOT_NEEDED -> {
                 if (!ready) {
                     return new Result(Outcome.DESTINATION_UNAVAILABLE, null);
@@ -114,10 +120,17 @@ public final class SessionService {
         long now = server.getTickCount();
         Session session = manager.open(intent, now);
         SessionRegistry.remember(session.id(), player);
-        LoadingService.attach(server, session, entry);
-        if (!ready) {
-            // Waits for the loader; LoadingService activates it once the installation is ready.
-            manager.advance(session.id(), SessionState.LOADING, now);
+        if (!reaches) {
+            LoadingService.suspend(server, session);
+            if (intent.kind() == SessionKind.FPV || !ready) {
+                manager.loseRange(session.id(), now);
+            }
+        } else {
+            LoadingService.attach(server, session, entry);
+            if (!ready) {
+                // Waits for the loader; LoadingService activates it once the installation is ready.
+                manager.advance(session.id(), SessionState.LOADING, now);
+            }
         }
         return new Result(Outcome.OPENED, session.id());
     }
@@ -197,6 +210,13 @@ public final class SessionService {
             return Outcome.NOT_PAIRED;
         }
         return null;
+    }
+
+    /** Whether the link of {@code intent} reaches its installation from where the player is. */
+    private static boolean reaches(MinecraftServer server, ServerPlayer player, UseIntent intent) {
+        return intent.kind() == SessionKind.FPV
+                ? !RemoteReach.fpvLink(server, player, intent.rcuId()).outOfRange()
+                : RemoteReach.pilotReaches(server, player, intent.rcuId());
     }
 
     private static boolean isReady(MinecraftServer server, UUID rcuId) {

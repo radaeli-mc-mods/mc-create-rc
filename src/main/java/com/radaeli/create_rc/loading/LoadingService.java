@@ -12,7 +12,9 @@ import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,6 +31,9 @@ import java.util.UUID;
  *     <li>Each tick, sessions waiting in {@code LOADING} become {@code ACTIVE} once their installation is
  *     ready; references follow an installation that changed sublevel; failed loads close their sessions.</li>
  * </ul>
+ *
+ * <p>A session whose link does not reach its installation gives its reference up ({@link #suspend}) and takes it
+ * again when the link returns ({@link #resume}), so a vehicle nobody can reach is not kept loaded.
  *
  * <p>Static installations (no sublevel) are never force-loaded (PRD 8.7): they get no reference at all.
  * Server thread only.
@@ -48,6 +53,8 @@ public final class LoadingService {
 
     private static final LoadReferences REFERENCES = new LoadReferences();
     private static final SublevelLoader LOADER = new SublevelLoader();
+    /** Open sessions that hold nothing on purpose, because their link does not reach the installation. */
+    private static final Set<UUID> SUSPENDED = new HashSet<>();
     private static MinecraftServer server;
 
     private LoadingService() {
@@ -96,6 +103,42 @@ public final class LoadingService {
         }
     }
 
+    /**
+     * The link of {@code session} does not reach its installation: the session gives up its reference, which starts
+     * the grace period when it was the last one, and takes none until {@link #resume}.
+     */
+    public static void suspend(MinecraftServer current, Session session) {
+        server = current;
+        if (SUSPENDED.add(session.id())) {
+            REFERENCES.release(session.id(), current.getTickCount(), LoadingConfig.gracePeriodTicks());
+        }
+    }
+
+    /**
+     * The link of {@code session} reaches its installation again: it takes its reference back.
+     *
+     * @return whether the session may go on; {@code false} while the installation is not loaded and may not be
+     * loaded for it (quota full, or remote loading disabled), which the next call tries again
+     */
+    public static boolean resume(MinecraftServer current, Session session) {
+        server = current;
+        if (!SUSPENDED.contains(session.id())) {
+            return true;
+        }
+        Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
+        if (entry.isEmpty()) {
+            return false;
+        }
+        boolean ready = RcuRegistry.isReady(current, entry.get());
+        if (admit(current, session.intent().playerId(), entry.get(), ready) == Admission.ADMITTED) {
+            attach(current, session, entry.get());
+        } else if (!ready) {
+            return false;
+        }
+        SUSPENDED.remove(session.id());
+        return true;
+    }
+
     public static void onServerTickPost(ServerTickEvent.Post event) {
         tick(event.getServer());
     }
@@ -117,6 +160,7 @@ public final class LoadingService {
     public static void onServerStopping(MinecraftServer current) {
         LOADER.clear(current);
         REFERENCES.clear();
+        SUSPENDED.clear();
         server = null;
     }
 
@@ -141,6 +185,7 @@ public final class LoadingService {
         if (session.state() != SessionState.CLOSED) {
             return;
         }
+        SUSPENDED.remove(session.id());
         MinecraftServer current = server;
         long now = current == null ? 0 : current.getTickCount();
         REFERENCES.release(session.id(), now, LoadingConfig.gracePeriodTicks());
@@ -152,6 +197,9 @@ public final class LoadingService {
      */
     private static void follow(MinecraftServer current, long now) {
         for (Session session : SessionRegistry.all()) {
+            if (SUSPENDED.contains(session.id())) {
+                continue;
+            }
             Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
             if (entry.isEmpty()) {
                 continue;

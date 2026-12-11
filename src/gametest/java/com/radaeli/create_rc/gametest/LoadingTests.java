@@ -53,7 +53,7 @@ public final class LoadingTests {
         MinecraftServer server = level.getServer();
         reset(server);
         BlockPos origin = new BlockPos(4000, 100, 3000);
-        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
+        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.NEARBY));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
         PilotScene.Holding holding = new PilotScene.Holding();
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
@@ -112,8 +112,8 @@ public final class LoadingTests {
         reset(server);
         LoadingConfig.override("gracePeriodTicks", 20);
         BlockPos origin = new BlockPos(4040, 100, 3000);
-        ServerPlayer first = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
-        ServerPlayer second = PilotScene.pilot(level, origin.offset(1, 0, PilotScene.STANDOFF));
+        ServerPlayer first = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.NEARBY));
+        ServerPlayer second = PilotScene.pilot(level, origin.offset(1, 0, PilotScene.NEARBY));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
 
@@ -176,7 +176,7 @@ public final class LoadingTests {
         LoadingConfig.override("maxSublevelsPerPlayer", 1);
         BlockPos originA = new BlockPos(4080, 100, 3000);
         BlockPos originB = new BlockPos(4110, 100, 3000);
-        ServerPlayer owner = PilotScene.pilot(level, originA.offset(0, 0, PilotScene.STANDOFF));
+        ServerPlayer owner = PilotScene.pilot(level, originA.offset(0, 0, PilotScene.NEARBY));
         PilotScene.Rig rigA = PilotScene.Rig.at(level, originA);
         PilotScene.Rig rigB = PilotScene.Rig.at(level, originB);
 
@@ -208,8 +208,8 @@ public final class LoadingTests {
         LoadingConfig.override("maxSublevelsGlobal", 1);
         BlockPos originA = new BlockPos(4140, 100, 3000);
         BlockPos originB = new BlockPos(4170, 100, 3000);
-        ServerPlayer owner = PilotScene.pilot(level, originA.offset(0, 0, PilotScene.STANDOFF));
-        ServerPlayer other = PilotScene.pilot(level, originA.offset(1, 0, PilotScene.STANDOFF));
+        ServerPlayer owner = PilotScene.pilot(level, originA.offset(0, 0, PilotScene.NEARBY));
+        ServerPlayer other = PilotScene.pilot(level, originA.offset(1, 0, PilotScene.NEARBY));
         PilotScene.Rig rigA = PilotScene.Rig.at(level, originA);
         PilotScene.Rig rigB = PilotScene.Rig.at(level, originB);
 
@@ -243,7 +243,7 @@ public final class LoadingTests {
         reset(server);
         LoadingConfig.override("gracePeriodTicks", 20);
         BlockPos origin = new BlockPos(4200, 100, 3000);
-        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
+        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.NEARBY));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
         Session[] session = new Session[1];
@@ -281,7 +281,7 @@ public final class LoadingTests {
         MinecraftServer server = level.getServer();
         reset(server);
         BlockPos origin = new BlockPos(4240, 100, 3000);
-        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
+        ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.NEARBY));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
         RcuScene.Vehicle[] installed = new RcuScene.Vehicle[1];
 
@@ -385,7 +385,7 @@ public final class LoadingTests {
      * and the fixture's force ticket, wait for Sable to unload the sublevel, and save the level so the sublevel
      * can be found in storage.
      */
-    private static GameTestSequence unload(GameTestSequence sequence, ServerLevel level, MinecraftServer server,
+    static GameTestSequence unload(GameTestSequence sequence, ServerLevel level, MinecraftServer server,
                                             PilotScene.Rig rig, RcuScene.Vehicle[] installed) {
         return sequence
                 .thenWaitUntil(() -> {
@@ -411,7 +411,7 @@ public final class LoadingTests {
         return entry != null && RcuRegistry.isReady(server, entry);
     }
 
-    private static boolean loaded(ServerLevel level, RcuScene.Vehicle vehicle) {
+    static boolean loaded(ServerLevel level, RcuScene.Vehicle vehicle) {
         return SubLevelContainer.getContainer(level).getSubLevel(vehicle.sublevelId()) instanceof ServerSubLevel sub
                 && !sub.isRemoved();
     }

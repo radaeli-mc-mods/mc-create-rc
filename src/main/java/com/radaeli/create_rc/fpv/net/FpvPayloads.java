@@ -193,7 +193,7 @@ public final class FpvPayloads {
      * @param linkQuality 0 to 100: 100 until the last fraction of the range (the degradation zone), then falling to 0 at
      *                 the limit; 100 when the range is unlimited or the position is unknown
      * @param linkBars 0 to 4 signal bars; 0 only when out of range
-     * @param linkWarning the link is inside the degradation zone: the HUD warns and the view gets static
+     * @param linkWarning the link is weak, halfway into the degradation zone or further: the HUD warns
      * @param outOfRange the player is beyond the range; the session is interrupted and waits for the link to return
      * @param noAntenna the installation has no antenna, so the view reaches only Create's native range
      */

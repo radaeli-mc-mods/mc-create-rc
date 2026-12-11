@@ -10,6 +10,7 @@ import com.radaeli.create_rc.fpv.StreamCoverage;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.range.SignalNoise;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -39,7 +40,9 @@ import java.util.UUID;
  * for an image: connecting, loading, or reconnecting. The minimum applies when a session appears only, so a
  * short gap in a view already shown never covers it for that long. Its background is a faint static, constant
  * and unrelated to the connection's quality: an exception to PRD 12.3 approved by the user on 2026-12-06,
- * limited to a screen that shows no image. The live image is never altered.
+ * limited to a screen that shows no image. Out of range ({@link FpvSignal#SIGNAL_LOST}) the screen is full static
+ * with a "no signal" plate. The live image is altered only by the interference of the degradation zone
+ * ({@link SignalNoise}).
  */
 public final class FpvHud {
     private static final ResourceLocation HUD_LAYER = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "fpv_hud");
@@ -83,6 +86,9 @@ public final class FpvHud {
     /** Grey levels of the static: dark and close together, so it reads as a faint background. */
     private static final int NOISE_BASE = 14;
     private static final int NOISE_SPREAD = 26;
+    /** Grey levels of the full static of a lost signal: the whole range, as on a receiver with no carrier. */
+    private static final int LOST_NOISE_BASE = 20;
+    private static final int LOST_NOISE_SPREAD = 200;
 
     @Nullable
     private static UUID session;
@@ -265,7 +271,7 @@ public final class FpvHud {
         int edge = Math.round(height * curtain);
         graphics.enableScissor(0, 0, width, edge);
         graphics.fill(0, 0, width, edge, 0xFF000000);
-        if (updateNoise(minecraft)) {
+        if (updateNoise(minecraft, signal == FpvSignal.SIGNAL_LOST)) {
             graphics.blit(STATIC_TEXTURE, 0, edge - height, width, height, 0F, 0F, NOISE_WIDTH, NOISE_HEIGHT,
                     NOISE_WIDTH, NOISE_HEIGHT);
         }
@@ -282,39 +288,48 @@ public final class FpvHud {
         Minecraft minecraft = Minecraft.getInstance();
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
+        boolean lost = signal == FpvSignal.SIGNAL_LOST;
         graphics.fill(0, 0, width, height, 0xFF000000);
-        if (updateNoise(minecraft)) {
+        if (updateNoise(minecraft, lost)) {
             graphics.blit(STATIC_TEXTURE, 0, 0, width, height, 0F, 0F, NOISE_WIDTH, NOISE_HEIGHT, NOISE_WIDTH,
                     NOISE_HEIGHT);
         }
         Font font = minecraft.font;
-        int dots = (int) (Util.getMillis() / 400L % 4L);
-        Component title = Component.translatable(stateKey(signal == FpvSignal.CONNECTED ? FpvSignal.CONNECTING : signal))
-                .append(".".repeat(dots));
+        int accent = lost ? RED : AMBER;
+        // A lost signal is not progressing: its title has no moving dots, and says why under it.
+        Component title = lost ? Component.translatable(stateKey(signal))
+                : Component.translatable(stateKey(signal == FpvSignal.CONNECTED ? FpvSignal.CONNECTING : signal))
+                        .append(".".repeat((int) (Util.getMillis() / 400L % 4L)));
+        Component reason = lost ? Component.translatable("hud.create_rc.fpv.out_of_range") : null;
         Component exit = Component.translatable("hud.create_rc.fpv.exit", FpvKeys.TOGGLE.getTranslatedKeyMessage());
-        int plateW = Math.max(180, Math.max(font.width(title), font.width(exit)) + 28);
-        int plateH = font.lineHeight * 2 + 18;
+        int textW = Math.max(font.width(title), font.width(exit));
+        if (reason != null) {
+            textW = Math.max(textW, font.width(reason));
+        }
+        int lines = reason == null ? 2 : 3;
+        int plateW = Math.max(180, textW + 28);
+        int plateH = font.lineHeight * lines + 14 + (lines - 1) * 4;
         int left = (width - plateW) / 2;
         int top = (height - plateH) / 2;
         graphics.fill(left, top, left + plateW, top + plateH, SIGNAL_PLATE_BG);
         RcGuiIcons.drawBorder(graphics, left, top, left + plateW, top + plateH, SIGNAL_PLATE_BORDER);
-        graphics.fill(left, top, left + 2, top + plateH, AMBER);
+        graphics.fill(left, top, left + 2, top + plateH, accent);
         int textY = top + 7;
-        graphics.drawString(font, title, (width - font.width(title)) / 2, textY, AMBER, true);
-        graphics.drawString(font, exit, (width - font.width(exit)) / 2, textY + font.lineHeight + 4, TEXT_MUTED, true);
-        if (outOfRange) {
-            Component reason = Component.translatable("hud.create_rc.fpv.out_of_range");
-            graphics.drawString(font, reason, (width - font.width(reason)) / 2, top + plateH + 6, RED, true);
+        graphics.drawString(font, title, (width - font.width(title)) / 2, textY, accent, true);
+        if (reason != null) {
+            textY += font.lineHeight + 4;
+            graphics.drawString(font, reason, (width - font.width(reason)) / 2, textY, TEXT_PRIMARY, true);
         }
+        graphics.drawString(font, exit, (width - font.width(exit)) / 2, textY + font.lineHeight + 4, TEXT_MUTED, true);
     }
 
     /**
      * Interference over the live image inside the antenna's degradation zone: white speckles and torn lines whose
-     * amount follows the link quality (none at the zone's start, heavy at the limit). Real signal, not decoration:
-     * nothing is drawn while the link is clear.
+     * amount follows the link quality ({@link SignalNoise}). Real signal, not decoration: nothing is drawn while
+     * the link is clear.
      */
     private static void drawInterference(GuiGraphics graphics) {
-        float target = antennaWarning && signal == FpvSignal.CONNECTED ? 1F - antennaQuality / 100F : 0F;
+        float target = signal == FpvSignal.CONNECTED && !outOfRange ? SignalNoise.amount(antennaQuality / 100F) : 0F;
         interference += (target - interference) * 0.15F;
         if (interference < 0.02F) {
             return;
@@ -326,7 +341,7 @@ public final class FpvHud {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
         RenderSystem.enableBlend();
-        graphics.setColor(1F, 1F, 1F, Math.min(0.85F, 0.2F + interference * 0.7F));
+        graphics.setColor(1F, 1F, 1F, Math.min(1F, 0.2F + interference * 0.8F));
         graphics.blit(SPECKLE_TEXTURE, 0, 0, width, height, 0F, 0F, NOISE_WIDTH, NOISE_HEIGHT, NOISE_WIDTH,
                 NOISE_HEIGHT);
         graphics.setColor(1F, 1F, 1F, 1F);
@@ -349,8 +364,8 @@ public final class FpvHud {
             return false;
         }
         if ((speckleFrame++ & 1) == 0) {
-            float density = 0.02F + amount * 0.35F;
-            int tears = Math.round(amount * 6F);
+            float density = amount * 0.9F;
+            int tears = Math.round(amount * 8F);
             int[] tearRows = new int[tears];
             for (int i = 0; i < tears; i++) {
                 tearRows[i] = NOISE_RANDOM.nextInt(NOISE_HEIGHT);
@@ -376,8 +391,11 @@ public final class FpvHud {
         return true;
     }
 
-    /** Draws a new frame of static every other frame. Returns whether the texture is usable. */
-    private static boolean updateNoise(Minecraft minecraft) {
+    /**
+     * Draws a new frame of static every other frame, faint behind the transition or {@code full} for a lost signal.
+     * Returns whether the texture is usable.
+     */
+    private static boolean updateNoise(Minecraft minecraft, boolean full) {
         DynamicTexture texture = noise;
         if (texture == null) {
             texture = new DynamicTexture(NOISE_WIDTH, NOISE_HEIGHT, false);
@@ -394,7 +412,8 @@ public final class FpvHud {
             for (int y = 0; y < NOISE_HEIGHT; y++) {
                 int lift = Math.abs(y - band) < 6 ? 8 : 0;
                 for (int x = 0; x < NOISE_WIDTH; x++) {
-                    int grey = NOISE_BASE + lift + NOISE_RANDOM.nextInt(NOISE_SPREAD);
+                    int grey = lift + (full ? LOST_NOISE_BASE + NOISE_RANDOM.nextInt(LOST_NOISE_SPREAD)
+                            : NOISE_BASE + NOISE_RANDOM.nextInt(NOISE_SPREAD));
                     pixels.setPixelRGBA(x, y, 0xFF000000 | grey << 16 | grey << 8 | grey);
                 }
             }
@@ -466,7 +485,7 @@ public final class FpvHud {
         Component antenna = noAntenna ? Component.translatable("hud.create_rc.fpv.antenna.none")
                 : outOfRange ? Component.translatable("hud.create_rc.fpv.antenna.lost")
                 : Component.translatable("hud.create_rc.fpv.antenna", antennaQuality);
-        int antennaColour = outOfRange || antennaBars <= 1 ? RED : antennaWarning ? AMBER
+        int antennaColour = outOfRange || antennaBars <= 1 ? RED : antennaBars < 4 ? AMBER
                 : noAntenna ? TEXT_MUTED : TEXT_PRIMARY;
         int antennaRowW = iconPrefix + font.width(antenna);
         int topRightW = Math.max(font.width(latency), Math.max(linkRowW, antennaRowW));
@@ -478,7 +497,7 @@ public final class FpvHud {
                 antennaColour, antennaWarning && now / 250L % 2L == 0L);
         drawRight(graphics, font, antenna, width - INSET, INSET + line * 2, antennaColour);
 
-        // Inside the degradation zone: a blinking warning under the mode.
+        // A weak link, halfway into the degradation zone: a blinking warning under the mode.
         if (antennaWarning && live) {
             Component warning = Component.translatable("hud.create_rc.fpv.antenna.warning");
             int warningColour = antennaBars <= 1 ? RED : AMBER;
@@ -606,7 +625,7 @@ public final class FpvHud {
         return switch (value) {
             case CONNECTED -> GREEN;
             case CONNECTING, LOADING, RECONNECTING -> AMBER;
-            case CAMERA_UNAVAILABLE, CONNECTION_LOST, ENDED -> RED;
+            case SIGNAL_LOST, CAMERA_UNAVAILABLE, CONNECTION_LOST, ENDED -> RED;
         };
     }
 }
