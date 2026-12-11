@@ -9,5 +9,7 @@ public enum InterruptCause {
     /** The player changed dimension. */
     DIMENSION_CHANGED,
     /** Remote tracking stopped delivering data. */
-    TRACKING_LOST
+    TRACKING_LOST,
+    /** The player is beyond the range of the installation's antenna (or of Create's own range without one). */
+    OUT_OF_RANGE
 }

@@ -14,7 +14,7 @@
 
 Create: Remote Aeronautics é um addon que permite transformar estruturas físicas construídas com Sable e Create Aeronautics em veículos remotamente controláveis, utilizando os sistemas de controle já existentes no ecossistema Create.
 
-O mod introduz uma infraestrutura de comunicação remota com alcance ilimitado, carregamento sob demanda de sublevels e visualização em primeira pessoa através de câmeras instaladas nas estruturas.
+O mod introduz uma infraestrutura de comunicação remota com alcance definido por antenas, carregamento sob demanda de sublevels e visualização em primeira pessoa através de câmeras instaladas nas estruturas.
 
 O objetivo é permitir a construção de:
 
@@ -102,8 +102,8 @@ O RCU não deverá participar diretamente da configuração das frequências de 
 - Não requer Forge Energy.
 - Não requer energia cinética.
 - Não requer combustível.
-- Alcance remoto ilimitado.
-- Comunicação entre dimensões.
+- Alcance remoto definido pela antena instalada no RCU.
+- Comunicação entre dimensões com a antena de tier máximo.
 - Compatível com estruturas móveis e estáticas.
 - Identidade persistente independente da posição atual do bloco.
 
@@ -201,7 +201,7 @@ O addon não deverá:
 - Interferir em controllers não vinculados.
 - Impedir o controle físico de uma contraption.
 
-O alcance ilimitado deverá existir somente no contexto de uma conexão remota válida.
+O alcance estendido deverá existir somente no contexto de uma conexão remota válida, e é o da antena instalada no RCU.
 
 ## 5.3. Isolamento de comunicação
 
@@ -991,7 +991,7 @@ O servidor deverá disponibilizar configurações para:
 - Limitar sessões FPV simultâneas.
 - Habilitar logs de diagnóstico.
 
-O alcance ilimitado será uma propriedade inerente ao RCU e não precisará de um parâmetro de distância máxima.
+O alcance remoto não é uma propriedade inerente ao RCU: vem da antena instalada num slot dedicado do RCU. Há quatro tiers (512, 2048 e 4096 blocos, e ilimitado entre dimensões, valores padrão da config do servidor), e cada tier se faz a partir do anterior. Sem antena, vale só o alcance nativo do Create. O mesmo alcance limita a pilotagem estendida e o FPV, com zona de degradação perto do limite e soltura dos inputs ao sair dele. Decisões em [PROPOSTA-ALCANCE-E-CONTROLE.md](PROPOSTA-ALCANCE-E-CONTROLE.md), seção 4.1.
 
 # 18. Arquitetura modular proposta
 
@@ -1147,7 +1147,7 @@ Nenhuma limitação técnica deverá resultar em alteração silenciosa dos requ
 Validar:
 
 - Linked Controller original.
-- Alcance ilimitado.
+- Alcance por tier de antena, e sem antena.
 - Isolamento de receptores por sublevel.
 - Preservação do comportamento local.
 - Comunicação entre dimensões.

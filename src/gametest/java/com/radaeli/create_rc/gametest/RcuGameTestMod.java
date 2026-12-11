@@ -29,6 +29,8 @@ public final class RcuGameTestMod {
             event.register(StructureChangeTests.class);
             event.register(SessionRecoveryTests.class);
             event.register(TransmitterTests.class);
+            event.register(AntennaRangeTests.class);
+            event.register(RcuUpgradeTests.class);
         });
     }
 }

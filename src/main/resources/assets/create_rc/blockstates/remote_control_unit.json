@@ -1,9 +1,33 @@
 {
   "variants": {
-    "powered=false": {
+    "powered=false,antenna=0": {
       "model": "create_rc:block/remote_control_unit"
     },
-    "powered=true": {
+    "powered=false,antenna=1": {
+      "model": "create_rc:block/remote_control_unit"
+    },
+    "powered=false,antenna=2": {
+      "model": "create_rc:block/remote_control_unit"
+    },
+    "powered=false,antenna=3": {
+      "model": "create_rc:block/remote_control_unit"
+    },
+    "powered=false,antenna=4": {
+      "model": "create_rc:block/remote_control_unit"
+    },
+    "powered=true,antenna=0": {
+      "model": "create_rc:block/remote_control_unit_powered"
+    },
+    "powered=true,antenna=1": {
+      "model": "create_rc:block/remote_control_unit_powered"
+    },
+    "powered=true,antenna=2": {
+      "model": "create_rc:block/remote_control_unit_powered"
+    },
+    "powered=true,antenna=3": {
+      "model": "create_rc:block/remote_control_unit_powered"
+    },
+    "powered=true,antenna=4": {
       "model": "create_rc:block/remote_control_unit_powered"
     }
   }

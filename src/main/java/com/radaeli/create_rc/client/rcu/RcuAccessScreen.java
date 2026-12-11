@@ -178,6 +178,11 @@ public final class RcuAccessScreen extends UiScreen {
         bodyColumn.add(new Divider(Divider.Orientation.HORIZONTAL, 1, null, Insets.symmetric(0, 2)));
 
         Row footer = new Row(4, Alignment.START, Alignment.CENTER);
+        // The antenna and other upgrades live in their own container menu (phase 10); the server checks access.
+        Button upgrades = new Button(Component.translatable("gui.create_rc.rcu_access.upgrades"),
+                () -> PacketDistributor.sendToServer(new RcuAccessPayloads.OpenUpgrades(data.rcuId())));
+        upgrades.setPreferredSize(64, 18);
+        footer.add(upgrades);
         footer.add(feedbackLabel);
         footer.add(Spacer.flex());
         footer.add(new Label(Component.translatable("screen.create_rc.rcu_access.esc"), RC_PALETTE.mutedText()));

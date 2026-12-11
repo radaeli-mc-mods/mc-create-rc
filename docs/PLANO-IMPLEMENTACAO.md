@@ -280,18 +280,18 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** trocar o alcance remoto ilimitado por alcance definido pela antena instalada no RCU. Decisões e motivos em [PROPOSTA-ALCANCE-E-CONTROLE.md](PROPOSTA-ALCANCE-E-CONTROLE.md).
 
-**Estado:** não iniciada.
+**Estado:** implementada — aguardando validação em jogo. Relatório em [VALIDACAO-FASE-10.md](VALIDACAO-FASE-10.md). Lógica coberta por testes unitários e GameTests; o visual (antena no RCU, animação, tela e HUD) só compila e ainda não foi visto no jogo.
 
 ### Tarefas
 
-- [ ] Inventário do RCU com slots dedicados por tipo de upgrade (por enquanto só antena), num menu de container próprio, persistido e preservado ao quebrar o bloco.
-- [ ] Antenas de tier 1 a 4 (512, 2048 e 4096 blocos e infinito entre dimensões), com receitas em datapack em que cada tier consome o anterior.
-- [ ] `LinkRange` da instalação vindo da antena, com alcances na config do servidor. Sem antena, só o alcance nativo do Create; o padrão deixa de ser `UNLIMITED`.
-- [ ] O mesmo alcance limita a pilotagem estendida e o FPV; trocar ou tirar a antena recalcula no tick seguinte.
-- [ ] Zona de degradação perto do limite: estática no FPV, aviso e barras de sinal no HUD.
-- [ ] Ao sair do alcance, soltar os inputs estendidos e entregar o resto ao failsafe da fase 9.
-- [ ] Modelo do RCU diferente por tier de antena, com animação de encaixe.
-- [ ] Atualizar o PRD: o alcance ilimitado deixa de ser propriedade inerente do RCU.
+- [x] Inventário do RCU com slots dedicados por tipo de upgrade (por enquanto só antena), num menu de container próprio, persistido e preservado ao quebrar o bloco.
+- [x] Antenas de tier 1 a 4 (512, 2048 e 4096 blocos e infinito entre dimensões), com receitas em datapack em que cada tier consome o anterior.
+- [x] `LinkRange` da instalação vindo da antena, com alcances na config do servidor. Sem antena, só o alcance nativo do Create; o padrão deixa de ser `UNLIMITED`.
+- [x] O mesmo alcance limita a pilotagem estendida e o FPV; trocar ou tirar a antena recalcula no tick seguinte.
+- [x] Zona de degradação perto do limite: estática no FPV, aviso e barras de sinal no HUD. *(`LinkQuality` no servidor; `FpvHud` desenha a linha ANT com barras, o aviso piscando e a interferência proporcional à queda.)*
+- [x] Ao sair do alcance, soltar os inputs estendidos e entregar o resto ao failsafe da fase 9.
+- [x] Modelo do RCU diferente por tier de antena, com animação de encaixe. *(Modelos gerados por `blockbench/rcu-antennas.mjs`; `RcuAntennaRenderer` anima a troca e pisca o LED.)*
+- [x] Atualizar o PRD: o alcance ilimitado deixa de ser propriedade inerente do RCU.
 
 **Verificação:** testes unitários da regra de tier e da degradação; GameTests de alcance por tier, troca e retirada da antena com sessão aberta e antena infinita entre dimensões.
 

@@ -4,6 +4,7 @@ import com.radaeli.create_rc.control.RemoteSignalRouter;
 import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuRegistry;
@@ -12,11 +13,13 @@ import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionState;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
+import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -26,9 +29,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -50,21 +55,60 @@ public final class RemoteReach {
     }
 
     /**
-     * The range the player's equipment gives an extended link. Every setup is unlimited for now; a dedicated
-     * remote controller will bring its own range here.
+     * The range the installation's antenna gives an extended link; {@link LinkRange#NONE} without an antenna or for an
+     * unknown installation. Read from the index entry, so it needs neither the block nor its chunk, and it follows
+     * a change of antenna on the next call.
      */
-    public static LinkRange equipmentRange(ServerPlayer player) {
-        return LinkRange.UNLIMITED;
+    public static LinkRange installationRange(MinecraftServer server, UUID rcuId) {
+        return PermissionService.entry(server, rcuId)
+                .map(entry -> AntennaRanges.of(entry.antennaTier(), LoadingConfig.rangeSettings()))
+                .orElse(LinkRange.NONE);
     }
 
-    /** What the player brings to a link with {@code rcuId}. */
-    public static ReachRules.Setup setupOf(ServerPlayer player, UUID rcuId) {
-        return new ReachRules.Setup(FpvService.isObserving(player.getUUID(), rcuId), equipmentRange(player));
+    /** What the link to {@code rcuId} has: the player's view and the installation's antenna. */
+    public static ReachRules.Setup setupOf(MinecraftServer server, ServerPlayer player, UUID rcuId) {
+        return new ReachRules.Setup(FpvService.isObserving(player.getUUID(), rcuId), installationRange(server, rcuId));
+    }
+
+    /**
+     * The link of an FPV view.
+     *
+     * @param known     the installation's position is known; otherwise the other fields describe a perfect link,
+     *                  because a pose that cannot be read is no reason to cut a view
+     * @param quality   range, signal quality and bars at the player's distance
+     * @param noAntenna the installation has no antenna, so the view reaches only Create's native range
+     */
+    public record FpvLink(boolean known, LinkQuality quality, boolean noAntenna) {
+        public static final FpvLink UNKNOWN = new FpvLink(false, LinkQuality.FULL, false);
+
+        public boolean outOfRange() {
+            return known && !quality.inRange();
+        }
+    }
+
+    /**
+     * How far an FPV view reaches: the longer of Create's native range and the antenna's, in the installation's
+     * dimension; only an unlimited antenna reaches other dimensions (PROPOSTA 4.1).
+     */
+    public static LinkRange fpvRange(MinecraftServer server, UUID rcuId) {
+        return LinkRange.blocks(nativeRange()).max(installationRange(server, rcuId));
+    }
+
+    /** The FPV link between {@code player} and the installation {@code rcuId} right now. */
+    public static FpvLink fpvLink(MinecraftServer server, ServerPlayer player, UUID rcuId) {
+        Optional<ReachRules.Position> position = positionOf(server, player, rcuId);
+        if (position.isEmpty()) {
+            return FpvLink.UNKNOWN;
+        }
+        LinkQuality quality = LinkQuality.of(fpvRange(server, rcuId), position.get().sameDimension(),
+                position.get().distance(), LoadingConfig.rangeSettings().degradationZone());
+        boolean noAntenna = PermissionService.entry(server, rcuId).map(entry -> entry.antennaTier() <= 0).orElse(true);
+        return new FpvLink(true, quality, noAntenna);
     }
 
     /** Whether the pilot's inputs reach the installation through the extension right now. */
     public static boolean routes(MinecraftServer server, ServerPlayer player, UUID rcuId) {
-        ReachRules.Setup setup = setupOf(player, rcuId);
+        ReachRules.Setup setup = setupOf(server, player, rcuId);
         if (ReachRules.extension(setup).isNone()) {
             return false;
         }
@@ -138,7 +182,7 @@ public final class RemoteReach {
             return null;
         }
         Optional<ReachRules.Position> position = positionOf(server, player, rcuId);
-        LinkRange extension = ReachRules.extension(setupOf(player, rcuId));
+        LinkRange extension = ReachRules.extension(setupOf(server, player, rcuId));
         boolean routed = SessionRegistry.pilot().sessions().stream()
                 .anyMatch(session -> isPilotOf(session, player.getUUID(), rcuId)
                         && RemoteSignalRouter.INSTANCE.isBound(session.id()));
@@ -196,7 +240,7 @@ public final class RemoteReach {
         if (player == null) {
             return "player unknown";
         }
-        ReachRules.Setup setup = setupOf(player, rcuId);
+        ReachRules.Setup setup = setupOf(server, player, rcuId);
         if (!setup.fpvConnected()) {
             return "no active FPV view of this installation";
         }
@@ -204,10 +248,62 @@ public final class RemoteReach {
         if (position.isEmpty()) {
             return "installation pose unknown";
         }
+        if (ReachRules.extension(setup).isNone()) {
+            return "the RCU has no antenna";
+        }
         if (!ReachRules.routes(setup, position.get())) {
             return "out of range (" + ReachRules.extension(setup) + ", " + (int) position.get().distance() + " blocks)";
         }
         return null;
+    }
+
+    /**
+     * Why a worn transmitter of {@code player} is not routed to {@code rcuId} now, or {@code null} when it is: out
+     * of both Create's native range and the view's extension.
+     */
+    @Nullable
+    public static String transmitterRouteBlocker(MinecraftServer server, @Nullable ServerPlayer player, UUID rcuId) {
+        if (player == null) {
+            return "player unknown";
+        }
+        Optional<ReachRules.Position> position = positionOf(server, player, rcuId);
+        if (position.isEmpty()) {
+            return "installation pose unknown";
+        }
+        if (ReachRules.transmitterRoutes(setupOf(server, player, rcuId), position.get(), nativeRange())) {
+            return null;
+        }
+        return "out of range (native " + nativeRange() + ", " + ReachRules.extension(setupOf(server, player, rcuId))
+                + ", " + (int) position.get().distance() + " blocks)";
+    }
+
+    /**
+     * The frequency pairs the listening Redstone Links on the installation's own sublevel are tuned to, each once,
+     * for discovery. Reads Create's in-memory networks, so it loads nothing and has no side effect.
+     */
+    public static List<Couple<Frequency>> receiverPairs(MinecraftServer server, UUID rcuId) {
+        List<Couple<Frequency>> pairs = new ArrayList<>();
+        Optional<RcuEntry> found = PermissionService.entry(server, rcuId);
+        if (found.isEmpty() || found.get().sublevelId() == null) {
+            return pairs;
+        }
+        ServerLevel level = RcuRegistry.levelOf(server, found.get());
+        if (level == null) {
+            return pairs;
+        }
+        Set<IRedstoneLinkable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Set<IRedstoneLinkable> network : Create.REDSTONE_LINK_NETWORK_HANDLER.networksIn(level).values()) {
+            for (IRedstoneLinkable link : network) {
+                if (!link.isListening() || !seen.add(link)) {
+                    continue;
+                }
+                SubLevel containing = Sable.HELPER.getContaining(level, link.getLocation());
+                if (containing != null && found.get().sublevelId().equals(containing.getUniqueId())) {
+                    pairs.add(link.getNetworkKey());
+                }
+            }
+        }
+        return pairs;
     }
 
     private static boolean isPilotOf(Session session, UUID player, UUID rcuId) {

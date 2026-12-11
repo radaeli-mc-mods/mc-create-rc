@@ -94,6 +94,19 @@ public final class RcuAccessPayloads {
         }
     }
 
+    /** Client to server: open the upgrades menu of an RCU, from the access screen. The server checks everything. */
+    public record OpenUpgrades(UUID rcuId) implements CustomPacketPayload {
+        public static final Type<OpenUpgrades> TYPE = new Type<>(id("rcu_open_upgrades"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenUpgrades> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, OpenUpgrades::rcuId,
+                OpenUpgrades::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record AddAllowed(UUID rcuId, String playerName) implements CustomPacketPayload {
         public static final Type<AddAllowed> TYPE = new Type<>(id("rcu_access_add_allowed"));
         public static final StreamCodec<RegistryFriendlyByteBuf, AddAllowed> STREAM_CODEC = StreamCodec.composite(

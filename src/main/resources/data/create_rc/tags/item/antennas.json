@@ -1,0 +1,8 @@
+{
+  "values": [
+    "create_rc:copper_antenna",
+    "create_rc:brass_antenna",
+    "create_rc:dish_antenna",
+    "create_rc:aether_antenna"
+  ]
+}

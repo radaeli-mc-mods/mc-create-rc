@@ -21,9 +21,11 @@ public final class RcuSavedData extends SavedData {
 
     /**
      * Version 2 added the shared list, version 3 the last chunk of each sublevel, version 4 the identities retired
-     * by merges. Older files load with an empty list, no chunks and no aliases.
+     * by merges, version 5 the antenna of each RCU. Older files load with an empty list, no chunks, no aliases
+     * and no antennas.
      */
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
+    private static final String KEY_ANTENNA = "Antenna";
     private static final String TAG_ALIASES = "Aliases";
     private static final String KEY_SURVIVOR = "Survivor";
     private static final String TAG_CHUNKS = "SublevelChunks";
@@ -124,6 +126,7 @@ public final class RcuSavedData extends SavedData {
         if (entry.sublevelId() != null) {
             tag.putUUID(KEY_SUBLEVEL, entry.sublevelId());
         }
+        tag.putInt(KEY_ANTENNA, entry.antennaTier());
         return tag;
     }
 
@@ -137,6 +140,6 @@ public final class RcuSavedData extends SavedData {
                 tag.getInt(KEY_X), tag.getInt(KEY_Y), tag.getInt(KEY_Z));
         return Optional.of(new RcuEntry(tag.getUUID(KEY_ID), owner,
                 AccessMode.fromSerializedName(tag.getString(KEY_ACCESS_MODE)),
-                UuidLists.read(tag.getList(KEY_ALLOWED, Tag.TAG_STRING)), location, sublevel));
+                UuidLists.read(tag.getList(KEY_ALLOWED, Tag.TAG_STRING)), location, sublevel, tag.getInt(KEY_ANTENNA)));
     }
 }

@@ -3,6 +3,9 @@ package com.radaeli.create_rc.gametest;
 import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.pilot.PilotActivity;
+import com.radaeli.create_rc.range.AntennaTier;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.rcu.UpgradeType;
 import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.session.SessionState;
 import com.radaeli.create_rc.session.Session;
@@ -166,6 +169,8 @@ final class PilotScene {
         private final BlockPos inside;
         private final BlockPos outside;
         private final BlockPos camera;
+        /** The tier of the antenna the RCU is placed with; the aether antenna (unlimited) unless a test says so. */
+        private int antennaTier = AntennaTier.AETHER.level();
         /** The RCU's identity, read once it is ready. It stays the same when the sublevel moves. */
         @Nullable
         private UUID rcu;
@@ -180,6 +185,12 @@ final class PilotScene {
 
         static Rig at(ServerLevel level, BlockPos origin) {
             return new Rig(level, origin);
+        }
+
+        /** Places the RCU with the antenna of {@code tier} (1 to 4), or none for 0. */
+        Rig withAntenna(int tier) {
+            this.antennaTier = tier;
+            return this;
         }
 
         BlockPos origin() {
@@ -211,7 +222,8 @@ final class PilotScene {
                     level.setBlock(origin.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
                 }
             }
-            RcuScene.placeUnit(level, rcuPos(), owner);
+            RemoteControlUnitBlockEntity unit = RcuScene.placeBareUnit(level, rcuPos(), owner);
+            installAntenna(unit, antennaTier);
             link(level, inside, true);
             linkOnFloor(level, outside, true);
             level.setBlock(camera, ModContent.FPV_CAMERA.get().defaultBlockState()
@@ -235,6 +247,18 @@ final class PilotScene {
         RcuScene.Vehicle assemble() {
             return RcuScene.assembleWith(level, origin, List.of(inside, camera));
         }
+    }
+
+    /** Puts the antenna of {@code tier} in the unit's slot, or empties it for 0. */
+    static void installAntenna(RemoteControlUnitBlockEntity unit, int tier) {
+        AntennaTier found = AntennaTier.ofLevel(tier);
+        Item item = found == null ? null : switch (found) {
+            case COPPER -> ModContent.COPPER_ANTENNA.get();
+            case BRASS -> ModContent.BRASS_ANTENNA.get();
+            case DISH -> ModContent.DISH_ANTENNA.get();
+            case AETHER -> ModContent.AETHER_ANTENNA.get();
+        };
+        unit.upgrades().setItem(UpgradeType.ANTENNA.slot(), item == null ? ItemStack.EMPTY : new ItemStack(item));
     }
 
     /**

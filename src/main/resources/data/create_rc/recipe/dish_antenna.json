@@ -1,0 +1,26 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "create_rc:brass_antenna"
+    },
+    "B": {
+      "tag": "c:plates/brass"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    }
+  },
+  "pattern": [
+    "BPB",
+    " A ",
+    "BPB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_rc:dish_antenna"
+  },
+  "show_notification": false
+}

@@ -2,6 +2,7 @@ package com.radaeli.create_rc.permissions;
 
 import com.radaeli.create_rc.client.rcu.RcuAccessClientPayloads;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.rcu.RcuUpgradeService;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -24,6 +25,8 @@ public final class RcuAccessNetworking {
                 client ? RcuAccessClientPayloads::snapshot : ignored());
         registrar.playToServer(RcuAccessPayloads.SetMode.TYPE, RcuAccessPayloads.SetMode.STREAM_CODEC,
                 RcuAccessNetworking::setMode);
+        registrar.playToServer(RcuAccessPayloads.OpenUpgrades.TYPE, RcuAccessPayloads.OpenUpgrades.STREAM_CODEC,
+                RcuAccessNetworking::openUpgrades);
         registrar.playToServer(RcuAccessPayloads.AddAllowed.TYPE, RcuAccessPayloads.AddAllowed.STREAM_CODEC,
                 RcuAccessNetworking::addAllowed);
         registrar.playToServer(RcuAccessPayloads.RevokeAllowed.TYPE, RcuAccessPayloads.RevokeAllowed.STREAM_CODEC,
@@ -38,6 +41,12 @@ public final class RcuAccessNetworking {
     private static void setMode(RcuAccessPayloads.SetMode payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             context.enqueueWork(() -> RcuAccessService.setMode(player, payload.rcuId(), payload.modeOrdinal()));
+        }
+    }
+
+    private static void openUpgrades(RcuAccessPayloads.OpenUpgrades payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> RcuUpgradeService.open(player, payload.rcuId()));
         }
     }
 

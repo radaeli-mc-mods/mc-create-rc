@@ -1,0 +1,81 @@
+{
+  "texture_size": [
+    64,
+    64
+  ],
+  "textures": {
+    "0": "create_rc:block/rcu_antenna_t1",
+    "particle": "create_rc:block/rcu_antenna_t1"
+  },
+  "elements": [
+    {
+      "name": "led",
+      "from": [
+        7.5,
+        14.25,
+        10
+      ],
+      "to": [
+        8.5,
+        14.75,
+        10.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            0,
+            15.25,
+            0.25
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            15.25,
+            0,
+            15.5,
+            0.25
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            15.5,
+            0,
+            15.75,
+            0.25
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            15.75,
+            0,
+            16,
+            0.25
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0,
+            2.5,
+            0.25,
+            2.75
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0.25,
+            2.5,
+            0.5,
+            2.75
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,9 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -18,18 +21,24 @@ import java.util.UUID;
  * Stores the RCU identity, owner and access settings on the block itself, so they travel with the
  * block through assembly, disassembly and copies. The server index is kept in agreement with this
  * data by {@link RcuRegistry}.
+ *
+ * <p>The upgrades (the antenna) are kept in the same NBT, so they travel with the block through assembly, disassembly
+ * and merges. Their effect is derived from them: the block state's antenna and the index entry's antenna tier follow
+ * the slot, on every change and again whenever the block is checked.
  */
 public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private static final String TAG_ID = "RcuId";
     private static final String TAG_OWNER = "Owner";
     private static final String TAG_ACCESS_MODE = "AccessMode";
     private static final String TAG_ALLOWED = "AllowedPlayers";
+    private static final String TAG_UPGRADES = "Upgrades";
 
     /** {@code null} until the server assigns an identity. */
     private UUID rcuId;
     private UUID owner;
     private AccessMode accessMode = AccessMode.PUBLIC;
     private Set<UUID> allowedPlayers = new LinkedHashSet<>();
+    private final RcuUpgradeContainer upgrades = new RcuUpgradeContainer(this::upgradesChanged);
 
     public RemoteControlUnitBlockEntity(BlockPos pos, BlockState state) {
         super(ModContent.REMOTE_CONTROL_UNIT_ENTITY.get(), pos, state);
@@ -69,6 +78,40 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** The upgrade slots. Changing them through the container updates the block state and the index. */
+    public RcuUpgradeContainer upgrades() {
+        return upgrades;
+    }
+
+    /** The level (1 to 4) of the installed antenna, or 0 without one. */
+    public int antennaTier() {
+        return upgrades.antennaTier();
+    }
+
+    private void upgradesChanged() {
+        setChanged();
+        if (level instanceof ServerLevel serverLevel) {
+            RcuRegistry.upgradesChanged(serverLevel, this);
+        }
+    }
+
+    /** Makes the block state's antenna agree with the slot. Server side; a no-op when it already does. */
+    void syncAntennaState() {
+        if (!(level instanceof ServerLevel)) {
+            return;
+        }
+        BlockState state = getBlockState();
+        int tier = antennaTier();
+        if (state.hasProperty(RemoteControlUnitBlock.ANTENNA) && state.getValue(RemoteControlUnitBlock.ANTENNA) != tier) {
+            level.setBlock(worldPosition, state.setValue(RemoteControlUnitBlock.ANTENNA, tier), Block.UPDATE_ALL);
+        }
+    }
+
+    /** Drops what the upgrade slots hold, for a block that is being broken. */
+    void dropUpgrades(Level where, BlockPos pos) {
+        Containers.dropContents(where, pos, upgrades);
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
@@ -88,6 +131,7 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
             accessMode = AccessMode.fromSerializedName(tag.getString(TAG_ACCESS_MODE));
         }
         allowedPlayers = UuidLists.read(tag.getList(TAG_ALLOWED, Tag.TAG_STRING));
+        upgrades.load(tag.getCompound(TAG_UPGRADES), registries);
     }
 
     @Override
@@ -101,5 +145,6 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         }
         tag.putString(TAG_ACCESS_MODE, accessMode.name());
         tag.put(TAG_ALLOWED, UuidLists.write(allowedPlayers));
+        tag.put(TAG_UPGRADES, upgrades.save(registries));
     }
 }

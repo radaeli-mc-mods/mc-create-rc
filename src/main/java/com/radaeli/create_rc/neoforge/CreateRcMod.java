@@ -102,6 +102,10 @@ public final class CreateRcMod {
             event.accept(ModContent.BASIC_CONTROLLER);
             event.accept(ModContent.INTERMEDIATE_CONTROLLER);
             event.accept(ModContent.ADVANCED_CONTROLLER);
+            event.accept(ModContent.COPPER_ANTENNA);
+            event.accept(ModContent.BRASS_ANTENNA);
+            event.accept(ModContent.DISH_ANTENNA);
+            event.accept(ModContent.AETHER_ANTENNA);
         }
     }
 

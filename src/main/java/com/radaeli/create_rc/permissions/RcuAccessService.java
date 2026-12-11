@@ -8,6 +8,7 @@ import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.session.Session;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionState;
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.commands.Commands;
@@ -222,6 +223,12 @@ public final class RcuAccessService {
             return new Resolved(null, null, err);
         }
         return new Resolved(entry, unit, null);
+    }
+
+    /** Whether the player stands within reach of the RCU block at {@code pos}, on a sublevel or not. */
+    public static boolean withinReach(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        SubLevel containing = Sable.HELPER.getContaining(level, pos);
+        return withinReach(player, level, pos, containing == null ? null : containing.getUniqueId());
     }
 
     private static boolean withinReach(ServerPlayer player, ServerLevel level, BlockPos pos, @Nullable UUID sublevelId) {

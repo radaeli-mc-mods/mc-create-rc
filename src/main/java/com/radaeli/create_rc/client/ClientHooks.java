@@ -2,6 +2,7 @@ package com.radaeli.create_rc.client;
 
 import com.radaeli.create_rc.client.fpv.FpvClient;
 import com.radaeli.create_rc.client.hud.RetractingHud;
+import com.radaeli.create_rc.client.rcu.RcuClient;
 import com.radaeli.create_rc.client.transmitter.TransmitterClient;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -19,6 +20,7 @@ public final class ClientHooks {
         NeoForge.EVENT_BUS.addListener(PilotActivityTracker::onLoggingOut);
         FpvClient.register(modBus);
         TransmitterClient.register(modBus);
+        RcuClient.register(modBus);
         RetractingHud.register();
     }
 }

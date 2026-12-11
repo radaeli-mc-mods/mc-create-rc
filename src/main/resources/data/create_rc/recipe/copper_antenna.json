@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "L": {
+      "item": "create:redstone_link"
+    },
+    "P": {
+      "tag": "c:plates/copper"
+    }
+  },
+  "pattern": [
+    " P ",
+    "PLP",
+    " I "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_rc:copper_antenna"
+  }
+}

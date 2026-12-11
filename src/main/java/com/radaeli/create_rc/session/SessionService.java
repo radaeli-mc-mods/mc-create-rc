@@ -50,6 +50,8 @@ public final class SessionService {
         NO_CAMERA("message.create_rc.session.no_camera"),
         /** FPV needs the goggles worn: helmet slot, or a Curios goggles or head slot. */
         NO_GOGGLES("message.create_rc.session.no_goggles"),
+        /** The installation is beyond the range of its antenna, or of Create's own range when it has none. */
+        OUT_OF_RANGE("message.create_rc.session.out_of_range"),
         /** A territorial policy (FTB Chunks) does not let the player use the installation where it is. */
         PROTECTED("message.create_rc.session.protected");
 

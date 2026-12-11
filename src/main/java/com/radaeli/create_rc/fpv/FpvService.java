@@ -9,6 +9,7 @@ import com.radaeli.create_rc.fpv.goggles.GogglesPoseService;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
 import com.radaeli.create_rc.loading.LoadingConfig;
+import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuRegistry;
@@ -121,6 +122,11 @@ public final class FpvService {
         }
         UseIntent intent = new UseIntent(SessionKind.FPV, player.getUUID(), target, null, diagnostic);
         Optional<RcuEntry> entry = PermissionService.entry(current, target);
+        // A view that could not hold for a tick is not opened at all (PROPOSTA 4.1).
+        if (entry.isPresent() && RemoteReach.fpvLink(current, player, target).outOfRange()
+                && SessionService.refusalFor(current, player, intent) == null) {
+            return SessionService.Outcome.OUT_OF_RANGE;
+        }
         if (entry.isPresent() && RcuRegistry.isReady(current, entry.get())
                 && CameraRegistry.camerasOf(current, entry.get()).isEmpty()
                 && SessionService.refusalFor(current, player, intent) == null) {
@@ -362,6 +368,12 @@ public final class FpvService {
             SessionRegistry.fpv().interrupt(id, InterruptCause.DESTINATION_UNLOADED, now);
             return;
         }
+        // Recomputed on every check, so a changed or removed antenna takes effect on the next tick. Leaving the range
+        // interrupts the view; the pilot of this player loses the extended link with it (PilotLink follows the view).
+        if (RemoteReach.fpvLink(current, player, session.intent().rcuId()).outOfRange()) {
+            SessionRegistry.fpv().interrupt(id, InterruptCause.OUT_OF_RANGE, now);
+            return;
+        }
         List<CameraRegistry.CameraRef> cameras = CameraRegistry.camerasOf(current, entry.get());
         int index = indexOf(cameras, SELECTED.get(id));
         if (index < 0) {
@@ -390,6 +402,10 @@ public final class FpvService {
         Optional<RcuEntry> entry = PermissionService.entry(current, session.intent().rcuId());
         if (player == null || entry.isEmpty() || !RcuRegistry.isReady(current, entry.get())
                 || CameraRegistry.camerasOf(current, entry.get()).isEmpty()) {
+            return;
+        }
+        // Back in range, the view resumes; until then it keeps waiting, and the interruption window closes it.
+        if (RemoteReach.fpvLink(current, player, session.intent().rcuId()).outOfRange()) {
             return;
         }
         SessionService.reconnect(current, player, session.id());
@@ -543,7 +559,11 @@ public final class FpvService {
         boolean piloting = SessionRegistry.pilot().anyMatch(pilot -> pilot.state() == SessionState.ACTIVE
                 && pilot.intent().playerId().equals(player) && pilot.intent().rcuId().equals(rcu));
         float speed = signal == FpvSignal.CONNECTED ? speedOf(current, session) : -1F;
-        return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting, transitionMillis);
+        ServerPlayer observer = playerOf(current, session);
+        RemoteReach.FpvLink link = observer == null ? RemoteReach.FpvLink.UNKNOWN : RemoteReach.fpvLink(current, observer, rcu);
+        return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting, transitionMillis,
+                link.quality().percent(), link.quality().bars(), link.quality().warning(), link.outOfRange(),
+                link.noAntenna());
     }
 
     private static void sendStatus(MinecraftServer current, ServerPlayer player, Session session) {

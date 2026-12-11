@@ -190,8 +190,15 @@ public final class FpvPayloads {
      *                 negative for a static installation or when unknown
      * @param piloting the same player has an active pilot session on this installation
      * @param transitionMillis the least time the transition into this session stays on screen
+     * @param linkQuality 0 to 100: 100 until the last fraction of the range (the degradation zone), then falling to 0 at
+     *                 the limit; 100 when the range is unlimited or the position is unknown
+     * @param linkBars 0 to 4 signal bars; 0 only when out of range
+     * @param linkWarning the link is inside the degradation zone: the HUD warns and the view gets static
+     * @param outOfRange the player is beyond the range; the session is interrupted and waits for the link to return
+     * @param noAntenna the installation has no antenna, so the view reaches only Create's native range
      */
-    public record Status(UUID session, int signal, float speed, boolean piloting, int transitionMillis)
+    public record Status(UUID session, int signal, float speed, boolean piloting, int transitionMillis,
+                         int linkQuality, int linkBars, boolean linkWarning, boolean outOfRange, boolean noAntenna)
             implements CustomPacketPayload {
         public static final int INTERVAL_TICKS = 5;
         public static final Type<Status> TYPE = new Type<>(id("fpv_status"));
@@ -202,9 +209,15 @@ public final class FpvPayloads {
                     buf.writeFloat(value.speed());
                     buf.writeBoolean(value.piloting());
                     buf.writeVarInt(value.transitionMillis());
+                    buf.writeVarInt(value.linkQuality());
+                    buf.writeVarInt(value.linkBars());
+                    buf.writeBoolean(value.linkWarning());
+                    buf.writeBoolean(value.outOfRange());
+                    buf.writeBoolean(value.noAntenna());
                 },
                 buf -> new Status(buf.readUUID(), buf.readVarInt(), buf.readFloat(), buf.readBoolean(),
-                        buf.readVarInt()));
+                        buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
+                        buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

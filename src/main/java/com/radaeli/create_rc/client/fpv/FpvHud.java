@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.radaeli.create_rc.client.ClientConfig;
 import com.radaeli.create_rc.client.RcGuiIcons;
 import com.radaeli.create_rc.fpv.EchoLatency;
@@ -43,6 +44,8 @@ import java.util.UUID;
 public final class FpvHud {
     private static final ResourceLocation HUD_LAYER = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "fpv_hud");
     private static final ResourceLocation SIGNAL_LAYER = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "fpv_signal");
+    private static final ResourceLocation SPECKLE_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "dynamic/fpv_interference");
     private static final ResourceLocation STATIC_TEXTURE = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "dynamic/fpv_static");
 
     /** Without a status for this long, the server stopped talking about the session: it is dropped. */
@@ -94,11 +97,22 @@ public final class FpvHud {
     private static long lostUntil;
     private static long fovMessageUntil;
     private static int linkPercent = -1;
+    /** The antenna link (phase 10): quality 0..100, bars 0..4, inside the degradation zone, out of range. */
+    private static int antennaQuality = 100;
+    private static int antennaBars = 4;
+    private static boolean antennaWarning;
+    private static boolean outOfRange;
+    private static boolean noAntenna;
+    /** The interference drawn over the live image, eased so it swells and fades instead of jumping. */
+    private static float interference;
     private static int coverageCountdown;
     private static final EchoLatency LATENCY = new EchoLatency();
 
     @Nullable
     private static DynamicTexture noise;
+    @Nullable
+    private static DynamicTexture speckle;
+    private static int speckleFrame;
     private static final RandomSource NOISE_RANDOM = RandomSource.create();
     private static int noiseFrame;
 
@@ -136,6 +150,11 @@ public final class FpvHud {
         signal = next;
         speed = payload.speed();
         piloting = payload.piloting();
+        antennaQuality = payload.linkQuality();
+        antennaBars = payload.linkBars();
+        antennaWarning = payload.linkWarning();
+        outOfRange = payload.outOfRange();
+        noAntenna = payload.noAntenna();
         statusAt = Util.getMillis();
         lostUntil = 0;
     }
@@ -160,6 +179,17 @@ public final class FpvHud {
         dismissed = false;
         lostUntil = 0;
         LATENCY.reset();
+    }
+
+    /**
+     * The antenna link's bars (0..4) of the player's FPV session, for the screen on the transmitter's lid; -1
+     * without a session. Without an antenna the link is Create's native range, shown as full while it holds.
+     */
+    public static int antennaBars() {
+        if (session == null) {
+            return -1;
+        }
+        return outOfRange ? 0 : antennaBars;
     }
 
     /** Whether the server reports an FPV session of this player that is not over. */
@@ -212,11 +242,14 @@ public final class FpvHud {
         if (curtain < 0F || curtain >= 1F && covers) {
             if (covers) {
                 drawSignal(graphics);
+            } else if (session != null) {
+                drawInterference(graphics);
             }
             return;
         }
         if (curtain >= 1F && session != null) {
-            // The goggles are over the eyes and the live image is behind them.
+            // The goggles are over the eyes and the live image is behind them; near the range limit it breaks up.
+            drawInterference(graphics);
             return;
         }
         if (curtain > 0F) {
@@ -269,6 +302,78 @@ public final class FpvHud {
         int textY = top + 7;
         graphics.drawString(font, title, (width - font.width(title)) / 2, textY, AMBER, true);
         graphics.drawString(font, exit, (width - font.width(exit)) / 2, textY + font.lineHeight + 4, TEXT_MUTED, true);
+        if (outOfRange) {
+            Component reason = Component.translatable("hud.create_rc.fpv.out_of_range");
+            graphics.drawString(font, reason, (width - font.width(reason)) / 2, top + plateH + 6, RED, true);
+        }
+    }
+
+    /**
+     * Interference over the live image inside the antenna's degradation zone: white speckles and torn lines whose
+     * amount follows the link quality (none at the zone's start, heavy at the limit). Real signal, not decoration:
+     * nothing is drawn while the link is clear.
+     */
+    private static void drawInterference(GuiGraphics graphics) {
+        float target = antennaWarning && signal == FpvSignal.CONNECTED ? 1F - antennaQuality / 100F : 0F;
+        interference += (target - interference) * 0.15F;
+        if (interference < 0.02F) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!updateSpeckle(minecraft, interference)) {
+            return;
+        }
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+        RenderSystem.enableBlend();
+        graphics.setColor(1F, 1F, 1F, Math.min(0.85F, 0.2F + interference * 0.7F));
+        graphics.blit(SPECKLE_TEXTURE, 0, 0, width, height, 0F, 0F, NOISE_WIDTH, NOISE_HEIGHT, NOISE_WIDTH,
+                NOISE_HEIGHT);
+        graphics.setColor(1F, 1F, 1F, 1F);
+        RenderSystem.disableBlend();
+    }
+
+    /**
+     * Speckles for {@link #drawInterference}: transparent everywhere but a share of pixels that grows with
+     * {@code amount}, plus a few torn horizontal lines. A new frame every other frame.
+     */
+    private static boolean updateSpeckle(Minecraft minecraft, float amount) {
+        DynamicTexture texture = speckle;
+        if (texture == null) {
+            texture = new DynamicTexture(NOISE_WIDTH, NOISE_HEIGHT, false);
+            minecraft.getTextureManager().register(SPECKLE_TEXTURE, texture);
+            speckle = texture;
+        }
+        NativeImage pixels = texture.getPixels();
+        if (pixels == null) {
+            return false;
+        }
+        if ((speckleFrame++ & 1) == 0) {
+            float density = 0.02F + amount * 0.35F;
+            int tears = Math.round(amount * 6F);
+            int[] tearRows = new int[tears];
+            for (int i = 0; i < tears; i++) {
+                tearRows[i] = NOISE_RANDOM.nextInt(NOISE_HEIGHT);
+            }
+            for (int y = 0; y < NOISE_HEIGHT; y++) {
+                boolean torn = false;
+                for (int row : tearRows) {
+                    torn |= row == y;
+                }
+                for (int x = 0; x < NOISE_WIDTH; x++) {
+                    int pixel = 0;
+                    if (torn ? NOISE_RANDOM.nextFloat() < 0.7F : NOISE_RANDOM.nextFloat() < density) {
+                        int grey = 150 + NOISE_RANDOM.nextInt(106);
+                        int alpha = torn ? 140 + NOISE_RANDOM.nextInt(80) : 90 + NOISE_RANDOM.nextInt(166);
+                        // NativeImage is ABGR.
+                        pixel = alpha << 24 | grey << 16 | grey << 8 | grey;
+                    }
+                    pixels.setPixelRGBA(x, y, pixel);
+                }
+            }
+            texture.upload();
+        }
+        return true;
     }
 
     /** Draws a new frame of static every other frame. Returns whether the texture is usable. */
@@ -357,11 +462,32 @@ public final class FpvHud {
                 : Component.translatable("hud.create_rc.fpv.link", linkPercent);
         int linkColour = linkPercent >= 100 ? TEXT_PRIMARY : linkPercent < 0 ? TEXT_MUTED : AMBER;
         int linkRowW = iconPrefix + font.width(link);
-        int topRightW = Math.max(font.width(latency), linkRowW);
-        drawScrim(graphics, width - INSET - topRightW, INSET, topRightW, line * 2 - 2);
+        // The antenna's reach (phase 10): its own bars, amber inside the degradation zone, red on the last bar.
+        Component antenna = noAntenna ? Component.translatable("hud.create_rc.fpv.antenna.none")
+                : outOfRange ? Component.translatable("hud.create_rc.fpv.antenna.lost")
+                : Component.translatable("hud.create_rc.fpv.antenna", antennaQuality);
+        int antennaColour = outOfRange || antennaBars <= 1 ? RED : antennaWarning ? AMBER
+                : noAntenna ? TEXT_MUTED : TEXT_PRIMARY;
+        int antennaRowW = iconPrefix + font.width(antenna);
+        int topRightW = Math.max(font.width(latency), Math.max(linkRowW, antennaRowW));
+        drawScrim(graphics, width - INSET - topRightW, INSET, topRightW, line * 3 - 2);
         drawRight(graphics, font, latency, width - INSET, INSET, TEXT_PRIMARY);
         blitSignalIcon(graphics, linkPercent, width - INSET - linkRowW, INSET + line + 1, linkColour);
         drawRight(graphics, font, link, width - INSET, INSET + line, linkColour);
+        blitBars(graphics, outOfRange ? 0 : antennaBars, width - INSET - antennaRowW, INSET + line * 2 + 1,
+                antennaColour, antennaWarning && now / 250L % 2L == 0L);
+        drawRight(graphics, font, antenna, width - INSET, INSET + line * 2, antennaColour);
+
+        // Inside the degradation zone: a blinking warning under the mode.
+        if (antennaWarning && live) {
+            Component warning = Component.translatable("hud.create_rc.fpv.antenna.warning");
+            int warningColour = antennaBars <= 1 ? RED : AMBER;
+            if (now / 500L % 2L == 0L) {
+                int warningW = font.width(warning);
+                drawScrim(graphics, (width - warningW) / 2, INSET + line * 2 + 4, warningW, font.lineHeight);
+                graphics.drawString(font, warning, (width - warningW) / 2, INSET + line * 2 + 4, warningColour, true);
+            }
+        }
 
         // Top centre: the mode, and the field of view for a moment after it changed.
         Component mode = Component.translatable("hud.create_rc.fpv.mode");
@@ -416,6 +542,20 @@ public final class FpvHud {
             v = RcGuiIcons.SIGNAL_1_V;
         }
         RcGuiIcons.blit(graphics, u, v, x, y, colour);
+    }
+
+    /**
+     * Four signal bars of rising height drawn with fills, {@code bars} of them lit. {@code flicker} dims the highest
+     * lit bar, so a weakening link visibly wavers.
+     */
+    private static void blitBars(GuiGraphics graphics, int bars, int x, int y, int colour, boolean flicker) {
+        int dim = 0x55000000 | colour & 0xFFFFFF;
+        for (int i = 0; i < 4; i++) {
+            int h = 2 + i * 2;
+            int left = x + i * 2;
+            boolean lit = i < bars && !(flicker && i == bars - 1);
+            graphics.fill(left, y + 7 - h, left + 1, y + 7, lit ? colour : dim);
+        }
     }
 
     /** Optional static corner-dot optical reticle (no artificial horizon or roll indication). */

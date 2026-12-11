@@ -4,12 +4,17 @@ import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.fpv.goggles.FpvGogglesItem;
 import com.radaeli.create_rc.pairing.RcuBinding;
+import com.radaeli.create_rc.range.AntennaItem;
+import com.radaeli.create_rc.range.AntennaTier;
+import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
+import com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -17,6 +22,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -28,6 +34,7 @@ import static com.radaeli.create_rc.neoforge.CreateRcMod.MOD_ID;
 public final class ModContent {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
@@ -83,6 +90,19 @@ public final class ModContent {
             TransmitterTier.ADVANCED.modelId(),
             () -> new TransmitterItem(TransmitterTier.ADVANCED, new Item.Properties().stacksTo(1)));
 
+    /** The menu of an RCU's upgrade slots; the extra data is the block position. */
+    public static final DeferredHolder<MenuType<?>, MenuType<RcuUpgradesMenu>> RCU_UPGRADES_MENU =
+            MENUS.register("rcu_upgrades", () -> IMenuTypeExtension.create(RcuUpgradesMenu::new));
+
+    public static final DeferredItem<AntennaItem> COPPER_ANTENNA = antenna(AntennaTier.COPPER);
+    public static final DeferredItem<AntennaItem> BRASS_ANTENNA = antenna(AntennaTier.BRASS);
+    public static final DeferredItem<AntennaItem> DISH_ANTENNA = antenna(AntennaTier.DISH);
+    public static final DeferredItem<AntennaItem> AETHER_ANTENNA = antenna(AntennaTier.AETHER);
+
+    /** The transitional item of the brass antenna's sequenced assembly. Not meant to be obtained. */
+    public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_BRASS_ANTENNA = ITEMS.register(
+            "incomplete_brass_antenna", () -> new SequencedAssemblyItem(new Item.Properties()));
+
     /** The RCU bound to a controller. Saved with the item and synchronised so the tooltip can show it. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<RcuBinding>> RCU_BINDING =
             DATA_COMPONENTS.registerComponentType("rcu_binding", builder -> builder
@@ -92,7 +112,12 @@ public final class ModContent {
     private ModContent() {
     }
 
+    private static DeferredItem<AntennaItem> antenna(AntennaTier tier) {
+        return ITEMS.register(tier.itemId(), () -> new AntennaItem(tier, new Item.Properties().stacksTo(1)));
+    }
+
     public static void register(IEventBus modBus) {
+        MENUS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITY_TYPES.register(modBus);

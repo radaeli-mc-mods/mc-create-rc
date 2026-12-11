@@ -1,0 +1,62 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "create_rc:copper_antenna"
+  },
+  "loops": 2,
+  "results": [
+    {
+      "id": "create_rc:brass_antenna"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "create_rc:incomplete_brass_antenna"
+        },
+        {
+          "tag": "c:plates/brass"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_rc:incomplete_brass_antenna"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "create_rc:incomplete_brass_antenna"
+        },
+        {
+          "item": "create:electron_tube"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_rc:incomplete_brass_antenna"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "create_rc:incomplete_brass_antenna"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_rc:incomplete_brass_antenna"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "create_rc:incomplete_brass_antenna"
+  }
+}

@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.loading;
 
+import com.radaeli.create_rc.range.RangeSettings;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.HashMap;
@@ -27,6 +28,13 @@ public final class LoadingConfig {
     private static final ModConfigSpec.IntValue FPV_VIEW_DISTANCE;
     private static final ModConfigSpec.IntValue MAX_FPV_SESSIONS;
     private static final ModConfigSpec.IntValue FPV_BYTES_PER_TICK;
+    private static final ModConfigSpec.IntValue RANGE_TIER1;
+    private static final ModConfigSpec.IntValue RANGE_TIER2;
+    private static final ModConfigSpec.IntValue RANGE_TIER3;
+    private static final ModConfigSpec.BooleanValue RANGE_TIER4_UNLIMITED;
+    private static final ModConfigSpec.IntValue RANGE_TIER4_BLOCKS;
+    private static final ModConfigSpec.DoubleValue RANGE_DEGRADATION_ZONE;
+    private static final ModConfigSpec.BooleanValue RANGE_CROSSES_DIMENSIONS;
     private static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
 
     static {
@@ -63,6 +71,26 @@ public final class LoadingConfig {
         FPV_BYTES_PER_TICK = builder.comment("Chunk data, in bytes before compression, sent to one FPV viewer per tick.",
                         "Chunks the viewer's own client already holds are copied there and do not count.")
                 .defineInRange("bytesPerTick", 262144, 16384, 8388608);
+        builder.pop();
+        builder.comment("Range of the antenna in the Remote Control Unit, which limits the extended link and the FPV view.",
+                "Without an antenna only Create's own link range applies.").push("range");
+        RANGE_TIER1 = builder.comment("Range of the copper antenna, in blocks.")
+                .defineInRange("tier1Blocks", 512, 1, 10_000_000);
+        RANGE_TIER2 = builder.comment("Range of the brass antenna, in blocks.")
+                .defineInRange("tier2Blocks", 2048, 1, 10_000_000);
+        RANGE_TIER3 = builder.comment("Range of the dish antenna, in blocks.")
+                .defineInRange("tier3Blocks", 4096, 1, 10_000_000);
+        RANGE_TIER4_UNLIMITED = builder.comment("Whether the aether antenna has no range limit.",
+                        "When false, it reaches tier4Blocks instead.")
+                .define("tier4Unlimited", true);
+        RANGE_TIER4_BLOCKS = builder.comment("Range of the aether antenna, in blocks, when it is not unlimited.")
+                .defineInRange("tier4Blocks", 16384, 1, 10_000_000);
+        RANGE_DEGRADATION_ZONE = builder.comment("The last fraction of a range where the link degrades: static in the FPV view,",
+                        "and a warning and falling signal bars on the HUD.")
+                .defineInRange("degradationZone", 0.15, 0.0, 0.9);
+        RANGE_CROSSES_DIMENSIONS = builder.comment("Whether an unlimited antenna also reaches other dimensions.",
+                        "When false, it is unlimited only within the dimension of the installation.")
+                .define("unlimitedCrossesDimensions", true);
         builder.pop();
         DEBUG_LOGGING = builder.comment("Logs every loading and streaming decision.").define("debugLogging", false);
         SPEC = builder.build();
@@ -125,6 +153,13 @@ public final class LoadingConfig {
 
     public static int maxFpvSessions() {
         return read("maxFpvSessions", MAX_FPV_SESSIONS::get, 16);
+    }
+
+    /** The range section of the config: antenna ranges, degradation zone and dimension rule. */
+    public static RangeSettings rangeSettings() {
+        return read("rangeSettings", () -> new RangeSettings(RANGE_TIER1.get(), RANGE_TIER2.get(), RANGE_TIER3.get(),
+                RANGE_TIER4_UNLIMITED.get(), RANGE_TIER4_BLOCKS.get(), RANGE_DEGRADATION_ZONE.get(),
+                RANGE_CROSSES_DIMENSIONS.get()), RangeSettings.DEFAULTS);
     }
 
     public static boolean debugLogging() {

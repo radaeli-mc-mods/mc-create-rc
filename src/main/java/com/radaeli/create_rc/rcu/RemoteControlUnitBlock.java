@@ -2,13 +2,16 @@ package com.radaeli.create_rc.rcu;
 
 import com.mojang.serialization.MapCodec;
 import com.radaeli.create_rc.permissions.RcuAccessService;
+import com.radaeli.create_rc.range.AntennaItem;
 import com.radaeli.create_rc.pilot.PilotOutput;
 import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -40,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
 public final class RemoteControlUnitBlock extends BaseEntityBlock implements BlockSubLevelAssemblyListener {
     public static final MapCodec<RemoteControlUnitBlock> CODEC = simpleCodec(RemoteControlUnitBlock::new);
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    /** The tier of the installed antenna, 0 for none. Kept in agreement with the antenna slot by the block entity. */
+    public static final IntegerProperty ANTENNA = IntegerProperty.create("antenna", 0, 4);
 
     private static final VoxelShape SHAPE = Shapes.or(
             Block.box(0, 0, 0, 16, 4, 16),
@@ -52,17 +58,31 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
 
     public RemoteControlUnitBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(POWERED, false));
+        registerDefaultState(stateDefinition.any().setValue(POWERED, false).setValue(ANTENNA, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(POWERED);
+        builder.add(POWERED, ANTENNA);
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
+    }
+
+    /** An antenna in hand goes into the RCU's antenna slot; anything else opens the access screen as before. */
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                              Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (!(stack.getItem() instanceof AntennaItem)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer
+                && level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit) {
+            RcuUpgradeService.install(serverPlayer, serverLevel, pos, unit, hand);
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
@@ -120,6 +140,11 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
+            // A block Sable moves (or a piston pushes) takes its upgrades along; only a block that goes drops them.
+            if (!isMoving && !RcuRegistry.isMoving(serverLevel, pos)
+                    && level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit) {
+                unit.dropUpgrades(level, pos);
+            }
             RcuRegistry.onRemoved(serverLevel, pos);
         }
         super.onRemove(state, level, pos, newState, isMoving);

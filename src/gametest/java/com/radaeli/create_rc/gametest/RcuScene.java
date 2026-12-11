@@ -13,6 +13,7 @@ import com.radaeli.create_rc.rcu.RcuLocation;
 import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.rcu.UpgradeType;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.simibubi.create.AllItems;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -183,8 +184,19 @@ final class RcuScene {
         }
     }
 
-    /** Places an RCU the way a player would: block state, then {@code setPlacedBy}. */
+    /**
+     * Places an RCU the way a player would, with the aether antenna installed: most tests stand far from their
+     * installation and are about something other than range, which is unlimited with it. The range tests place
+     * theirs with {@link #placeBareUnit}.
+     */
     static RemoteControlUnitBlockEntity placeUnit(ServerLevel level, BlockPos pos, @Nullable Player placer) {
+        RemoteControlUnitBlockEntity unit = placeBareUnit(level, pos, placer);
+        unit.upgrades().setItem(UpgradeType.ANTENNA.slot(), new ItemStack(ModContent.AETHER_ANTENNA.get()));
+        return unit;
+    }
+
+    /** Places an RCU the way a player would: block state, then {@code setPlacedBy}. No antenna. */
+    static RemoteControlUnitBlockEntity placeBareUnit(ServerLevel level, BlockPos pos, @Nullable Player placer) {
         level.setBlock(pos, UNIT_STATE, 3);
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof RemoteControlUnitBlock block) {
