@@ -25,8 +25,10 @@ import com.radaeli.create_rc.registry.ModSounds;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.transmitter.TransmitterPoseService;
 import com.radaeli.create_rc.transmitter.config.TransmitterImport;
+import com.radaeli.create_rc.transmitter.config.TransmitterLearn;
 import com.radaeli.create_rc.transmitter.net.TransmitterNetworking;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -70,6 +72,8 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(CreateRcMod::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(TransmitterImport::onRightClickBlock);
+        // Ahead of Create's LinkHandler, which would retune the link to the held transmitter.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, TransmitterLearn::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(CameraLinkHandler::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);

@@ -25,8 +25,9 @@ import java.util.Set;
  * the chat); the mouse still turns the head unless a bound axis reads it, and the pause menu, the perspective key,
  * the FPV key and the transmitter's own keys still work. What the keys mean is {@link TransmitterController}'s.
  *
- * <p>The configure key opens the configuration menu while the transmitter is down; while it is up it only leaves
- * learn mode, because its default (K) is also a default key of the T2 and T3.
+ * <p>The configure key opens the configuration of the worn transmitter while it is down; while it is up it does
+ * nothing, because its default (K) is also a default key of the T2 and T3. Binding a Redstone Link is not done with
+ * a key: it is a right-click on the link with the transmitter in hand (TransmitterLearnScreen).
  */
 public final class TransmitterInput {
     /** The interaction key: brings the worn transmitter up and opens the antenna, or puts it back. */
@@ -52,9 +53,7 @@ public final class TransmitterInput {
         }
         boolean captures = TransmitterPoses.ownCaptures();
         while (CONFIGURE.consumeClick()) {
-            if (TransmitterLearnMode.wanted()) {
-                TransmitterLearnMode.end();
-            } else if (!captures && minecraft.screen == null && minecraft.player != null
+            if (!captures && minecraft.screen == null && minecraft.player != null
                     && !Transmitters.worn(minecraft.player).isEmpty()) {
                 PacketDistributor.sendToServer(ConfigPayloads.OpenConfig.INSTANCE);
             }
@@ -63,10 +62,7 @@ public final class TransmitterInput {
             return;
         }
         Options options = minecraft.options;
-        boolean learning = TransmitterLearnMode.active();
-        if (!learning) {
-            drain(options.keyAttack, options.keyUse);
-        }
+        drain(options.keyAttack, options.keyUse);
         drain(options.keyInventory, options.keyDrop, options.keySwapOffhand, options.keyPickItem, options.keyJump,
                 options.keyShift, options.keySprint, options.keyAdvancements);
         drain(options.keyHotbarSlots);
@@ -87,7 +83,6 @@ public final class TransmitterInput {
     /** After the tick: the controls are read and reported while the transmitter is up. */
     static void onClientTickPost(ClientTickEvent.Post event) {
         TransmitterController.tick();
-        TransmitterLearnMode.tick();
     }
 
     /** The player stands still while the transmitter is up. */
@@ -106,9 +101,9 @@ public final class TransmitterInput {
         input.shiftKeyDown = false;
     }
 
-    /** Attacking and using never reach the world while the transmitter is up (using does in learn mode). */
+    /** Attacking and using never reach the world while the transmitter is up. */
     static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
-        if (TransmitterPoses.ownCaptures() && !(TransmitterLearnMode.active() && event.isUseItem())) {
+        if (TransmitterPoses.ownCaptures()) {
             event.setSwingHand(false);
             event.setCanceled(true);
         }

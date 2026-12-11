@@ -1,0 +1,164 @@
+package com.radaeli.create_rc.transmitter;
+
+import com.radaeli.create_rc.transmitter.control.ControlLayout;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class TransmitterSchematicTest {
+    @Test
+    void everySlotOfEveryTierHasExactlyOneZone() {
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            TransmitterSchematic schematic = TransmitterSchematic.of(tier);
+            Set<String> zones = new HashSet<>();
+            for (TransmitterSchematic.Zone zone : schematic.zones()) {
+                assertTrue(zones.add(zone.slotRef()), tier + ": two zones for " + zone.slotRef());
+                assertTrue(ControlLayout.of(tier).slot(zone.slotRef()).isPresent(),
+                        tier + ": zone " + zone.slotRef() + " is no slot of the layout");
+            }
+            for (ControlLayout.Slot slot : ControlLayout.of(tier).slots()) {
+                assertTrue(zones.contains(slot.ref()), tier + ": no zone for " + slot.ref());
+            }
+        }
+    }
+
+    @Test
+    void zonesDoNotOverlapAndEachCentreHitsItsOwnSlot() {
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            TransmitterSchematic schematic = TransmitterSchematic.of(tier);
+            List<TransmitterSchematic.Zone> zones = schematic.zones();
+            for (int i = 0; i < zones.size(); i++) {
+                TransmitterSchematic.Rect a = zones.get(i).rect();
+                for (int j = i + 1; j < zones.size(); j++) {
+                    TransmitterSchematic.Rect b = zones.get(j).rect();
+                    boolean overlap = a.x1() < b.x2() && b.x1() < a.x2() && a.z1() < b.z2() && b.z1() < a.z2();
+                    assertFalse(overlap, tier + ": " + zones.get(i).slotRef() + " overlaps " + zones.get(j).slotRef());
+                }
+                assertEquals(zones.get(i).slotRef(),
+                        schematic.slotAt(a.centerX(), a.centerZ()).orElse(null), tier + ": centre of " + zones.get(i).slotRef());
+            }
+        }
+    }
+
+    @Test
+    void aPointJustOutsideAKeyStillHitsItAndFarAwayHitsNothing() {
+        TransmitterSchematic t1 = TransmitterSchematic.of(TransmitterTier.BASIC);
+        TransmitterSchematic.Rect w = t1.zone("w").orElseThrow().rect();
+        assertEquals("w", t1.slotAt(w.centerX(), w.z1() - 0.3F).orElse(null));
+        assertTrue(t1.slotAt(-20F, -20F).isEmpty());
+    }
+
+    @Test
+    void sticksSplitTheirCapIntoDirectionsWithUpAsPlus() {
+        TransmitterSchematic t2 = TransmitterSchematic.of(TransmitterTier.INTERMEDIATE);
+        TransmitterSchematic.Rect up = t2.zone("left_y+").orElseThrow().rect();
+        TransmitterSchematic.Rect down = t2.zone("left_y-").orElseThrow().rect();
+        TransmitterSchematic.Rect left = t2.zone("left_x-").orElseThrow().rect();
+        TransmitterSchematic.Rect right = t2.zone("left_x+").orElseThrow().rect();
+        assertTrue(up.centerZ() < down.centerZ(), "+ is towards the antennas");
+        assertTrue(left.centerX() < right.centerX());
+        assertTrue(t2.zone("l3").isPresent() && t2.zone("r3").isPresent());
+        assertTrue(TransmitterSchematic.of(TransmitterTier.BASIC).zone("l3").isEmpty(), "the T1 stick has no click");
+    }
+
+    /** Each part and control is the x/z extent of its cube in the Blockbench model. */
+    @Test
+    void partsAndControlsMatchTheModels() throws IOException {
+        check(TransmitterTier.BASIC, "transmitter-t1/basic_controller.bbmodel");
+        check(TransmitterTier.INTERMEDIATE, "transmitter-t2/intermediate_controller.bbmodel");
+        check(TransmitterTier.ADVANCED, "transmitter-t3/advanced_controller.bbmodel");
+    }
+
+    private static void check(TransmitterTier tier, String model) throws IOException {
+        Map<String, float[]> cubes = cubes(Path.of("blockbench").resolve(model));
+        TransmitterSchematic schematic = TransmitterSchematic.of(tier);
+        for (TransmitterSchematic.Part part : schematic.parts()) {
+            if (part.kind() == TransmitterSchematic.Kind.ANTENNA && part.name().equals("ant_mast")) {
+                // The folded T1 mast is drawn as tip, mast and hinge together.
+                float[] tip = cubes.get("ant_tip");
+                float[] hinge = cubes.get("ant_hinge");
+                assertExtent(tier, part.name(), new float[]{tip[0], 0, tip[2], hinge[3], 0, hinge[5]}, part.rect());
+                continue;
+            }
+            float[] cube = cubes.get(part.name());
+            assertNotNull(cube, tier + ": no cube " + part.name());
+            assertExtent(tier, part.name(), cube, part.rect());
+        }
+        for (TransmitterSchematic.Zone zone : schematic.zones()) {
+            String ref = zone.slotRef();
+            String cube = switch (zone.kind()) {
+                case TRIGGER -> ref.startsWith("trigger_left") ? "trig_left" : "trig_right";
+                case STICK_ZONE, KEYPAD_KEY -> null;
+                default -> "btn_" + ref;
+            };
+            if (cube == null) {
+                continue;
+            }
+            float[] extent = cubes.get(cube);
+            assertNotNull(extent, tier + ": no cube " + cube);
+            assertExtent(tier, cube, extent, zone.rect());
+        }
+        // Every keypad key lies on a row of its half.
+        for (TransmitterSchematic.Zone zone : schematic.zones()) {
+            if (zone.kind() != TransmitterSchematic.Kind.KEYPAD_KEY) {
+                continue;
+            }
+            boolean onRow = false;
+            for (int row = 1; row <= 5; row++) {
+                for (String half : new String[]{"left", "right"}) {
+                    float[] cube = cubes.get("keypad_" + half + "_row_" + row);
+                    TransmitterSchematic.Rect key = zone.rect();
+                    onRow |= key.x1() >= cube[0] && key.x2() <= cube[3] && key.z1() >= cube[2] && key.z2() <= cube[5];
+                }
+            }
+            assertTrue(onRow, tier + ": " + zone.slotRef() + " is on no keypad row");
+        }
+    }
+
+    private static void assertExtent(TransmitterTier tier, String name, float[] cube, TransmitterSchematic.Rect rect) {
+        assertEquals(cube[0], rect.x1(), 1e-4, tier + " " + name + " x1");
+        assertEquals(cube[2], rect.z1(), 1e-4, tier + " " + name + " z1");
+        assertEquals(cube[3], rect.x2(), 1e-4, tier + " " + name + " x2");
+        assertEquals(cube[5], rect.z2(), 1e-4, tier + " " + name + " z2");
+    }
+
+    private static final Pattern ELEMENT = Pattern.compile(
+            "\"name\"\\s*:\\s*\"([^\"]+)\"[^{}]*?\"from\"\\s*:\\s*\\[([^\\]]+)]\\s*,\\s*\"to\"\\s*:\\s*\\[([^\\]]+)]",
+            Pattern.DOTALL);
+
+    /** Cube name to {fromX, fromY, fromZ, toX, toY, toZ}, from the model's elements. */
+    private static Map<String, float[]> cubes(Path model) throws IOException {
+        String json = Files.readString(model);
+        int elements = json.indexOf("\"elements\"");
+        int outliner = json.indexOf("\"outliner\"");
+        String section = json.substring(elements, outliner > elements ? outliner : json.length());
+        Map<String, float[]> cubes = new HashMap<>();
+        Matcher matcher = ELEMENT.matcher(section);
+        while (matcher.find()) {
+            String[] from = matcher.group(2).split(",");
+            String[] to = matcher.group(3).split(",");
+            float[] extent = new float[6];
+            for (int i = 0; i < 3; i++) {
+                extent[i] = Float.parseFloat(from[i].trim());
+                extent[i + 3] = Float.parseFloat(to[i].trim());
+            }
+            cubes.putIfAbsent(matcher.group(1), extent);
+        }
+        assertFalse(cubes.isEmpty(), "no cubes read from " + model);
+        return cubes;
+    }
+}

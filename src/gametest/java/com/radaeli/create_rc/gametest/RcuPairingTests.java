@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -66,6 +67,9 @@ public final class RcuPairingTests {
                     var shifted = RcuScene.rightClick(owner, first, true);
                     check(shifted.getUseBlock() == TriState.FALSE && shifted.getUseItem() == TriState.FALSE,
                             "Shift + right-click on an RCU must be claimed by pairing");
+                    // Only a cancel with SUCCESS keeps the client from going on to Item.use (A2, item 5).
+                    check(shifted.isCanceled() && shifted.getCancellationResult() == InteractionResult.SUCCESS,
+                            "pairing must cancel the click with SUCCESS");
                     check(ids[0].equals(RcuScene.heldBinding(owner)), "the controller is not bound to the RCU");
                     check(controller == owner.getMainHandItem(), "pairing must change the same item, not a copy");
                     check(Component.literal("bench").equals(owner.getMainHandItem().get(DataComponents.CUSTOM_NAME)),

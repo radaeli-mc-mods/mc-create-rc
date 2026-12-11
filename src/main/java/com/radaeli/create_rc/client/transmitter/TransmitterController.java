@@ -13,7 +13,6 @@ import com.radaeli.create_rc.transmitter.control.ControlLayout;
 import com.radaeli.create_rc.transmitter.control.ControlSignals;
 import com.radaeli.create_rc.transmitter.control.GamepadMath;
 import com.radaeli.create_rc.transmitter.control.KeyRef;
-import com.radaeli.create_rc.transmitter.control.LearnRules;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
@@ -30,8 +29,8 @@ import java.util.Set;
 /**
  * Reads what the player does with keyboard, mouse and gamepad while the transmitter is raised and turns it into the
  * input the server maps to frequencies: a button mask and an axis value (-15 to 15) per axis of the tier. The rules
- * live in the pure classes of {@code transmitter/control} ({@link AxisDriver}, {@link GamepadMath},
- * {@link LearnRules}); this only gathers the raw state. Keys are polled each tick and, so that a tap shorter than a
+ * live in the pure classes of {@code transmitter/control} ({@link AxisDriver}, {@link GamepadMath}); this only
+ * gathers the raw state. Keys are polled each tick and, so that a tap shorter than a
  * tick still counts, also latched from the key events. Client thread only.
  */
 public final class TransmitterController {
@@ -45,8 +44,6 @@ public final class TransmitterController {
     private static AxisDriver[] drivers = new AxisDriver[0];
     private static boolean[] previousDown = new boolean[0];
     private static long toggled;
-    private static long previousMask;
-    private static int[] previousDirection = new int[0];
     private static long lastMillis;
     private static double lastMouseX;
     private static double lastMouseY;
@@ -157,7 +154,6 @@ public final class TransmitterController {
             tier = item.tier();
             drivers = new AxisDriver[layout.axisCount()];
             previousDown = new boolean[layout.buttonCount()];
-            previousDirection = new int[layout.axisCount()];
         }
         long now = Util.getMillis();
         int dt = lastMillis == 0 ? TICK_MS : (int) Math.max(1, Math.min(100, now - lastMillis));
@@ -249,29 +245,7 @@ public final class TransmitterController {
         mouseBound = mouse;
         LATCHED.clear();
 
-        if (TransmitterLearnMode.active()) {
-            learn(layout, mask, axes);
-            TransmitterPoses.ownInput(0L, new byte[0]);
-            return;
-        }
-        previousMask = mask;
         TransmitterPoses.ownInput(mask, axes);
-    }
-
-    /** Learn mode: the first new button or axis past half its travel names the slot. */
-    private static void learn(ControlLayout layout, long mask, byte[] axes) {
-        int fresh = LearnRules.newButton(previousMask, mask);
-        previousMask = mask;
-        if (fresh >= 0 && fresh < layout.buttonCount()) {
-            TransmitterLearnMode.learn(layout.buttons().get(fresh).id());
-        }
-        for (ControlLayout.Axis axis : layout.axes()) {
-            int direction = LearnRules.direction(axes[axis.index()]);
-            if (direction != 0 && direction != previousDirection[axis.index()]) {
-                TransmitterLearnMode.learn(axis.id() + (direction > 0 ? "+" : "-"));
-            }
-            previousDirection[axis.index()] = direction;
-        }
     }
 
     private static int padValue(GLFWGamepadState pad, int axisIndex, boolean trigger, boolean inverted,
@@ -306,14 +280,12 @@ public final class TransmitterController {
             }
         }
         toggled = 0L;
-        previousMask = 0L;
         lastMillis = 0L;
         mouseSeen = false;
         mouseBound = false;
         LATCHED.clear();
         tier = null;
         previousDown = new boolean[0];
-        previousDirection = new int[0];
         drivers = new AxisDriver[0];
     }
 

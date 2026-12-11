@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Registers the transmitter payloads; client handlers only on the physical client. */
 public final class TransmitterNetworking {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
 
     private TransmitterNetworking() {
     }
@@ -36,7 +36,9 @@ public final class TransmitterNetworking {
 
     private static void registerConfig(PayloadRegistrar registrar, boolean client) {
         registrar.playToServer(ConfigPayloads.OpenConfig.TYPE, ConfigPayloads.OpenConfig.STREAM_CODEC,
-                (payload, context) -> onServer(context, player -> TransmitterConfigService.openWorn(player)));
+                (payload, context) -> onServer(context, TransmitterConfigService::openWorn));
+        registrar.playToServer(ConfigPayloads.CloseConfig.TYPE, ConfigPayloads.CloseConfig.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.close(player, payload.session())));
         registrar.playToServer(ConfigPayloads.SetFrequency.TYPE, ConfigPayloads.SetFrequency.STREAM_CODEC,
                 (payload, context) -> onServer(context, player -> TransmitterConfigService.setFrequency(player, payload)));
         registrar.playToServer(ConfigPayloads.SetKey.TYPE, ConfigPayloads.SetKey.STREAM_CODEC,
@@ -51,17 +53,14 @@ public final class TransmitterNetworking {
                 (payload, context) -> onServer(context, player -> TransmitterConfigService.clear(player, payload)));
         registrar.playToServer(ConfigPayloads.Discover.TYPE, ConfigPayloads.Discover.STREAM_CODEC,
                 (payload, context) -> onServer(context, player -> TransmitterConfigService.discover(player, payload)));
-        registrar.playToServer(ConfigPayloads.LearnMode.TYPE, ConfigPayloads.LearnMode.STREAM_CODEC,
-                (payload, context) -> onServer(context, player -> {
-                    if (payload.active()) {
-                        TransmitterLearn.start(player);
-                    } else {
-                        TransmitterLearn.stop(player.getUUID());
-                    }
-                }));
+        registrar.playToServer(ConfigPayloads.Import.TYPE, ConfigPayloads.Import.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.importFrom(player, payload)));
         registrar.playToServer(ConfigPayloads.Learn.TYPE, ConfigPayloads.Learn.STREAM_CODEC,
-                (payload, context) -> onServer(context, player -> TransmitterLearn.handle(player, payload.link(),
-                        payload.slot())));
+                (payload, context) -> onServer(context, player -> TransmitterLearn.handle(player, payload)));
+        registrar.playToClient(ConfigPayloads.View.TYPE, ConfigPayloads.View.STREAM_CODEC,
+                client ? TransmitterClientPayloads::view : ignored());
+        registrar.playToClient(ConfigPayloads.LearnOffer.TYPE, ConfigPayloads.LearnOffer.STREAM_CODEC,
+                client ? TransmitterClientPayloads::learnOffer : ignored());
         registrar.playToClient(ConfigPayloads.ImportReport.TYPE, ConfigPayloads.ImportReport.STREAM_CODEC,
                 client ? TransmitterClientPayloads::importReport : ignored());
         registrar.playToClient(ConfigPayloads.DiscoveryResult.TYPE, ConfigPayloads.DiscoveryResult.STREAM_CODEC,

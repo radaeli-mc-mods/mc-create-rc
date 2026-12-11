@@ -22,8 +22,6 @@ public final class TransmitterClient {
         NeoForge.EVENT_BUS.addListener(TransmitterController::onKey);
         NeoForge.EVENT_BUS.addListener(TransmitterController::onMouse);
         NeoForge.EVENT_BUS.addListener(TransmitterController::onTurn);
-        NeoForge.EVENT_BUS.addListener(TransmitterLearnMode::onRightClickBlock);
-        NeoForge.EVENT_BUS.addListener(TransmitterLearnMode::onRightClickItem);
         NeoForge.EVENT_BUS.addListener(TransmitterClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(TransmitterArms::onCameraAngles);
     }
@@ -36,8 +34,6 @@ public final class TransmitterClient {
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         TransmitterPoses.clear();
         TransmitterController.clear();
-        TransmitterLearnMode.clear();
-        TransmitterReports.clear();
         TransmitterArms.clear();
     }
 }

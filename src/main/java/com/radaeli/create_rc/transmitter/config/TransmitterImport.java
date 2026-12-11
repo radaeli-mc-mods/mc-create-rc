@@ -10,8 +10,8 @@ import com.radaeli.create_rc.transmitter.TransmitterTier;
 import dev.simulated_team.simulated.content.blocks.redstone.linked_typewriter.LinkedTypewriterBlockEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Copies the bindings of another controller into a transmitter (C7, C10, C11): from an item in the menu's import slot,
- * or from a placed Linked Typewriter right-clicked with the transmitter in hand. The original is never changed. The
+ * Copies the bindings of another controller into a transmitter (C7, C10, C11): from a controller in the player's
+ * inventory chosen on the configuration screen's import slot, or from a placed Linked Typewriter right-clicked with the transmitter in hand. The original is never changed. The
  * placement rules are {@link ImportMapper}'s; this applies them to the item's bindings, takes the carried keys off
  * the slots that only had them as a default, and reports what did not fit.
  *
@@ -36,13 +36,17 @@ public final class TransmitterImport {
     private TransmitterImport() {
     }
 
-    /** Imports {@code original} into {@code transmitter} and reports to the player. */
-    public static void run(ServerPlayer player, int containerId, ItemStack transmitter, ItemStack original) {
+    /**
+     * Imports {@code original} into {@code transmitter} and reports to the player and to the configuration screen of
+     * {@code session}. Returns whether {@code original} was a controller it could read.
+     */
+    public static boolean run(ServerPlayer player, int session, ItemStack transmitter, ItemStack original) {
         ImportSources.Origin origin = ImportSources.read(original, player.registryAccess());
         if (origin == null) {
-            return;
+            return false;
         }
-        report(player, containerId, apply(transmitter, origin));
+        report(player, session, apply(transmitter, origin));
+        return true;
     }
 
     /** Applies {@code origin} to the transmitter's bindings. The stack is changed in place. */
@@ -110,8 +114,8 @@ public final class TransmitterImport {
                 : KeyRef.NONE;
     }
 
-    private static void report(ServerPlayer player, int containerId, Outcome outcome) {
-        PacketDistributor.sendToPlayer(player, new ConfigPayloads.ImportReport(containerId, outcome.kind().ordinal(),
+    private static void report(ServerPlayer player, int session, Outcome outcome) {
+        PacketDistributor.sendToPlayer(player, new ConfigPayloads.ImportReport(session, outcome.kind().ordinal(),
                 outcome.imported(), outcome.leftOut()));
         player.displayClientMessage(outcome.leftOut().isEmpty()
                 ? Component.translatable("message.create_rc.transmitter.imported", outcome.imported())
@@ -129,8 +133,9 @@ public final class TransmitterImport {
                 || !(event.getLevel().getBlockEntity(event.getPos()) instanceof LinkedTypewriterBlockEntity typewriter)) {
             return;
         }
-        event.setUseBlock(TriState.FALSE);
-        event.setUseItem(TriState.FALSE);
+        // Cancelled rather than denied, so the click does not fall through to Item.use and put the transmitter on.
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getEntity() instanceof ServerPlayer player) {
             report(player, -1, apply(held, ImportSources.read(typewriter)));
         }

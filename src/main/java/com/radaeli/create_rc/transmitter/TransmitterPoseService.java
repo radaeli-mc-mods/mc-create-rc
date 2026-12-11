@@ -2,7 +2,7 @@ package com.radaeli.create_rc.transmitter;
 
 import com.radaeli.create_rc.pilot.TransmitterPilot;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
-import com.radaeli.create_rc.transmitter.config.TransmitterLearn;
+import com.radaeli.create_rc.transmitter.config.TransmitterConfigService;
 import com.radaeli.create_rc.transmitter.control.ControlLayout;
 import com.radaeli.create_rc.transmitter.control.ControlSignals;
 import com.radaeli.create_rc.transmitter.net.TransmitterPayloads;
@@ -133,10 +133,9 @@ public final class TransmitterPoseService {
         return state == null ? 0L : state.buttons();
     }
 
-    /** The transmitter came down (or off): its pilot, its input and its learn mode end. */
+    /** The transmitter came down (or off): its pilot and its input end. */
     private static void lowered(ServerPlayer player) {
         clearInput(player);
-        TransmitterLearn.stop(player.getUUID());
         TransmitterPilot.lowered(player);
     }
 
@@ -178,7 +177,7 @@ public final class TransmitterPoseService {
         UUID id = event.getEntity().getUUID();
         MOVING_UNTIL.remove(id);
         INPUTS.remove(id);
-        TransmitterLearn.stop(id);
+        TransmitterConfigService.forget(id);
         if (event.getEntity().getServer() != null) {
             TransmitterSignals.release(event.getEntity().getServer(), id);
         }
@@ -192,7 +191,7 @@ public final class TransmitterPoseService {
         MOVING_UNTIL.clear();
         INPUTS.clear();
         TransmitterSignals.clear();
-        TransmitterLearn.clear();
+        TransmitterConfigService.clear();
     }
 
     private static boolean moving(ServerPlayer player) {

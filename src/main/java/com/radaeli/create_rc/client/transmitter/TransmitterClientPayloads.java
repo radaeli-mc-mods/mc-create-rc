@@ -24,13 +24,38 @@ public final class TransmitterClientPayloads {
         });
     }
 
-    /** What an import left out; kept for the screen. */
-    public static void importReport(ConfigPayloads.ImportReport payload, IPayloadContext context) {
-        context.enqueueWork(() -> TransmitterReports.importReport(payload));
+    /** Opens the configuration screen, or refreshes the open one of the same session. */
+    public static void view(ConfigPayloads.View payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.screen instanceof TransmitterConfigScreen screen && screen.isFor(payload.session())) {
+                screen.update(payload);
+            } else if (payload.open()) {
+                minecraft.setScreen(new TransmitterConfigScreen(payload));
+            }
+        });
     }
 
-    /** What a discovery found; kept for the screen. */
+    /** A Redstone Link was right-clicked with a transmitter in hand: choose the control to bind it to. */
+    public static void learnOffer(ConfigPayloads.LearnOffer payload, IPayloadContext context) {
+        context.enqueueWork(() -> Minecraft.getInstance().setScreen(new TransmitterLearnScreen(payload)));
+    }
+
+    /** What an import did, for the open configuration screen. */
+    public static void importReport(ConfigPayloads.ImportReport payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (Minecraft.getInstance().screen instanceof TransmitterConfigScreen screen && screen.isFor(payload.session())) {
+                screen.importReport(payload);
+            }
+        });
+    }
+
+    /** What a discovery found, for the open configuration screen. */
     public static void discoveryResult(ConfigPayloads.DiscoveryResult payload, IPayloadContext context) {
-        context.enqueueWork(() -> TransmitterReports.discovery(payload));
+        context.enqueueWork(() -> {
+            if (Minecraft.getInstance().screen instanceof TransmitterConfigScreen screen && screen.isFor(payload.session())) {
+                screen.discoveryResult(payload);
+            }
+        });
     }
 }

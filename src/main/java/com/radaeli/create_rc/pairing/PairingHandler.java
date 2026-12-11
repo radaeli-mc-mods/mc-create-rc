@@ -7,10 +7,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
@@ -36,10 +36,12 @@ public final class PairingHandler {
         if (!level.getBlockState(pos).is(ModContent.REMOTE_CONTROL_UNIT.get())) {
             return;
         }
-        // Create's own handler would open the controller's menu for this click, and the block would also
-        // react. Neither may happen when the click is a pairing.
-        event.setUseBlock(TriState.FALSE);
-        event.setUseItem(TriState.FALSE);
+        // Create's own handler would open the controller's menu for this click, the block would also react, and
+        // with the use denied the interaction would still end as PASS, so the client would go on to Item.use (a
+        // transmitter opens its configuration on sneak + use). Cancelling with SUCCESS ends the click here on both
+        // sides: nothing else runs, and the hand swings.
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
             PairingService.pair(serverPlayer, serverLevel, pos, hand);
         }

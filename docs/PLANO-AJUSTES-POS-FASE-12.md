@@ -1,7 +1,7 @@
 # Plano de ajustes pós-fase 12 — Create: RC
 
 **Data:** 2026-12-11
-**Status:** A1 implementada, aguardando validação em jogo ([VALIDACAO-AJUSTE-A1.md](VALIDACAO-AJUSTE-A1.md)). A2 a A5 não começaram. Decisões D1 a D5 fechadas (ver o fim do documento).
+**Status:** A1 e A2 implementadas, aguardando validação em jogo ([VALIDACAO-AJUSTE-A1.md](VALIDACAO-AJUSTE-A1.md), [VALIDACAO-AJUSTE-A2.md](VALIDACAO-AJUSTE-A2.md)). A3 a A5 não começaram. Decisões D1 a D5 fechadas (ver o fim do documento).
 **Origem:** 11 pontos levantados em teste em jogo após as fases 10 a 12, mais as recomendações de carregamento da análise "Sublevel chunk loading and simulation distance"
 **Relação com o plano principal:** estas fases (A1 a A5) entram antes de profiling (13) e release (14) do [plano de implementação](PLANO-IMPLEMENTACAO.md). Cada uma fecha com o seu `docs/VALIDACAO-AJUSTE-A<N>.md`.
 

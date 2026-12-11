@@ -73,9 +73,6 @@ public final class TransmitterHud {
         if (player == null || minecraft.options.hideGui) {
             return;
         }
-        if (TransmitterLearnMode.active()) {
-            drawLearnHint(graphics, minecraft.font, now);
-        }
         if (!FpvHud.hasSession() || GogglesPoses.holdsOwnView()) {
             return;
         }
@@ -126,28 +123,6 @@ public final class TransmitterHud {
         graphics.flush();
         pose.popPose();
         Lighting.setupForFlatItems();
-    }
-
-    /**
-     * Learn mode's instructions above the hotbar: first point at a Redstone Link, then, once one is chosen (its
-     * position shown), press the control to bind. A copper bar pulses on the left while waiting.
-     */
-    private static void drawLearnHint(GuiGraphics graphics, Font font, long now) {
-        int width = graphics.guiWidth();
-        int height = graphics.guiHeight();
-        var link = TransmitterLearnMode.selectedLink();
-        Component line = link == null ? Component.translatable("message.create_rc.transmitter.learn_hint")
-                : Component.translatable("hud.create_rc.transmitter.learn_link", link.getX(), link.getY(), link.getZ());
-        Component exit = Component.translatable("hud.create_rc.transmitter.learn_exit");
-        int w = Math.max(font.width(line), font.width(exit)) + 14;
-        int left = (width - w) / 2;
-        int top = height / 2 + 24;
-        card(graphics, left, top, w, 26);
-        float pulse = 0.5F + 0.5F * (float) Math.sin(now / 180.0);
-        int alpha = (int) (120 + 135 * pulse);
-        graphics.fill(left, top, left + 2, top + 26, alpha << 24 | 0xE0895A);
-        graphics.drawString(font, line, left + 8, top + 4, link == null ? TEXT : 0xFF6BE06B, false);
-        graphics.drawString(font, exit, left + 8, top + 15, MUTED, false);
     }
 
     /** The Linked Controller's six keys, as on its own overlay: W A S D on the left, Space and Shift on the right. */

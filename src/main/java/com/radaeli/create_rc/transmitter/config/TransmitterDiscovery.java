@@ -34,7 +34,7 @@ public final class TransmitterDiscovery {
     }
 
     /** Runs a discovery for {@code player}'s {@code transmitter}, which is changed in place, and reports it. */
-    public static void run(ServerPlayer player, int containerId, ItemStack transmitter) {
+    public static void run(ServerPlayer player, int session, ItemStack transmitter) {
         UUID bound = RcuRegistry.resolve(player.server, PairableItems.boundRcu(transmitter));
         if (bound == null) {
             player.displayClientMessage(Component.translatable("message.create_rc.transmitter.unbound"), true);
@@ -48,7 +48,7 @@ public final class TransmitterDiscovery {
         }
         Outcome outcome = apply(transmitter, RemoteReach.receiverPairs(player.server, bound).stream()
                 .map(FrequencyPair::of).filter(pair -> !pair.isEmpty()).toList());
-        PacketDistributor.sendToPlayer(player, new ConfigPayloads.DiscoveryResult(containerId, outcome.found(),
+        PacketDistributor.sendToPlayer(player, new ConfigPayloads.DiscoveryResult(session, outcome.found(),
                 outcome.added(), outcome.alreadyBound(), outcome.notFit()));
         player.displayClientMessage(Component.translatable("message.create_rc.transmitter.discovered",
                 outcome.added(), outcome.found()), true);

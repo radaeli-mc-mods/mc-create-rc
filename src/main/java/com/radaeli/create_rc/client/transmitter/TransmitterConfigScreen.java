@@ -1,36 +1,55 @@
 package com.radaeli.create_rc.client.transmitter;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.bindings.AxisBinding;
-import com.radaeli.create_rc.transmitter.bindings.ButtonBinding;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
+import com.radaeli.create_rc.transmitter.config.ImportSources;
 import com.radaeli.create_rc.transmitter.control.AxisDriver;
 import com.radaeli.create_rc.transmitter.control.AxisSource;
 import com.radaeli.create_rc.transmitter.control.ControlLayout;
 import com.radaeli.create_rc.transmitter.control.KeyRef;
 import com.radaeli.create_rc.transmitter.control.Travel;
-import com.radaeli.create_rc.transmitter.menu.TransmitterConfigMenu;
 import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
+import com.radaeli.ruilib.compat.create.RedstoneLinkFrequencySlots;
+import com.radaeli.ruilib.ui.AbsoluteLayout;
+import com.radaeli.ruilib.ui.Alignment;
+import com.radaeli.ruilib.ui.Bounds;
+import com.radaeli.ruilib.ui.Button;
+import com.radaeli.ruilib.ui.Column;
+import com.radaeli.ruilib.ui.InventoryGrid;
+import com.radaeli.ruilib.ui.ItemSlot;
+import com.radaeli.ruilib.ui.Label;
+import com.radaeli.ruilib.ui.Panel;
+import com.radaeli.ruilib.ui.ScrollView;
+import com.radaeli.ruilib.ui.SegmentedControl;
+import com.radaeli.ruilib.ui.Stepper;
+import com.radaeli.ruilib.ui.Toast;
+import com.radaeli.ruilib.ui.Tooltip;
+import com.radaeli.ruilib.ui.UiComponent;
+import com.radaeli.ruilib.ui.UiContainer;
+import com.radaeli.ruilib.ui.UiContext;
+import com.radaeli.ruilib.ui.UiPaint;
+import com.radaeli.ruilib.ui.UiScreen;
+import com.radaeli.ruilib.ui.UiSize;
+import com.radaeli.ruilib.ui.UiText;
+import com.radaeli.ruilib.ui.UiTheme;
 import net.minecraft.Util;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.util.Mth;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -40,376 +59,301 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Organises a transmitter's commands (phases 11 and 12): one row per control, with its key and its two frequency
- * items, like the Linked Controller's ghost slots. Every change is a request to the server, which edits the item
- * and syncs it back; the screen only ever draws the stack as it is.
+ * Organises a transmitter's commands (phases 11 and 12, migrated to R-UI in A2): one row per control, with its key and
+ * its frequency pair as Create's red/blue {@link RedstoneLinkFrequencySlots}. The pair is filled by dragging (or
+ * clicking) an item from the inventory picker at the bottom, or by dragging one from JEI; right-click, Delete or
+ * Backspace clear an item. Every change is a request to the server ({@code TransmitterConfigService}), which edits the
+ * stack where it is carried and answers with a fresh {@link ConfigPayloads.View}: the screen only ever shows the stack
+ * as the server has it.
  *
  * <ul>
- *     <li>Click a frequency box with an item on the cursor to set it, with an empty cursor (or right-click) to clear
- *     it.</li>
  *     <li>Click the key box, then press a key or a mouse button; Backspace unbinds, Esc cancels.</li>
- *     <li>Drag a row by its name onto another to swap them (a button's pair can go to an axis direction and back);
- *     right-click a name to clear the row; the small T makes a button a toggle.</li>
- *     <li>The import slot copies a Linked Controller, a Tweaked Controller or a Linked Typewriter put in it; Discover
- *     fills free buttons from the receivers of the bound vehicle; Learn closes the screen and binds by pointing at a
- *     Redstone Link.</li>
+ *     <li>Drag a row by its name onto another to swap their pairs (a button's can go to an axis direction and back);
+ *     the small T makes a button a toggle; the x clears the row.</li>
+ *     <li>The import slot copies a Linked Controller, a Tweaked Controller or a Linked Typewriter taken from the
+ *     inventory picker (the original stays where it is); Discover fills free buttons from the receivers of the bound
+ *     vehicle. Their results come as toasts; the line under the list keeps the last one, with the details on hover.</li>
  * </ul>
  *
- * <p>The right panel shows the transmitter itself, turning slowly, with the control under the mouse pressed and lit,
- * and below it the settings of the selected axis.
+ * <p>The right column shows the transmitter itself, turning slowly, with the control under the mouse pressed and lit,
+ * and below it the settings of the selected axis. Binding a Redstone Link is done in the world, by right-clicking the
+ * link with the transmitter in hand ({@link TransmitterLearnScreen}).
  */
-public final class TransmitterConfigScreen extends AbstractContainerScreen<TransmitterConfigMenu> {
-    private static final int W = 256;
-    private static final int H = 256;
+public final class TransmitterConfigScreen extends UiScreen {
+    private static final int W = 330;
+    private static final int H = 266;
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 46;
-    private static final int LIST_W = 172;
-    private static final int LIST_BOTTOM = 160;
-    private static final int ROW_H = 19;
-    private static final int PANEL_X = 186;
-    private static final int PANEL_W = 62;
+    private static final int LIST_Y = 48;
+    private static final int LIST_W = 200;
+    private static final int LIST_H = 118;
+    private static final int SIDE_X = 214;
+    private static final int SIDE_W = 108;
     private static final int MODEL_Y = 30;
-    private static final int MODEL_H = 50;
-
-    private static final int NAME_W = 64;
-    private static final int KEY_X = NAME_W + 2;
-    private static final int KEY_W = 44;
-    private static final int FREQ_X = KEY_X + KEY_W + 4;
-    private static final int TOGGLE_X = FREQ_X + 40;
-
-    private static final int PANEL = 0xFF2B2B2B;
-    private static final int PANEL_LIGHT = 0xFF3B3B3C;
-    private static final int RIM = 0xFF9A5038;
-    private static final int RIM_LIGHT = 0xFFC87456;
-    private static final int WELL = 0xFF171B23;
-    private static final int ROW = 0xFF20232A;
-    private static final int ROW_HOVER = 0xFF282C37;
-    private static final int EDGE_DARK = 0xFF13161D;
-    private static final int EDGE_LIGHT = 0xFF464C5F;
-    private static final int TEXT = 0xFFF4EDE2;
-    private static final int MUTED = 0xFFB5A796;
-    private static final int COPPER = 0xFFE0895A;
-    private static final int COBALT = 0xFF5371C6;
-    private static final int AMBER = 0xFFE4B763;
-    private static final int RED = 0xFFE05252;
-    private static final int GREEN = 0xFF6BE06B;
+    private static final int MODEL_H = 58;
+    private static final int SETTINGS_Y = 92;
+    private static final int REPORT_Y = 170;
+    private static final int GRID_Y = 184;
+    private static final int ROW_H = 20;
 
     private enum Tab { BUTTONS, KEYPAD, AXES }
 
+    private final int session;
+    private final TransmitterTier tier;
+    private final ControlLayout layout;
+    private TransmitterBindings bindings;
+    /** True while the screen writes server values into its own components, so their callbacks send nothing. */
+    private boolean syncing;
+
+    private final Panel panel;
+    private final ScrollView list = new ScrollView(1);
+    private final List<BindingRow> rows = new ArrayList<>();
+    private final AbsoluteLayout settings = new AbsoluteLayout();
+    private final ItemSlot importSlot = new ItemSlot();
+    private final Label report = new Label(Component.empty(), TransmitterUi.MUTED);
     private Tab tab = Tab.BUTTONS;
-    private int scroll;
+    /** The inventory slot the picker last took an item from, or -1. */
+    private int lastPicked = -1;
+
     /** The slot whose key is being captured, or null. */
     @Nullable
     private String capturing;
     /** The row dragged by its name, or null. */
     @Nullable
     private String dragging;
-    /** The axis whose settings the panel shows. */
+    /** The axis whose settings the side shows. */
     @Nullable
     private String selectedAxis;
-    /** The control under the mouse, for the model in the panel. */
+    /** The control under the mouse, for the model. */
     @Nullable
     private ControlLayout.Slot hovered;
-    @Nullable
-    private Component report;
-    private List<Component> reportDetails = List.of();
-    private long reportAt;
 
-    public TransmitterConfigScreen(TransmitterConfigMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        imageWidth = W;
-        imageHeight = H;
-        inventoryLabelX = TransmitterConfigMenu.INVENTORY_X;
-        inventoryLabelY = TransmitterConfigMenu.INVENTORY_Y - 11;
-        titleLabelX = 30;
-        titleLabelY = 6;
+    private final List<Stepper<?>> axisSteppers = new ArrayList<>();
+    private Stepper<AxisSource> sourceStepper;
+    private Stepper<Travel> travelStepper;
+    private Stepper<Integer> sensitivityStepper;
+    private Stepper<Integer> deadZoneStepper;
+    private Stepper<Boolean> springStepper;
+    private Stepper<Integer> delayStepper;
+
+    public TransmitterConfigScreen(ConfigPayloads.View view) {
+        this(view, new Column(0, Alignment.CENTER, Alignment.CENTER), new AbsoluteLayout());
     }
 
-    public static void register(RegisterMenuScreensEvent event) {
-        event.register(ModContent.TRANSMITTER_CONFIG_MENU.get(), TransmitterConfigScreen::new);
+    private TransmitterConfigScreen(ConfigPayloads.View view, Column root, AbsoluteLayout body) {
+        super(Component.translatable("container.create_rc.transmitter_config"), root, TransmitterUi.THEME);
+        this.session = view.session();
+        TransmitterTier[] tiers = TransmitterTier.values();
+        this.tier = tiers[Math.max(0, Math.min(tiers.length - 1, view.tier()))];
+        this.layout = ControlLayout.of(tier);
+        this.bindings = view.bindings();
+
+        body.setPreferredSize(W, H);
+        body.addAt(new Label(getTitle(), TransmitterUi.TEXT), new Bounds(8, 7, 150, 10));
+        body.addAt(new Label(Component.translatable("gui.create_rc.transmitter.tier." + tier.name().toLowerCase(Locale.ROOT)),
+                TransmitterUi.COPPER), new Bounds(8, 18, 150, 10));
+
+        body.addAt(new Label(Component.translatable("gui.create_rc.transmitter.import"), TransmitterUi.MUTED),
+                new Bounds(W - 166, 11, 50, 10));
+        importSlot.setPreferredSize(18, 18);
+        importSlot.tooltip(Component.translatable("gui.create_rc.transmitter.import.hint"));
+        importSlot.setOnItemChanged(this::importChanged);
+        body.addAt(importSlot, new Bounds(W - 120, 6, 18, 18));
+        Button discover = new Button(Component.translatable("gui.create_rc.transmitter.discover"),
+                () -> send(new ConfigPayloads.Discover(session)));
+        discover.tooltip(Component.translatable("gui.create_rc.transmitter.discover.hint"));
+        body.addAt(discover, new Bounds(W - 96, 6, 88, 18));
+
+        List<SegmentedControl.Option<Tab>> options = new ArrayList<>();
+        options.add(new SegmentedControl.Option<>(Tab.BUTTONS, Component.translatable("gui.create_rc.transmitter.tab.buttons")));
+        if (layout.buttonCount() > layout.bodyButtonCount()) {
+            options.add(new SegmentedControl.Option<>(Tab.KEYPAD, Component.translatable("gui.create_rc.transmitter.tab.keypad")));
+        }
+        options.add(new SegmentedControl.Option<>(Tab.AXES, Component.translatable("gui.create_rc.transmitter.tab.axes")));
+        body.addAt(new SegmentedControl<>(options, Tab.BUTTONS, this::selectTab),
+                new Bounds(LIST_X, 29, 58 * options.size(), 16));
+
+        body.addAt(new ListWell(list), new Bounds(LIST_X, LIST_Y, LIST_W, LIST_H));
+        body.addAt(new ModelView(), new Bounds(SIDE_X, MODEL_Y, SIDE_W, MODEL_H));
+        body.addAt(settings, new Bounds(SIDE_X, SETTINGS_Y, SIDE_W, REPORT_Y - SETTINGS_Y - 2));
+        report.setOverflow(UiText.Overflow.ELLIPSIS, 1);
+        body.addAt(report, new Bounds(LIST_X, REPORT_Y, W - 16, 10));
+
+        InventoryGrid grid = InventoryGrid.playerInventory().setColumns(9).setSlotSize(18).setGap(0)
+                .setOnItemPickedWithSlot((display, stack) -> lastPicked = display < 27 ? display + 9 : display - 27);
+        body.addAt(grid, new Bounds((W - 162) / 2, GRID_Y, 162, H - GRID_Y - 4));
+
+        panel = new Panel(body, com.radaeli.ruilib.ui.Insets.ZERO).setBackground(TransmitterUi.PALETTE.panel());
+        root.add(panel);
+        buildSettings();
+        fillList();
+    }
+
+    /** Whether this is the screen of configuration session {@code id}. */
+    public boolean isFor(int id) {
+        return session == id;
     }
 
     @Override
-    protected void init() {
-        super.init();
-        TransmitterReports.listen(this::onReport);
+    public Bounds jeiGuiBounds() {
+        return panel.bounds();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
     }
 
     @Override
     public void removed() {
-        TransmitterReports.listen(null);
-        TransmitterReports.clear();
+        send(new ConfigPayloads.CloseConfig(session));
         super.removed();
     }
 
-    private void onReport(Object payload) {
-        reportAt = Util.getMillis();
-        if (payload instanceof ConfigPayloads.ImportReport importReport) {
-            int left = importReport.leftOut().size();
-            report = left == 0
-                    ? Component.translatable("gui.create_rc.transmitter.imported", importReport.imported())
-                    : Component.translatable("gui.create_rc.transmitter.imported_left", importReport.imported(), left);
-            List<Component> details = new ArrayList<>();
-            if (left > 0) {
-                details.add(Component.translatable("gui.create_rc.transmitter.left_out").withColor(AMBER));
-                for (ConfigPayloads.LeftOut out : importReport.leftOut()) {
-                    MutableComponent line = Component.literal("· " + out.source());
-                    if (!out.key().isNone()) {
-                        line.append(" [").append(keyName(out.key())).append("]");
-                    }
-                    details.add(line.withColor(MUTED));
-                }
-            }
-            reportDetails = details;
-        } else if (payload instanceof ConfigPayloads.DiscoveryResult discovery) {
-            report = Component.translatable("gui.create_rc.transmitter.discovered", discovery.added(), discovery.found());
-            List<Component> details = new ArrayList<>();
-            details.add(Component.translatable("gui.create_rc.transmitter.discovery_detail", discovery.found(),
-                    discovery.added(), discovery.alreadyBound(), discovery.notFit()).withColor(MUTED));
-            reportDetails = details;
+    /* Server answers. */
+
+    /** A fresh view from the server. */
+    public void update(ConfigPayloads.View view) {
+        if (view.session() != session) {
+            return;
+        }
+        bindings = view.bindings();
+        syncing = true;
+        try {
+            rows.forEach(BindingRow::refresh);
+            refreshSettings();
+        } finally {
+            syncing = false;
         }
     }
 
-    /* Data. */
-
-    private ControlLayout layout() {
-        return menu.layout();
+    public void importReport(ConfigPayloads.ImportReport importReport) {
+        int left = importReport.leftOut().size();
+        Component message = left == 0
+                ? Component.translatable("gui.create_rc.transmitter.imported", importReport.imported())
+                : Component.translatable("gui.create_rc.transmitter.imported_left", importReport.imported(), left);
+        List<Component> details = new ArrayList<>();
+        if (left > 0) {
+            details.add(Component.translatable("gui.create_rc.transmitter.left_out").withColor(TransmitterUi.AMBER));
+            for (ConfigPayloads.LeftOut out : importReport.leftOut()) {
+                MutableComponent line = Component.literal("· " + out.source());
+                if (!out.key().isNone()) {
+                    line.append(" [").append(TransmitterUi.keyName(out.key())).append("]");
+                }
+                details.add(line.withColor(TransmitterUi.MUTED));
+            }
+        }
+        toastHost().show(left == 0 ? Toast.success(message) : Toast.warning(message));
+        showReport(message, details);
+        syncing = true;
+        try {
+            importSlot.clear();
+        } finally {
+            syncing = false;
+        }
     }
 
-    private TransmitterBindings bindings() {
-        return TransmitterBindings.of(menu.stack());
+    public void discoveryResult(ConfigPayloads.DiscoveryResult discovery) {
+        Component message = Component.translatable("gui.create_rc.transmitter.discovered", discovery.added(),
+                discovery.found());
+        toastHost().show(discovery.added() > 0 ? Toast.success(message) : Toast.info(message));
+        showReport(message, List.of(Component.translatable("gui.create_rc.transmitter.discovery_detail",
+                discovery.found(), discovery.added(), discovery.alreadyBound(), discovery.notFit())
+                .withColor(TransmitterUi.MUTED)));
     }
 
-    private List<ControlLayout.Slot> rows() {
-        List<ControlLayout.Slot> rows = new ArrayList<>();
-        for (ControlLayout.Slot slot : layout().slots()) {
-            boolean keypad = slot.kind() == ControlLayout.SlotKind.BUTTON && layout().button(slot.id()).keypad();
+    private void showReport(Component message, List<Component> details) {
+        report.setText(Component.translatable("gui.create_rc.transmitter.last_report", message));
+        List<Component> lines = new ArrayList<>();
+        lines.add(message);
+        lines.addAll(details);
+        report.tooltip(Tooltip.of(lines.toArray(Component[]::new)));
+    }
+
+    /* Requests. */
+
+    private void send(CustomPacketPayload payload) {
+        PacketDistributor.sendToServer(payload);
+    }
+
+    private void playClick() {
+        if (minecraft != null) {
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1F));
+        }
+    }
+
+    /** An item landed in the import slot: import the inventory stack it came from. */
+    private void importChanged(ItemStack stack) {
+        if (syncing || stack.isEmpty() || minecraft == null || minecraft.player == null) {
+            return;
+        }
+        Inventory inventory = minecraft.player.getInventory();
+        int slot = -1;
+        if (lastPicked >= 0 && ItemStack.isSameItemSameComponents(inventory.getItem(lastPicked), stack)) {
+            slot = lastPicked;
+        } else {
+            for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
+                if (ItemStack.isSameItemSameComponents(inventory.getItem(i), stack)) {
+                    slot = i;
+                    break;
+                }
+            }
+        }
+        Component problem = !ImportSources.isImportable(stack)
+                ? Component.translatable("gui.create_rc.transmitter.import.not_importable")
+                : slot < 0 ? Component.translatable("gui.create_rc.transmitter.import.not_carried") : null;
+        if (problem != null) {
+            toastHost().show(Toast.warning(problem));
+            syncing = true;
+            try {
+                importSlot.clear();
+            } finally {
+                syncing = false;
+            }
+            return;
+        }
+        send(new ConfigPayloads.Import(session, slot));
+    }
+
+    /* Tabs and rows. */
+
+    private void selectTab(Tab next) {
+        tab = next;
+        capturing = null;
+        fillList();
+        refreshSettings();
+        list.setScrollOffset(0);
+        if (font != null) {
+            layoutRoot(theme());
+        }
+    }
+
+    private void fillList() {
+        for (BindingRow row : rows) {
+            list.remove(row);
+        }
+        rows.clear();
+        for (ControlLayout.Slot slot : layout.slots()) {
+            boolean keypad = slot.kind() == ControlLayout.SlotKind.BUTTON && layout.button(slot.id()).keypad();
             boolean show = switch (tab) {
                 case BUTTONS -> slot.kind() == ControlLayout.SlotKind.BUTTON && !keypad;
                 case KEYPAD -> keypad;
                 case AXES -> slot.isAxis();
             };
             if (show) {
-                rows.add(slot);
+                BindingRow row = new BindingRow(slot);
+                rows.add(row);
+                list.add(row);
             }
         }
-        return rows;
-    }
-
-    private List<Tab> tabs() {
-        List<Tab> tabs = new ArrayList<>(List.of(Tab.BUTTONS));
-        if (layout().buttonCount() > layout().bodyButtonCount()) {
-            tabs.add(Tab.KEYPAD);
-        }
-        tabs.add(Tab.AXES);
-        return tabs;
-    }
-
-    private int maxScroll() {
-        int visible = (LIST_BOTTOM - LIST_Y) / ROW_H;
-        return Math.max(0, rows().size() - visible);
-    }
-
-    private static Component slotName(ControlLayout.Slot slot) {
-        return Component.translatable("transmitter.create_rc.slot." + slot.ref());
-    }
-
-    private static Component keyName(KeyRef key) {
-        if (key == null || key.isNone()) {
-            return Component.translatable("gui.create_rc.transmitter.no_key");
-        }
-        InputConstants.Type type = InputConstants.Type.values()[Mth.clamp(key.type(), 0, 2)];
-        return type.getOrCreate(key.code()).getDisplayName();
-    }
-
-    private void send(CustomPacketPayload payload) {
-        PacketDistributor.sendToServer(payload);
-    }
-
-    /* Drawing. */
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        hovered = null;
-        super.render(graphics, mouseX, mouseY, partialTick);
-        if (dragging != null) {
-            Component name = layout().slot(dragging).map(TransmitterConfigScreen::slotName).orElse(Component.empty());
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 400);
-            int w = font.width(name) + 6;
-            graphics.fill(mouseX + 4, mouseY - 2, mouseX + 4 + w, mouseY + 10, 0xE0171B23);
-            graphics.drawString(font, name, mouseX + 7, mouseY, COPPER, false);
-            graphics.pose().popPose();
-        }
-        tooltips(graphics, mouseX, mouseY);
-        renderTooltip(graphics, mouseX, mouseY);
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        int x = leftPos;
-        int y = topPos;
-        graphics.fill(x, y, x + W, y + H, RIM);
-        graphics.fill(x + 1, y + 1, x + W, y + 2, RIM_LIGHT);
-        graphics.fill(x + 1, y + 1, x + 2, y + H, RIM_LIGHT);
-        graphics.fill(x + 2, y + 2, x + W - 2, y + H - 2, PANEL);
-        graphics.fill(x + 2, y + 2, x + W - 2, y + 28, PANEL_LIGHT);
-        for (Slot slot : menu.slots) {
-            slotFrame(graphics, x + slot.x, y + slot.y);
-        }
-        if (menu.getSlot(TransmitterConfigMenu.IMPORT_SLOT).getItem().isEmpty()) {
-            graphics.drawString(font, "+", x + TransmitterConfigMenu.IMPORT_X + 5, y + TransmitterConfigMenu.IMPORT_Y + 4,
-                    0x60B5A796, false);
-        }
-        drawTopButtons(graphics, mouseX, mouseY);
-        drawTabs(graphics, mouseX, mouseY);
-        drawList(graphics, mouseX, mouseY);
-        drawPanel(graphics, mouseX, mouseY);
-    }
-
-    private void slotFrame(GuiGraphics graphics, int sx, int sy) {
-        graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, EDGE_DARK);
-        graphics.fill(sx, sy, sx + 17, sy + 17, EDGE_LIGHT);
-        graphics.fill(sx, sy, sx + 16, sy + 16, WELL);
-    }
-
-    @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, titleLabelX, titleLabelY, TEXT, false);
-        Component tier = Component.translatable("gui.create_rc.transmitter.tier." + menu.tier().name().toLowerCase(Locale.ROOT));
-        graphics.drawString(font, tier, titleLabelX, titleLabelY + 10, COPPER, false);
-        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, MUTED, false);
-        if (report != null && Util.getMillis() - reportAt < 20_000L) {
-            graphics.drawString(font, report, LIST_X, LIST_BOTTOM + 3, reportDetails.size() > 1 ? AMBER : GREEN, false);
-        } else if (capturing != null) {
-            graphics.drawString(font, Component.translatable("gui.create_rc.transmitter.press_key"), LIST_X,
-                    LIST_BOTTOM + 3, AMBER, false);
+        syncing = true;
+        try {
+            rows.forEach(BindingRow::refresh);
+        } finally {
+            syncing = false;
         }
     }
 
-    /* Top bar: Discover and Learn. */
-
-    private static final int BUTTON_Y = 8;
-    private static final int DISCOVER_X = 140;
-    private static final int LEARN_X = 196;
-    private static final int TOP_BUTTON_W = 52;
-
-    private void drawTopButtons(GuiGraphics graphics, int mouseX, int mouseY) {
-        button(graphics, DISCOVER_X, BUTTON_Y, TOP_BUTTON_W, Component.translatable("gui.create_rc.transmitter.discover"),
-                mouseX, mouseY, COBALT);
-        button(graphics, LEARN_X, BUTTON_Y, TOP_BUTTON_W, Component.translatable("gui.create_rc.transmitter.learn"),
-                mouseX, mouseY, COPPER);
-    }
-
-    private void button(GuiGraphics graphics, int bx, int by, int bw, Component label, int mouseX, int mouseY, int accent) {
-        int x = leftPos + bx;
-        int y = topPos + by;
-        boolean hover = inside(mouseX, mouseY, x, y, bw, 14);
-        graphics.fill(x, y, x + bw, y + 14, EDGE_DARK);
-        graphics.fill(x + 1, y + 1, x + bw - 1, y + 13, hover ? ROW_HOVER : ROW);
-        graphics.fill(x + 1, y + 12, x + bw - 1, y + 13, accent);
-        graphics.drawString(font, label, x + (bw - font.width(label)) / 2, y + 3, hover ? TEXT : MUTED, false);
-    }
-
-    /* Tabs. */
-
-    private static final int TAB_Y = 31;
-    private static final int TAB_W = 56;
-
-    private void drawTabs(GuiGraphics graphics, int mouseX, int mouseY) {
-        List<Tab> tabs = tabs();
-        for (int i = 0; i < tabs.size(); i++) {
-            Tab each = tabs.get(i);
-            int x = leftPos + LIST_X + i * (TAB_W + 2);
-            int y = topPos + TAB_Y;
-            boolean active = each == tab;
-            graphics.fill(x, y, x + TAB_W, y + 13, active ? WELL : EDGE_DARK);
-            if (active) {
-                graphics.fill(x, y, x + TAB_W, y + 1, COPPER);
-            }
-            Component label = Component.translatable("gui.create_rc.transmitter.tab." + each.name().toLowerCase(Locale.ROOT));
-            boolean hover = inside(mouseX, mouseY, x, y, TAB_W, 13);
-            graphics.drawString(font, label, x + (TAB_W - font.width(label)) / 2, y + 3,
-                    active ? TEXT : hover ? COPPER : MUTED, false);
-        }
-    }
-
-    /* The list. */
-
-    private void drawList(GuiGraphics graphics, int mouseX, int mouseY) {
-        int x0 = leftPos + LIST_X;
-        int y0 = topPos + LIST_Y;
-        graphics.fill(x0 - 2, y0 - 2, x0 + LIST_W + 2, topPos + LIST_BOTTOM + 1, WELL);
-        scroll = Mth.clamp(scroll, 0, maxScroll());
-        List<ControlLayout.Slot> rows = rows();
-        TransmitterBindings bindings = bindings();
-        ControlLayout layout = layout();
-        graphics.enableScissor(x0 - 2, y0 - 2, x0 + LIST_W + 2, topPos + LIST_BOTTOM + 1);
-        for (int i = scroll; i < rows.size(); i++) {
-            int y = y0 + (i - scroll) * ROW_H;
-            if (y + ROW_H > topPos + LIST_BOTTOM + ROW_H) {
-                break;
-            }
-            ControlLayout.Slot slot = rows.get(i);
-            boolean hover = inside(mouseX, mouseY, x0, y, LIST_W, ROW_H - 1) && mouseY < topPos + LIST_BOTTOM;
-            if (hover) {
-                hovered = slot;
-            }
-            boolean selected = slot.isAxis() && slot.id().equals(selectedAxis);
-            graphics.fill(x0, y, x0 + LIST_W, y + ROW_H - 1, hover || selected ? ROW_HOVER : ROW);
-            if (selected) {
-                graphics.fill(x0, y, x0 + 1, y + ROW_H - 1, COPPER);
-            }
-            // Name, live: lit while the control is held on the worn transmitter.
-            boolean live = livePress(slot) > 0.5F;
-            Component name = slotName(slot);
-            String shown = font.plainSubstrByWidth(name.getString(), NAME_W - 6);
-            graphics.drawString(font, shown, x0 + 4, y + 5, live ? RED : dragging != null && hover ? COPPER : TEXT, false);
-            // Key box.
-            KeyRef key = bindings.key(layout, slot);
-            boolean capture = slot.ref().equals(capturing);
-            int kx = x0 + KEY_X;
-            boolean keyHover = inside(mouseX, mouseY, kx, y + 2, KEY_W, 14);
-            graphics.fill(kx, y + 2, kx + KEY_W, y + 16, capture ? AMBER : keyHover ? EDGE_LIGHT : EDGE_DARK);
-            graphics.fill(kx + 1, y + 3, kx + KEY_W - 1, y + 15, WELL);
-            Component keyText = capture ? Component.literal(Util.getMillis() / 300 % 2 == 0 ? "> _ <" : ">   <")
-                    : keyName(key);
-            String keyShown = font.plainSubstrByWidth(keyText.getString(), KEY_W - 4);
-            graphics.drawString(font, keyShown, kx + (KEY_W - font.width(keyShown)) / 2, y + 6,
-                    capture ? AMBER : key == null || key.isNone() ? 0xFF6A6460 : COBALT, false);
-            // Frequency boxes.
-            FrequencyPair pair = bindings.pair(layout, slot);
-            for (int part = 0; part < 2; part++) {
-                int fx = x0 + FREQ_X + part * 19;
-                boolean freqHover = inside(mouseX, mouseY, fx, y + 1, 17, 17);
-                graphics.fill(fx, y + 1, fx + 17, y + 18, freqHover ? EDGE_LIGHT : EDGE_DARK);
-                graphics.fill(fx + 1, y + 2, fx + 16, y + 17, WELL);
-                ItemStack stack = pair.part(part);
-                if (!stack.isEmpty()) {
-                    graphics.renderItem(stack, fx + 1, y + 1);
-                }
-            }
-            // Toggle, for buttons.
-            if (slot.kind() == ControlLayout.SlotKind.BUTTON) {
-                ButtonBinding button = bindings.button(layout, slot.id());
-                int tx = x0 + TOGGLE_X;
-                boolean on = button.toggle();
-                graphics.fill(tx, y + 5, tx + 9, y + 14, on ? COPPER : EDGE_DARK);
-                graphics.drawString(font, "T", tx + 2, y + 6, on ? WELL : MUTED, false);
-            }
-        }
-        graphics.disableScissor();
-        // Scroll bar.
-        int max = maxScroll();
-        if (max > 0) {
-            int track = LIST_BOTTOM - LIST_Y;
-            int knob = Math.max(10, track * 6 / (rows.size()));
-            int ky = y0 + (track - knob) * scroll / max;
-            graphics.fill(x0 + LIST_W - 2, ky, x0 + LIST_W, ky + knob, EDGE_LIGHT);
-        }
-    }
-
-    /** How far the control of {@code slot} is held right now on the transmitter (when it is the worn one). */
+    /** How far the control of {@code slot} is held right now on the worn transmitter. */
     private float livePress(ControlLayout.Slot slot) {
         if (minecraft == null || minecraft.player == null) {
             return 0F;
@@ -423,100 +367,89 @@ public final class TransmitterConfigScreen extends AbstractContainerScreen<Trans
         };
     }
 
-    /* The panel: the transmitter, and the selected axis. */
+    /* Axis settings. */
 
-    private void drawPanel(GuiGraphics graphics, int mouseX, int mouseY) {
-        int x = leftPos + PANEL_X;
-        int y = topPos + MODEL_Y;
-        graphics.fill(x, y, x + PANEL_W, topPos + LIST_BOTTOM + 1, WELL);
-        drawModel(graphics, x + PANEL_W / 2F, y + MODEL_H / 2F + 4F);
-        drawAxisSettings(graphics, x + 3, y + MODEL_H + 4, mouseX, mouseY);
-    }
-
-    private void drawModel(GuiGraphics graphics, float cx, float cy) {
-        TransmitterTier tier = menu.tier();
-        ControlLayout.Slot shown = hovered;
-        float[] sticks = new float[4];
-        if (shown != null && shown.isAxis()) {
-            float sign = shown.kind() == ControlLayout.SlotKind.AXIS_POSITIVE ? 1F : -1F;
-            int index = switch (shown.id()) {
-                case "left_x" -> 0;
-                case "left_y" -> 1;
-                case "right_x" -> 2;
-                case "right_y" -> 3;
-                default -> -1;
-            };
-            if (index >= 0) {
-                sticks[index] = sign;
-            }
+    private void buildSettings() {
+        AxisBinding axis = currentAxis();
+        List<AxisSource> sources = new ArrayList<>(List.of(AxisSource.KEYS, AxisSource.of(1, 0), AxisSource.of(2, 0)));
+        for (int i = 0; i < AxisSource.GAMEPAD_AXES; i++) {
+            sources.add(AxisSource.of(AxisSource.Kind.GAMEPAD_AXIS.ordinal(), i));
         }
-        String highlighted = shown == null ? null : shown.id();
-        boolean keypadShown = tab == Tab.KEYPAD;
-        TransmitterControls.Pose pose = new TransmitterControls.Pose() {
-            @Override
-            public float press(String input) {
-                return input.equals(highlighted) ? 1F : 0F;
-            }
-
-            @Override
-            public boolean keypad(int key) {
-                return ControlLayout.keypadId(key).equals(highlighted);
-            }
-
-            @Override
-            public int bars() {
-                return 4;
-            }
-        };
-        float keypad = tier.shape().hasKeypad() && keypadShown ? 1F : 0F;
-        TransmitterMotion.Frame frame = new TransmitterMotion.Frame(1F, 0F, 0F, 0F, 0F, 0F, keypad, 1F, 1F, 1F, 1F,
-                0F, 0F, 0F, 0F, 0F, 1F, 0F);
-        float scale = keypad > 0F ? 26F : 40F;
-        PoseStack matrices = graphics.pose();
-        matrices.pushPose();
-        matrices.translate(cx, cy, 150F);
-        matrices.scale(scale, -scale, scale);
-        matrices.mulPose(Axis.XP.rotationDegrees(50F));
-        matrices.mulPose(Axis.YP.rotationDegrees((float) Math.sin(Util.getMillis() / 1800.0) * 18F));
-        Lighting.setupFor3DItems();
-        TransmitterRenderer.draw(matrices, graphics.bufferSource(), LightTexture.FULL_BRIGHT, tier, true,
-                new TransmitterRig.Placement(0F, 0F, 0F, 0F, 0F, 0F), 1F, 1F, frame, sticks, pose);
-        graphics.flush();
-        matrices.popPose();
-        Lighting.setupForFlatItems();
+        sourceStepper = Stepper.ofOptions(setting("source"), sources, axis.source(), TransmitterConfigScreen::sourceName,
+                Component.empty(), true, value -> sendAxis());
+        travelStepper = Stepper.ofOptions(setting("travel"), List.of(Travel.values()), axis.travel(),
+                travel -> Component.translatable("gui.create_rc.transmitter.travel." + travel.name().toLowerCase(Locale.ROOT)),
+                Component.empty(), true, value -> sendAxis());
+        sensitivityStepper = Stepper.ofRange(setting("sensitivity"), AxisDriver.MIN_SENSITIVITY,
+                AxisDriver.MAX_SENSITIVITY, 1, axis.sensitivity(), value -> Component.literal(String.valueOf(value)),
+                value -> sendAxis());
+        deadZoneStepper = Stepper.ofRange(setting("dead_zone"), 0, AxisDriver.MAX_DEAD_ZONE, 1, axis.deadZone(),
+                value -> Component.literal(String.valueOf(value)), value -> sendAxis());
+        springStepper = Stepper.ofOptions(setting("spring"), List.of(Boolean.TRUE, Boolean.FALSE), axis.springBack(),
+                on -> Component.translatable(on ? "gui.create_rc.transmitter.on" : "gui.create_rc.transmitter.off"),
+                Component.empty(), true, value -> sendAxis());
+        delayStepper = Stepper.ofRange(setting("spring_delay"), 0, AxisDriver.MAX_SPRING_DELAY_MS, 100,
+                axis.springDelayMs(), value -> Component.literal(value + "ms"), value -> sendAxis());
+        axisSteppers.addAll(List.of(sourceStepper, travelStepper, sensitivityStepper, deadZoneStepper, springStepper,
+                delayStepper));
+        axisName = new Label(Component.empty(), TransmitterUi.COPPER);
+        axisName.setOverflow(UiText.Overflow.ELLIPSIS, 1);
+        axisHint = new Label(Component.translatable("gui.create_rc.transmitter.pick_axis"), TransmitterUi.MUTED);
+        axisHint.setOverflow(UiText.Overflow.WRAP, 5);
+        refreshSettings();
     }
 
-    private static final int SETTING_H = 12;
+    private Label axisName;
+    private Label axisHint;
 
-    private void drawAxisSettings(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
-        if (tab != Tab.AXES || selectedAxis == null) {
-            if (tab == Tab.AXES) {
-                for (var line : font.split(Component.translatable("gui.create_rc.transmitter.pick_axis"), PANEL_W - 6)) {
-                    graphics.drawString(font, line, x, y, MUTED, false);
-                    y += 10;
-                }
+    private static Component setting(String key) {
+        return Component.translatable("gui.create_rc.transmitter.setting." + key);
+    }
+
+    private AxisBinding currentAxis() {
+        String id = selectedAxis != null ? selectedAxis : layout.axes().get(0).id();
+        return bindings.axis(layout, id);
+    }
+
+    /** Shows the selected axis's settings, the hint to pick one on the axes tab, or nothing on the other tabs. */
+    private void refreshSettings() {
+        boolean shown = tab == Tab.AXES && selectedAxis != null;
+        for (UiComponent child : List.copyOf(settings.children())) {
+            settings.remove(child);
+        }
+        if (shown) {
+            settings.addAt(axisName, new Bounds(0, 0, SIDE_W, 10));
+            for (int i = 0; i < axisSteppers.size(); i++) {
+                settings.addAt(axisSteppers.get(i), new Bounds(0, 11 + i * 12, SIDE_W, 12));
             }
+            axisName.setText(Component.translatable("transmitter.create_rc.input." + selectedAxis));
+            AxisBinding axis = currentAxis();
+            sourceStepper.setValue(axis.source());
+            travelStepper.setValue(axis.travel());
+            sensitivityStepper.setValue(axis.sensitivity());
+            deadZoneStepper.setValue(axis.deadZone());
+            springStepper.setValue(axis.springBack());
+            delayStepper.setValue(axis.springDelayMs());
+            travelStepper.setEnabled(!layout.axis(selectedAxis).positiveOnly());
+        } else if (tab == Tab.AXES) {
+            settings.addAt(axisHint, new Bounds(0, 0, SIDE_W, 50));
+        }
+        if (font != null) {
+            layoutRoot(theme());
+        }
+    }
+
+    private void sendAxis() {
+        if (syncing || selectedAxis == null) {
             return;
         }
-        AxisBinding axis = bindings().axis(layout(), selectedAxis);
-        graphics.drawString(font, font.plainSubstrByWidth(
-                Component.translatable("transmitter.create_rc.input." + selectedAxis).getString(), PANEL_W - 6), x, y, COPPER, false);
-        y += SETTING_H;
-        settingRow(graphics, x, y, "source", sourceName(axis.source()), mouseX, mouseY);
-        settingRow(graphics, x, y + SETTING_H, "travel",
-                Component.translatable("gui.create_rc.transmitter.travel." + axis.travel().name().toLowerCase(Locale.ROOT)),
-                mouseX, mouseY);
-        settingRow(graphics, x, y + SETTING_H * 2, "sensitivity", Component.literal(String.valueOf(axis.sensitivity())),
-                mouseX, mouseY);
-        settingRow(graphics, x, y + SETTING_H * 3, "dead_zone", Component.literal(String.valueOf(axis.deadZone())),
-                mouseX, mouseY);
-        settingRow(graphics, x, y + SETTING_H * 4, "spring", Component.translatable(axis.springBack()
-                ? "gui.create_rc.transmitter.on" : "gui.create_rc.transmitter.off"), mouseX, mouseY);
-        settingRow(graphics, x, y + SETTING_H * 5, "spring_delay",
-                Component.literal(axis.springDelayMs() + "ms"), mouseX, mouseY);
+        AxisSource source = sourceStepper.value();
+        send(new ConfigPayloads.SetAxis(session, selectedAxis, source.kind().ordinal(), source.gamepadAxis(),
+                travelStepper.value().ordinal(), sensitivityStepper.value(), deadZoneStepper.value(),
+                springStepper.value(), delayStepper.value()));
     }
 
-    private Component sourceName(AxisSource source) {
+    private static Component sourceName(AxisSource source) {
         return switch (source.kind()) {
             case KEYS -> Component.translatable("gui.create_rc.transmitter.source.keys");
             case MOUSE_X -> Component.translatable("gui.create_rc.transmitter.source.mouse_x");
@@ -525,104 +458,31 @@ public final class TransmitterConfigScreen extends AbstractContainerScreen<Trans
         };
     }
 
-    /** One setting: its short label, then the value between a "<" and a ">" to step it. */
-    private void settingRow(GuiGraphics graphics, int x, int y, String key, Component value, int mouseX, int mouseY) {
-        Component label = Component.translatable("gui.create_rc.transmitter.setting." + key);
-        graphics.drawString(font, font.plainSubstrByWidth(label.getString(), 22), x, y, MUTED, false);
-        int vx = x + 24;
-        boolean leftHover = inside(mouseX, mouseY, vx, y - 1, 7, 10);
-        boolean rightHover = inside(mouseX, mouseY, vx + PANEL_W - 33, y - 1, 7, 10);
-        graphics.drawString(font, "<", vx, y, leftHover ? COPPER : EDGE_LIGHT, false);
-        graphics.drawString(font, ">", vx + PANEL_W - 33, y, rightHover ? COPPER : EDGE_LIGHT, false);
-        String shown = font.plainSubstrByWidth(value.getString(), PANEL_W - 42);
-        graphics.drawString(font, shown, vx + (PANEL_W - 26 - font.width(shown)) / 2, y, TEXT, false);
-    }
+    /* Input: key capture and row dragging. */
 
-    private void tooltips(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (report != null && !reportDetails.isEmpty() && inside(mouseX, mouseY, leftPos + LIST_X, topPos + LIST_BOTTOM + 2,
-                LIST_W, 10)) {
-            graphics.renderComponentTooltip(font, reportDetails, mouseX, mouseY);
-            return;
-        }
-        if (inside(mouseX, mouseY, leftPos + DISCOVER_X, topPos + BUTTON_Y, TOP_BUTTON_W, 14)) {
-            graphics.renderTooltip(font, font.split(Component.translatable("gui.create_rc.transmitter.discover.hint"), 180),
-                    mouseX, mouseY);
-        } else if (inside(mouseX, mouseY, leftPos + LEARN_X, topPos + BUTTON_Y, TOP_BUTTON_W, 14)) {
-            graphics.renderTooltip(font, font.split(Component.translatable("gui.create_rc.transmitter.learn.hint"), 180),
-                    mouseX, mouseY);
-        } else if (inside(mouseX, mouseY, leftPos + TransmitterConfigMenu.IMPORT_X, topPos + TransmitterConfigMenu.IMPORT_Y, 16, 16)
-                && menu.getSlot(TransmitterConfigMenu.IMPORT_SLOT).getItem().isEmpty()) {
-            graphics.renderTooltip(font, font.split(Component.translatable("gui.create_rc.transmitter.import.hint"), 180),
-                    mouseX, mouseY);
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        hovered = null;
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (dragging != null) {
+            Component name = TransmitterUi.slotName(dragging);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 400);
+            int w = font.width(name) + 6;
+            graphics.fill(mouseX + 4, mouseY - 2, mouseX + 4 + w, mouseY + 10, 0xE0171B23);
+            graphics.drawString(font, name, mouseX + 7, mouseY, TransmitterUi.COPPER, false);
+            graphics.pose().popPose();
         }
     }
-
-    /* Input. */
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int mx = (int) mouseX;
-        int my = (int) mouseY;
         if (capturing != null) {
-            // A mouse button while capturing binds that button, unless it is a click on another key box.
-            if (!(button == 0 && keyBoxAt(mx, my) != null)) {
-                send(new ConfigPayloads.SetKey(menu.containerId, capturing, KeyRef.mouse(button)));
+            // A mouse button while capturing binds that button, unless it is a left click on a key box.
+            boolean onKeyBox = button == 0 && root().hitTest(mouseX, mouseY) instanceof KeyBox;
+            if (!onKeyBox) {
+                send(new ConfigPayloads.SetKey(session, capturing, KeyRef.mouse(button)));
                 capturing = null;
-                return true;
-            }
-        }
-        if (button == 0 && inside(mx, my, leftPos + DISCOVER_X, topPos + BUTTON_Y, TOP_BUTTON_W, 14)) {
-            send(new ConfigPayloads.Discover(menu.containerId));
-            playClick();
-            return true;
-        }
-        if (button == 0 && inside(mx, my, leftPos + LEARN_X, topPos + BUTTON_Y, TOP_BUTTON_W, 14)) {
-            playClick();
-            onClose();
-            TransmitterLearnMode.begin();
-            return true;
-        }
-        List<Tab> tabs = tabs();
-        for (int i = 0; i < tabs.size(); i++) {
-            if (button == 0 && inside(mx, my, leftPos + LIST_X + i * (TAB_W + 2), topPos + TAB_Y, TAB_W, 13)) {
-                tab = tabs.get(i);
-                scroll = 0;
-                playClick();
-                return true;
-            }
-        }
-        if (tab == Tab.AXES && selectedAxis != null && settingClick(mx, my)) {
-            return true;
-        }
-        ControlLayout.Slot slot = rowAt(mx, my);
-        if (slot != null) {
-            int rx = mx - (leftPos + LIST_X);
-            if (rx >= KEY_X && rx < KEY_X + KEY_W) {
-                capturing = slot.ref();
-                return true;
-            }
-            for (int part = 0; part < 2; part++) {
-                int fx = FREQ_X + part * 19;
-                if (rx >= fx && rx < fx + 17) {
-                    boolean clear = button == 1 || menu.getCarried().isEmpty();
-                    send(new ConfigPayloads.SetFrequency(menu.containerId, slot.ref(), part, clear));
-                    return true;
-                }
-            }
-            if (slot.kind() == ControlLayout.SlotKind.BUTTON && rx >= TOGGLE_X && rx < TOGGLE_X + 9) {
-                send(new ConfigPayloads.ToggleButton(menu.containerId, slot.ref()));
-                playClick();
-                return true;
-            }
-            if (rx < NAME_W) {
-                if (button == 1) {
-                    send(new ConfigPayloads.Clear(menu.containerId, slot.ref()));
-                    return true;
-                }
-                if (slot.isAxis()) {
-                    selectedAxis = slot.id();
-                }
-                dragging = slot.ref();
                 return true;
             }
         }
@@ -632,116 +492,376 @@ public final class TransmitterConfigScreen extends AbstractContainerScreen<Trans
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (dragging != null) {
-            ControlLayout.Slot target = rowAt((int) mouseX, (int) mouseY);
-            if (target != null && !target.ref().equals(dragging)) {
-                send(new ConfigPayloads.Swap(menu.containerId, dragging, target.ref()));
+            String from = dragging;
+            dragging = null;
+            if (root().hitTest(mouseX, mouseY) instanceof NameHandle target && !target.slot.ref().equals(from)) {
+                send(new ConfigPayloads.Swap(session, from, target.slot.ref()));
                 playClick();
             }
-            dragging = null;
+            super.mouseReleased(mouseX, mouseY, button);
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (inside((int) mouseX, (int) mouseY, leftPos + LIST_X, topPos + LIST_Y, LIST_W, LIST_BOTTOM - LIST_Y)) {
-            scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, maxScroll());
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (capturing != null) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                capturing = null;
-            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
-                send(new ConfigPayloads.SetKey(menu.containerId, capturing, KeyRef.NONE));
-                capturing = null;
-            } else {
-                send(new ConfigPayloads.SetKey(menu.containerId, capturing, KeyRef.key(keyCode)));
-                capturing = null;
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
+                send(new ConfigPayloads.SetKey(session, capturing, KeyRef.NONE));
+            } else if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
+                send(new ConfigPayloads.SetKey(session, capturing, KeyRef.key(keyCode)));
             }
+            capturing = null;
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    /** Steps the selected axis's settings with the arrows of the panel. */
-    private boolean settingClick(int mx, int my) {
-        int x = leftPos + PANEL_X + 3 + 24;
-        int y0 = topPos + MODEL_Y + MODEL_H + 4 + SETTING_H;
-        for (int row = 0; row < 6; row++) {
-            int y = y0 + row * SETTING_H;
-            int step = inside(mx, my, x, y - 1, 7, 10) ? -1 : inside(mx, my, x + PANEL_W - 33, y - 1, 7, 10) ? 1 : 0;
-            if (step == 0) {
-                continue;
+    /* Components. */
+
+    /** The list's dark well. */
+    private static final class ListWell extends UiContainer {
+        private final ScrollView view;
+
+        ListWell(ScrollView view) {
+            this.view = view;
+            add(view);
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return UiSize.ZERO;
+        }
+
+        @Override
+        protected void layoutChildren(Font font, UiTheme theme) {
+            Bounds b = bounds();
+            view.layout(font, theme, new Bounds(b.x() + 2, b.y() + 2, b.width() - 4, b.height() - 4));
+        }
+
+        @Override
+        public void render(UiContext context) {
+            UiPaint.rect(context, bounds(), TransmitterUi.WELL);
+            super.render(context);
+        }
+    }
+
+    /**
+     * One control: its name (a handle to drag onto another row), its key, its frequency pair, the toggle for buttons
+     * and the clear button. Laid out by hand at fixed widths.
+     */
+    private final class BindingRow extends UiContainer {
+        private static final int NAME_W = 60;
+        private static final int KEY_W = 42;
+
+        private final ControlLayout.Slot slot;
+        private final KeyBox key;
+        private final RedstoneLinkFrequencySlots frequency = new RedstoneLinkFrequencySlots();
+        @Nullable
+        private final ToggleChip toggle;
+
+        BindingRow(ControlLayout.Slot slot) {
+            this.slot = slot;
+            add(new NameHandle(slot));
+            key = add(new KeyBox(slot));
+            frequency.setOnFrequencyChanged(this::frequencyChanged);
+            add(frequency);
+            toggle = slot.kind() == ControlLayout.SlotKind.BUTTON ? add(new ToggleChip(slot)) : null;
+            add(new ClearChip(slot));
+            setPreferredSize(null, ROW_H);
+        }
+
+        void refresh() {
+            FrequencyPair pair = bindings.pair(layout, slot);
+            frequency.setFrequency(pair.first(), pair.second());
+        }
+
+        private void frequencyChanged(ItemStack first, ItemStack second) {
+            if (syncing) {
+                return;
             }
-            AxisBinding axis = bindings().axis(layout(), selectedAxis);
-            AxisSource source = axis.source();
-            Travel travel = axis.travel();
-            int sensitivity = axis.sensitivity();
-            int deadZone = axis.deadZone();
-            boolean spring = axis.springBack();
-            int delay = axis.springDelayMs();
-            switch (row) {
-                case 0 -> source = stepSource(source, step);
-                case 1 -> travel = Travel.values()[Math.floorMod(travel.ordinal() + step, Travel.values().length)];
-                case 2 -> sensitivity = Mth.clamp(sensitivity + step, AxisDriver.MIN_SENSITIVITY, AxisDriver.MAX_SENSITIVITY);
-                case 3 -> deadZone = Mth.clamp(deadZone + step, 0, AxisDriver.MAX_DEAD_ZONE);
-                case 4 -> spring = !spring;
-                default -> delay = Mth.clamp(delay + step * 100, 0, AxisDriver.MAX_SPRING_DELAY_MS);
+            FrequencyPair pair = bindings.pair(layout, slot);
+            if (!ItemStack.isSameItemSameComponents(pair.first(), first)) {
+                send(new ConfigPayloads.SetFrequency(session, slot.ref(), 0, first));
             }
-            send(new ConfigPayloads.SetAxis(menu.containerId, selectedAxis, source.kind().ordinal(), source.gamepadAxis(),
-                    travel.ordinal(), sensitivity, deadZone, spring, delay));
+            if (!ItemStack.isSameItemSameComponents(pair.second(), second)) {
+                send(new ConfigPayloads.SetFrequency(session, slot.ref(), 1, second));
+            }
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return new UiSize(LIST_W - 8, ROW_H).constrain(maxWidth, maxHeight);
+        }
+
+        @Override
+        protected void layoutChildren(Font font, UiTheme theme) {
+            Bounds b = bounds();
+            int x = b.x();
+            int y = b.y();
+            List<UiComponent> children = children();
+            children.get(0).layout(font, theme, new Bounds(x, y, NAME_W, ROW_H - 1));
+            x += NAME_W + 2;
+            key.layout(font, theme, new Bounds(x, y + 3, KEY_W, 13));
+            x += KEY_W + 4;
+            frequency.layout(font, theme, new Bounds(x, y + 1, 18 * 2 + 2, 18));
+            x += 18 * 2 + 2 + 4;
+            if (toggle != null) {
+                toggle.layout(font, theme, new Bounds(x, y + 5, 10, 10));
+            }
+            x += 14;
+            children.get(children.size() - 1).layout(font, theme, new Bounds(x, y + 5, 10, 10));
+        }
+
+        @Override
+        public void render(UiContext context) {
+            boolean hover = bounds().contains(context.mouseX(), context.mouseY());
+            if (hover) {
+                hovered = slot;
+            }
+            boolean selected = slot.isAxis() && slot.id().equals(selectedAxis);
+            UiPaint.rect(context, bounds(), hover || selected ? TransmitterUi.ROW_HOVER : TransmitterUi.ROW);
+            if (selected) {
+                UiPaint.rect(context, new Bounds(bounds().x(), bounds().y(), 1, bounds().height()), TransmitterUi.COPPER);
+            }
+            super.render(context);
+        }
+    }
+
+    /** A row's name; press and drag it onto another row to swap their pairs; on an axis it selects the axis. */
+    private final class NameHandle extends UiComponent {
+        private final ControlLayout.Slot slot;
+
+        NameHandle(ControlLayout.Slot slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return UiSize.ZERO;
+        }
+
+        @Override
+        public void render(UiContext context) {
+            boolean live = livePress(slot) > 0.5F;
+            boolean target = dragging != null && bounds().contains(context.mouseX(), context.mouseY());
+            String shown = context.font().plainSubstrByWidth(TransmitterUi.slotName(slot).getString(), bounds().width() - 6);
+            context.graphics().drawString(context.font(), shown, bounds().x() + 4, bounds().y() + 6,
+                    live ? TransmitterUi.RED : target ? TransmitterUi.COPPER : TransmitterUi.TEXT, false);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button != 0) {
+                return false;
+            }
+            if (slot.isAxis() && !slot.id().equals(selectedAxis)) {
+                selectedAxis = slot.id();
+                syncing = true;
+                try {
+                    refreshSettings();
+                } finally {
+                    syncing = false;
+                }
+            }
+            dragging = slot.ref();
+            return true;
+        }
+
+        @Override
+        public boolean mouseReleased(double mouseX, double mouseY, int button) {
+            return true;
+        }
+
+        @Override
+        public Tooltip tooltipAt(double mouseX, double mouseY) {
+            return Tooltip.of(TransmitterUi.slotName(slot),
+                    Component.translatable("gui.create_rc.transmitter.row.hint").withColor(TransmitterUi.MUTED));
+        }
+    }
+
+    /** The key of a slot; click it, then press a key or a mouse button. */
+    private final class KeyBox extends UiComponent {
+        private final ControlLayout.Slot slot;
+
+        KeyBox(ControlLayout.Slot slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return UiSize.ZERO;
+        }
+
+        @Override
+        public void render(UiContext context) {
+            Bounds b = bounds();
+            boolean capture = slot.ref().equals(capturing);
+            boolean hover = b.contains(context.mouseX(), context.mouseY());
+            UiPaint.rect(context, b, capture ? TransmitterUi.AMBER : hover ? TransmitterUi.EDGE_LIGHT : TransmitterUi.EDGE);
+            UiPaint.rect(context, new Bounds(b.x() + 1, b.y() + 1, b.width() - 2, b.height() - 2), TransmitterUi.WELL);
+            KeyRef key = bindings.key(layout, slot);
+            Component text = capture ? Component.literal(Util.getMillis() / 300 % 2 == 0 ? "> _ <" : ">   <")
+                    : TransmitterUi.keyName(key);
+            String shown = context.font().plainSubstrByWidth(text.getString(), b.width() - 4);
+            context.graphics().drawString(context.font(), shown, b.x() + (b.width() - context.font().width(shown)) / 2,
+                    b.y() + 3, capture ? TransmitterUi.AMBER : key == null || key.isNone() ? 0xFF6A6460 : TransmitterUi.COBALT,
+                    false);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button != 0) {
+                return false;
+            }
+            capturing = slot.ref();
+            return true;
+        }
+
+        @Override
+        public Tooltip tooltipAt(double mouseX, double mouseY) {
+            return Tooltip.of(Component.translatable(slot.ref().equals(capturing)
+                    ? "gui.create_rc.transmitter.press_key" : "gui.create_rc.transmitter.key.hint"));
+        }
+    }
+
+    /** The small T that makes a button a toggle. */
+    private final class ToggleChip extends UiComponent {
+        private final ControlLayout.Slot slot;
+
+        ToggleChip(ControlLayout.Slot slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return UiSize.ZERO;
+        }
+
+        @Override
+        public void render(UiContext context) {
+            boolean on = bindings.button(layout, slot.id()).toggle();
+            Bounds b = bounds();
+            UiPaint.rect(context, b, on ? TransmitterUi.COPPER : TransmitterUi.EDGE);
+            context.graphics().drawString(context.font(), "T", b.x() + 2, b.y() + 1,
+                    on ? TransmitterUi.WELL : TransmitterUi.MUTED, false);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button != 0) {
+                return false;
+            }
+            send(new ConfigPayloads.ToggleButton(session, slot.ref()));
             playClick();
             return true;
         }
-        return false;
-    }
 
-    /** Keys, mouse x, mouse y, then each gamepad axis, round. */
-    private static AxisSource stepSource(AxisSource source, int step) {
-        int count = 3 + AxisSource.GAMEPAD_AXES;
-        int index = switch (source.kind()) {
-            case KEYS -> 0;
-            case MOUSE_X -> 1;
-            case MOUSE_Y -> 2;
-            case GAMEPAD_AXIS -> 3 + source.gamepadAxis();
-        };
-        int next = Math.floorMod(index + step, count);
-        return next < 3 ? AxisSource.of(next, 0) : AxisSource.of(AxisSource.Kind.GAMEPAD_AXIS.ordinal(), next - 3);
-    }
-
-    @Nullable
-    private ControlLayout.Slot rowAt(int mx, int my) {
-        int x0 = leftPos + LIST_X;
-        int y0 = topPos + LIST_Y;
-        if (mx < x0 || mx >= x0 + LIST_W || my < y0 || my >= topPos + LIST_BOTTOM) {
-            return null;
+        @Override
+        public Tooltip tooltipAt(double mouseX, double mouseY) {
+            return Tooltip.of(Component.translatable("gui.create_rc.transmitter.toggle.hint"));
         }
-        int index = scroll + (my - y0) / ROW_H;
-        List<ControlLayout.Slot> rows = rows();
-        return index >= 0 && index < rows.size() ? rows.get(index) : null;
     }
 
-    @Nullable
-    private ControlLayout.Slot keyBoxAt(int mx, int my) {
-        ControlLayout.Slot slot = rowAt(mx, my);
-        int rx = mx - (leftPos + LIST_X);
-        return slot != null && rx >= KEY_X && rx < KEY_X + KEY_W ? slot : null;
+    /** The x that clears a row. */
+    private final class ClearChip extends UiComponent {
+        private final ControlLayout.Slot slot;
+
+        ClearChip(ControlLayout.Slot slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return UiSize.ZERO;
+        }
+
+        @Override
+        public void render(UiContext context) {
+            Bounds b = bounds();
+            boolean hover = b.contains(context.mouseX(), context.mouseY());
+            context.graphics().drawString(context.font(), "x", b.x() + 2, b.y() + 1,
+                    hover ? TransmitterUi.RED : TransmitterUi.EDGE_LIGHT, false);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button != 0) {
+                return false;
+            }
+            send(new ConfigPayloads.Clear(session, slot.ref()));
+            playClick();
+            return true;
+        }
+
+        @Override
+        public Tooltip tooltipAt(double mouseX, double mouseY) {
+            return Tooltip.of(Component.translatable("gui.create_rc.transmitter.clear.hint"));
+        }
     }
 
-    private static boolean inside(int mx, int my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
+    /** The transmitter turning slowly, the control under the mouse pressed and lit. */
+    private final class ModelView extends UiComponent {
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return UiSize.ZERO;
+        }
 
-    private void playClick() {
-        if (minecraft != null) {
-            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1F));
+        @Override
+        public void render(UiContext context) {
+            UiPaint.rect(context, bounds(), TransmitterUi.WELL);
+            ControlLayout.Slot shown = hovered;
+            float[] sticks = new float[4];
+            if (shown != null && shown.isAxis()) {
+                float sign = shown.kind() == ControlLayout.SlotKind.AXIS_POSITIVE ? 1F : -1F;
+                int index = switch (shown.id()) {
+                    case "left_x" -> 0;
+                    case "left_y" -> 1;
+                    case "right_x" -> 2;
+                    case "right_y" -> 3;
+                    default -> -1;
+                };
+                if (index >= 0) {
+                    sticks[index] = sign;
+                }
+            }
+            String highlighted = shown == null ? null : shown.id();
+            TransmitterControls.Pose pose = new TransmitterControls.Pose() {
+                @Override
+                public float press(String input) {
+                    return input.equals(highlighted) ? 1F : 0F;
+                }
+
+                @Override
+                public boolean keypad(int key) {
+                    return ControlLayout.keypadId(key).equals(highlighted);
+                }
+
+                @Override
+                public int bars() {
+                    return 4;
+                }
+            };
+            float keypad = tier.shape().hasKeypad() && tab == Tab.KEYPAD ? 1F : 0F;
+            TransmitterMotion.Frame frame = new TransmitterMotion.Frame(1F, 0F, 0F, 0F, 0F, 0F, keypad, 1F, 1F, 1F, 1F,
+                    0F, 0F, 0F, 0F, 0F, 1F, 0F);
+            float scale = keypad > 0F ? 30F : 46F;
+            GuiGraphics graphics = context.graphics();
+            graphics.enableScissor(bounds().x(), bounds().y(), bounds().right(), bounds().bottom());
+            PoseStack matrices = graphics.pose();
+            matrices.pushPose();
+            matrices.translate(bounds().centerX(), bounds().centerY() + 6F, 150F);
+            matrices.scale(scale, -scale, scale);
+            matrices.mulPose(Axis.XP.rotationDegrees(50F));
+            matrices.mulPose(Axis.YP.rotationDegrees((float) Math.sin(Util.getMillis() / 1800.0) * 18F));
+            Lighting.setupFor3DItems();
+            TransmitterRenderer.draw(matrices, graphics.bufferSource(), LightTexture.FULL_BRIGHT, tier, true,
+                    new TransmitterRig.Placement(0F, 0F, 0F, 0F, 0F, 0F), 1F, 1F, frame, sticks, pose);
+            graphics.flush();
+            matrices.popPose();
+            Lighting.setupForFlatItems();
+            graphics.disableScissor();
         }
     }
 }

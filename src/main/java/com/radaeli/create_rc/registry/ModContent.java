@@ -13,7 +13,6 @@ import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
-import com.radaeli.create_rc.transmitter.menu.TransmitterConfigMenu;
 import com.radaeli.create_rc.transmitter.upgrade.TransmitterUpgradeRecipe;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -104,10 +103,6 @@ public final class ModContent {
     /** The menu of an RCU's upgrade slots; the extra data is the block position. */
     public static final DeferredHolder<MenuType<?>, MenuType<RcuUpgradesMenu>> RCU_UPGRADES_MENU =
             MENUS.register("rcu_upgrades", () -> IMenuTypeExtension.create(RcuUpgradesMenu::new));
-
-    /** The menu that configures one transmitter; the extra data says where the player carries it. */
-    public static final DeferredHolder<MenuType<?>, MenuType<TransmitterConfigMenu>> TRANSMITTER_CONFIG_MENU =
-            MENUS.register("transmitter_config", () -> IMenuTypeExtension.create(TransmitterConfigMenu::new));
 
     public static final DeferredItem<AntennaItem> COPPER_ANTENNA = antenna(AntennaTier.COPPER);
     public static final DeferredItem<AntennaItem> BRASS_ANTENNA = antenna(AntennaTier.BRASS);

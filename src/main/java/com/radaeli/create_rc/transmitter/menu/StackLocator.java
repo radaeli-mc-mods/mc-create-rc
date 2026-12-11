@@ -8,9 +8,9 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Where the transmitter a menu is about is carried. The menu keeps the place, not the stack: both sides look the stack
- * up in the player's own inventory every time, so what the player sees is the stack the server edits, and a menu whose
- * transmitter has left that place closes ({@link TransmitterConfigMenu#stillValid}).
+ * Where the transmitter a configuration session is about is carried. The session keeps the place, not the stack: the
+ * server looks the stack up on the player every time and edits it there, and a session whose transmitter has left that
+ * place ends ({@code TransmitterConfigService#stackOf}).
  */
 public enum StackLocator {
     MAIN_HAND,
