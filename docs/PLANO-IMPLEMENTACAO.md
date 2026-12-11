@@ -322,13 +322,13 @@ A sequência definitiva deve ser revista ao encerrar a fase 0. Especialmente o s
 
 **Objetivo:** completar a progressão do controle e a representação visual de todos os tiers.
 
-**Estado:** não iniciada.
+**Estado:** implementada — aguardando validação em jogo. Relatório em [VALIDACAO-FASE-12.md](VALIDACAO-FASE-12.md). Receitas de subida, importação maior que o tier e entrada do keypad têm testes; os desenhos do HUD e a telinha de sinal só compilam e ainda não foram vistos no jogo.
 
 ### Tarefas
 
-- [ ] Tiers intermediário (16 botões, 2 sticks e 2 gatilhos) e avançado (22 botões no corpo e keypad retrátil de 40 teclas), com subida de tier que preserva os bindings.
-- [ ] Desenhos do intermediário e do avançado no HUD do FPV, incluindo o keypad deslizando quando usado.
-- [ ] Telinha de sinal no controle.
+- [x] Tiers intermediário (16 botões, 2 sticks e 2 gatilhos) e avançado (22 botões no corpo e keypad retrátil de 40 teclas), com subida de tier que preserva os bindings. *(Receitas `create_rc:transmitter_upgrade` que herdam o transmissor da grade; o visual dos modelos e da animação do keypad é do lado visual.)*
+- [x] Desenhos do intermediário e do avançado no HUD do FPV, incluindo o keypad deslizando quando usado. *(`TransmitterHud` desenha o modelo de cada tier; o keypad do T3 abre no HUD enquanto suas teclas são usadas.)*
+- [x] Telinha de sinal no controle. *(As 4 barras da tampa seguem as barras da antena do FPV do jogador local.)*
 
 **Verificação:** GameTests de subida de tier e de importação maior que o tier; Tweaked inteiro no intermediário e Typewriter grande no avançado.
 

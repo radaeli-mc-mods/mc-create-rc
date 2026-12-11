@@ -14,11 +14,13 @@ import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
 import com.radaeli.create_rc.transmitter.menu.TransmitterConfigMenu;
+import com.radaeli.create_rc.transmitter.upgrade.TransmitterUpgradeRecipe;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -39,6 +41,8 @@ public final class ModContent {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
 
@@ -124,6 +128,11 @@ public final class ModContent {
             .persistent(TransmitterBindings.CODEC)
             .networkSynchronized(TransmitterBindings.STREAM_CODEC));
 
+    /** The shaped recipe that upgrades a transmitter to the next tier and keeps its bindings and pairing (C5). */
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<TransmitterUpgradeRecipe>>
+            TRANSMITTER_UPGRADE_SERIALIZER = RECIPE_SERIALIZERS.register("transmitter_upgrade",
+            TransmitterUpgradeRecipe.Serializer::new);
+
     private ModContent() {
     }
 
@@ -137,5 +146,6 @@ public final class ModContent {
         ITEMS.register(modBus);
         BLOCK_ENTITY_TYPES.register(modBus);
         DATA_COMPONENTS.register(modBus);
+        RECIPE_SERIALIZERS.register(modBus);
     }
 }

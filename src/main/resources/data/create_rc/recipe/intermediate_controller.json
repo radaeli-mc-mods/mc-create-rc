@@ -1,0 +1,30 @@
+{
+  "type": "create_rc:transmitter_upgrade",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "minecraft:wooden_buttons"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "N": {
+      "item": "create:precision_mechanism"
+    },
+    "S": {
+      "item": "create:analog_lever"
+    },
+    "U": {
+      "item": "create_rc:basic_controller"
+    }
+  },
+  "pattern": [
+    "SUS",
+    "BNB",
+    "E E"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_rc:intermediate_controller"
+  }
+}

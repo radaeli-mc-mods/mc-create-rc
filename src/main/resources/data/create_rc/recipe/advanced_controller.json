@@ -1,0 +1,33 @@
+{
+  "type": "create_rc:transmitter_upgrade",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "c:plates/brass"
+    },
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "K": {
+      "tag": "minecraft:wooden_buttons"
+    },
+    "N": {
+      "item": "create:precision_mechanism"
+    },
+    "T": {
+      "item": "create:transmitter"
+    },
+    "U": {
+      "item": "create_rc:intermediate_controller"
+    }
+  },
+  "pattern": [
+    "BNB",
+    "KUK",
+    "ETE"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_rc:advanced_controller"
+  }
+}
