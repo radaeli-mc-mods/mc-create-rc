@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.transmitter.config;
 
+import com.radaeli.create_rc.transmitter.bindings.AxisBinding;
+import com.radaeli.create_rc.transmitter.bindings.ButtonBinding;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
 import com.radaeli.create_rc.transmitter.control.ControlLayout;
@@ -45,14 +47,91 @@ public final class TransmitterImport {
         if (origin == null) {
             return false;
         }
+        if (origin.kind() == ImportSources.Kind.TRANSMITTER) {
+            Outcome outcome = apply(transmitter, original);
+            if (outcome == null) {
+                return false;
+            }
+            report(player, session, outcome);
+            return true;
+        }
         report(player, session, apply(transmitter, origin));
         return true;
+    }
+
+    /**
+     * Imports what {@code original}, a transmitter of a lower tier, has set into {@code transmitter}: every command
+     * the original configured (a pair, a key of its own, a toggle, an axis with anything set) goes to the place it has
+     * on the higher tier ({@link ControlLayout#upgradeMap}, the same places an upgrade keeps it in), with the settings
+     * it had. What the original left as it came changes nothing; a key the original did not choose leaves the key the
+     * target's slot has. The stack is changed in place, the original is only read. Returns {@code null} when
+     * {@code original} is not a transmitter of a lower tier than {@code transmitter}.
+     */
+    public static Outcome apply(ItemStack transmitter, ItemStack original) {
+        TransmitterTier to = TransmitterBindings.tierOf(transmitter);
+        TransmitterTier from = TransmitterBindings.tierOf(original);
+        if (to == null || from == null || from.ordinal() >= to.ordinal()) {
+            return null;
+        }
+        ControlLayout source = ControlLayout.of(from);
+        ControlLayout layout = ControlLayout.of(to);
+        TransmitterBindings set = TransmitterBindings.of(original);
+        TransmitterBindings carried = set.upgraded(from, to);
+        TransmitterBindings result = TransmitterBindings.of(transmitter);
+        Set<KeyRef> claimed = new HashSet<>();
+        Set<String> chosen = new HashSet<>();
+        int imported = 0;
+        for (ControlLayout.Button button : source.buttons()) {
+            ButtonBinding stored = set.buttons().get(button.id());
+            String id = ControlLayout.upgradedButton(from, to, button.id());
+            if (stored == null || id == null) {
+                continue;
+            }
+            ButtonBinding next = carried.button(layout, id);
+            boolean own = !stored.key().equals(button.defaultKey());
+            KeyRef key = own ? next.key() : result.button(layout, id).key();
+            if (own) {
+                claimed.add(key);
+                chosen.add(id);
+            }
+            result = result.withButton(layout, id, new ButtonBinding(next.frequencies(), key, next.toggle()));
+            imported++;
+        }
+        for (ControlLayout.Axis axis : source.axes()) {
+            AxisBinding stored = set.axes().get(axis.id());
+            String id = ControlLayout.upgradedAxis(from, to, axis.id());
+            if (stored == null || id == null) {
+                continue;
+            }
+            AxisBinding next = carried.axis(layout, id);
+            AxisBinding current = result.axis(layout, id);
+            boolean ownNegative = !stored.negativeKey().equals(axis.defaultNegative());
+            boolean ownPositive = !stored.positiveKey().equals(axis.defaultPositive());
+            KeyRef negative = ownNegative ? next.negativeKey() : current.negativeKey();
+            KeyRef positive = ownPositive ? next.positiveKey() : current.positiveKey();
+            if (ownNegative) {
+                claimed.add(negative);
+                chosen.add(id + "-");
+            }
+            if (ownPositive) {
+                claimed.add(positive);
+                chosen.add(id + "+");
+            }
+            result = result.withAxis(layout, id, new AxisBinding(next.positive(), next.negative(), next.source(),
+                    negative, positive, next.travel(), next.sensitivity(), next.deadZone(), next.springBack(),
+                    next.springDelayMs()));
+            imported++;
+        }
+        result = result.dropDefaultKeys(layout, claimed, chosen);
+        TransmitterBindings.store(transmitter, result);
+        return new Outcome(ImportSources.Kind.TRANSMITTER, imported, List.of());
     }
 
     /** Applies {@code origin} to the transmitter's bindings. The stack is changed in place. */
     public static Outcome apply(ItemStack transmitter, ImportSources.Origin origin) {
         TransmitterTier tier = TransmitterBindings.tierOf(transmitter);
-        if (tier == null) {
+        if (tier == null || origin.kind() == ImportSources.Kind.TRANSMITTER) {
+            // A transmitter is imported from its own bindings: apply(ItemStack, ItemStack).
             return new Outcome(origin.kind(), 0, List.of());
         }
         ControlLayout layout = ControlLayout.of(tier);
@@ -61,6 +140,7 @@ public final class TransmitterImport {
         ImportMapper.Result result = switch (origin.kind()) {
             case LINKED -> ImportMapper.linked(layout, index -> !origin.pairAt(index).isEmpty());
             case TWEAKED -> ImportMapper.tweaked(layout, index -> !origin.pairAt(index).isEmpty());
+            case TRANSMITTER -> throw new IllegalStateException("handled above");
             case TYPEWRITER -> {
                 List<ImportSources.Source> keyed = origin.sources().stream()
                         .filter(source -> !source.pair().isEmpty()).toList();
@@ -106,6 +186,7 @@ public final class TransmitterImport {
             case TWEAKED -> index < ImportMapper.TWEAKED_BUTTONS ? "tweaked.button." + index
                     : "tweaked.axis." + (index - ImportMapper.TWEAKED_BUTTONS);
             case TYPEWRITER -> "typewriter";
+            case TRANSMITTER -> "transmitter";
         };
     }
 

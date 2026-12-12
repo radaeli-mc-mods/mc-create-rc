@@ -366,7 +366,7 @@
   "gui.create_rc.transmitter.discover": "Discover",
   "gui.create_rc.transmitter.discover.hint": "Fills free buttons with the frequencies of the Redstone Link receivers on the bound vehicle.",
   "gui.create_rc.transmitter.import": "Import",
-  "gui.create_rc.transmitter.import.not_importable": "Only a Linked Controller, a Tweaked Controller or a Linked Typewriter can be imported",
+  "gui.create_rc.transmitter.import.not_importable": "Only a Linked Controller, a Tweaked Controller, a Linked Typewriter or a transmitter of a lower tier can be imported",
   "gui.create_rc.transmitter.import.not_carried": "The controller to import must be in your inventory",
   "gui.create_rc.transmitter.last_report": "Last: %s",
   "gui.create_rc.transmitter.pair_empty": "nothing",
@@ -382,7 +382,7 @@
   "gui.create_rc.transmitter.learn.same": "%s already sends this link",
   "gui.create_rc.transmitter.learn.replace": "%s sends %s: it will be replaced",
   "gui.create_rc.transmitter.learn.hint": "Click the control that should send this frequency. Esc cancels.",
-  "gui.create_rc.transmitter.import.hint": "Drop a Linked Controller, a Tweaked Controller or a Linked Typewriter from your inventory here to copy its commands. The original is not changed.",
+  "gui.create_rc.transmitter.import.hint": "Drop a Linked Controller, a Tweaked Controller, a Linked Typewriter or a transmitter of a lower tier from your inventory here to copy its commands. The original is not changed.",
   "gui.create_rc.transmitter.tab.buttons": "Buttons",
   "gui.create_rc.transmitter.tab.keypad": "Keypad",
   "gui.create_rc.transmitter.tab.axes": "Axes",
@@ -423,5 +423,7 @@
   "upgrade.create_rc.antenna.native": "Only Create's native link range, %s blocks",
   "upgrade.create_rc.antenna.empty_hint": "Install an antenna to reach further through FPV",
   "upgrade.create_rc.antenna.applies": "Extends the FPV view and piloting through FPV",
-  "upgrade.create_rc.antenna.unlimited.crosses": "Unlimited · interdimensional"
+  "upgrade.create_rc.antenna.unlimited.crosses": "Unlimited · interdimensional",
+  "subtitles.create_rc.transmitter_connect": "Transmitter links",
+  "subtitles.create_rc.transmitter_disconnect": "Transmitter unlinks"
 }

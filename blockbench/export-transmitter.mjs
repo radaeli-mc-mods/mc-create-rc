@@ -12,7 +12,7 @@
 //                                                    (ANTENNA_SHIFT); the renderer moves them back.
 //   models/item/<id>/btn_*.json, trig_*.json          each control of the body on its own (also _bound), so the
 //                                                    renderer presses and lights it; the body model leaves them out
-//   models/item/<id>.json                            the inventory model: every group, each telescopic antenna
+//   models/item/<id>/full.json                       the whole model: every group, each telescopic antenna
 //                                                    (ant_section_* or ant_<side>_section_*) retracted, each section
 //                                                    showing 1 unit (DESIGN-CONTROLE T2), and each keypad half
 //                                                    (keypad_left, keypad_right, modelled open) folded under the body
@@ -164,6 +164,7 @@ const inventory = {
   elements: groups.flatMap(g => g.elements.map(e => retracted(e, g))),
   display: bb.display || {},
 };
-write(`models/item/${id}.json`, json(inventory));
+// The detailed model; models/item/<id>.json, written by transmitter-icons.mjs, shows it outside the GUI.
+write(`models/item/${id}/full.json`, json(inventory));
 
 console.log(`Exported ${id}: ${controls.length} controls, ${groups.length} groups (${groups.map(g => `${g.name}:${g.elements.length}`).join(', ')}), ${bb.elements.length} cubes.`);

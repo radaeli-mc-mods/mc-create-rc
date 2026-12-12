@@ -1,16 +1,18 @@
 package com.radaeli.create_rc.client.transmitter;
 
+import com.radaeli.create_rc.transmitter.SchematicOutline;
 import com.radaeli.create_rc.transmitter.TransmitterSchematic;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
  * Draws a {@link TransmitterSchematic} flat on the screen, one model pixel to {@code scale} GUI pixels, and finds the
  * slot under the pointer. What each control shows comes from a {@link Look}: lit in redstone red while held, a cobalt
- * mark when it has a frequency pair, a copper rim under the pointer. The choosing screen draws it with the bindings; the
- * FPV HUD can draw it with the live input. Client only.
+ * mark when it has a frequency pair, a copper rim under the pointer. The choosing screen draws it with the bindings
+ * ({@link #draw}); the FPV HUD draws it as line art with the live input ({@link #drawOutline}). Client only.
  */
 public final class SchematicPainter {
     /** How each control looks this frame. */
@@ -51,34 +53,38 @@ public final class SchematicPainter {
 
     /** The scale that fits the tier's drawing in {@code maxWidth} GUI pixels, even so half pixels land on whole ones. */
     public static int fitScale(TransmitterTier tier, int maxWidth) {
-        float width = TransmitterSchematic.of(tier).bounds().width();
+        float width = TransmitterSchematic.of(tier).boundsWithoutMasts().width();
         int scale = (int) Math.floor(maxWidth / width);
         scale -= scale % 2;
         return Math.max(2, Math.min(14, scale));
     }
 
     public static int width(TransmitterSchematic schematic, int scale) {
-        return Math.round(schematic.bounds().width() * scale);
+        return Math.round(schematic.boundsWithoutMasts().width() * scale);
     }
 
     public static int height(TransmitterSchematic schematic, int scale) {
-        return Math.round(schematic.bounds().height() * scale);
+        return Math.round(schematic.boundsWithoutMasts().height() * scale);
     }
 
     /** The slot at GUI point ({@code mouseX}, {@code mouseY}) of a drawing whose top left corner is at ({@code left}, {@code top}). */
     public static Optional<String> slotAt(TransmitterSchematic schematic, int left, int top, int scale, double mouseX,
                                           double mouseY) {
-        TransmitterSchematic.Rect bounds = schematic.bounds();
+        TransmitterSchematic.Rect bounds = schematic.boundsWithoutMasts();
         float x = (float) ((mouseX - left) / scale) + bounds.x1();
         float z = (float) ((mouseY - top) / scale) + bounds.z1();
         return schematic.slotAt(x, z);
     }
 
     public static void draw(GuiGraphics graphics, TransmitterSchematic schematic, int left, int top, int scale, Look look) {
-        TransmitterSchematic.Rect bounds = schematic.bounds();
+        TransmitterSchematic.Rect bounds = schematic.boundsWithoutMasts();
         for (TransmitterSchematic.Part part : schematic.parts()) {
             int[] box = box(part.rect(), bounds, left, top, scale);
             switch (part.kind()) {
+                case MAST -> {
+                    // Only the line art of the HUD draws the stowed masts.
+                }
+                case PAD -> fill(graphics, box, KEY);
                 case ANTENNA -> {
                     int color = schematic.tier() == TransmitterTier.BASIC ? CHEEK : METAL;
                     fill(graphics, box, OUTLINE);
@@ -111,6 +117,57 @@ public final class SchematicPainter {
         for (TransmitterSchematic.Zone zone : schematic.zones()) {
             drawZone(graphics, zone, box(zone.rect(), bounds, left, top, scale), scale, look);
         }
+    }
+
+    /** Sub-pixels of a line: the drawing is made at twice the pixels it takes on the screen. */
+    private static final int LINE = 2;
+    private static final int LINE_COLOR = 0xFFFFFFFF;
+    private static final int LINE_LIT = 0xFF4DFF7A;
+    private static final int LINE_SHADOW = 0xA0000000;
+    /** Room around the drawing for the lines on its edge and the shadow, in sub-pixels. */
+    private static final int OUTLINE_MARGIN = LINE * 2;
+
+    /** The outline drawing's width in GUI pixels: its bounds at {@code scale} sub-pixels per model pixel, halved. */
+    public static int outlineWidth(TransmitterSchematic schematic, int scale) {
+        return (Math.round(schematic.bounds().width() * scale) + OUTLINE_MARGIN * 2 + 1) / 2;
+    }
+
+    public static int outlineHeight(TransmitterSchematic schematic, int scale) {
+        return (Math.round(schematic.bounds().height() * scale) + OUTLINE_MARGIN * 2 + 1) / 2;
+    }
+
+    /**
+     * Draws the schematic as line art for the FPV HUD: white outlines and nothing else, a control's turning green
+     * (the highlight) while {@code look} has it held, over a dark offset copy so the lines read on any view. The
+     * drawing is made at twice the pixels of the screen, {@code scale} of them to a model pixel, so a line is one GUI
+     * pixel and a model pixel is {@code scale / 2} of them: a scale of 7 is 3.5 GUI pixels to a model pixel.
+     */
+    public static void drawOutline(GuiGraphics graphics, TransmitterSchematic schematic, int left, int top, int scale,
+                                   Look look) {
+        TransmitterSchematic.Rect bounds = schematic.bounds();
+        graphics.pose().pushPose();
+        graphics.pose().translate(left, top, 0F);
+        graphics.pose().scale(0.5F, 0.5F, 1F);
+        List<SchematicOutline.Stroke> strokes = SchematicOutline.of(schematic);
+        for (int pass = 0; pass < 3; pass++) {
+            for (SchematicOutline.Stroke stroke : strokes) {
+                boolean lit = stroke.slotRef() != null && look.lit(stroke.slotRef()) > 0.5F;
+                if (!lit && !stroke.idle()) {
+                    continue;
+                }
+                // Pass 0 is the shadow of every line shown, pass 1 the white ones, pass 2 the lit ones.
+                if ((pass == 1 && lit) || (pass == 2 && !lit)) {
+                    continue;
+                }
+                int offset = pass == 0 ? LINE : 0;
+                int color = pass == 0 ? LINE_SHADOW : pass == 1 ? LINE_COLOR : LINE_LIT;
+                for (SchematicOutline.Seg seg : stroke.segments()) {
+                    SchematicOutline.raster(seg, bounds, OUTLINE_MARGIN, scale, LINE, (x1, y1, x2, y2) ->
+                            graphics.fill(x1 + offset, y1 + offset, x2 + offset, y2 + offset, color));
+                }
+            }
+        }
+        graphics.pose().popPose();
     }
 
     private static void drawZone(GuiGraphics graphics, TransmitterSchematic.Zone zone, int[] box, int scale, Look look) {

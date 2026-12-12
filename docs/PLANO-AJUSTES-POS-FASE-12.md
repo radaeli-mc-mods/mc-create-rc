@@ -1,7 +1,7 @@
 # Plano de ajustes pós-fase 12 — Create: RC
 
 **Data:** 2026-12-11
-**Status:** A1, A2 e A3 implementadas, aguardando validação em jogo ([VALIDACAO-AJUSTE-A1.md](VALIDACAO-AJUSTE-A1.md), [VALIDACAO-AJUSTE-A2.md](VALIDACAO-AJUSTE-A2.md), [VALIDACAO-AJUSTE-A3.md](VALIDACAO-AJUSTE-A3.md)). A4 e A5 não começaram. Decisões D1 a D5 fechadas (ver o fim do documento).
+**Status:** A1 a A4 implementadas, aguardando validação em jogo ([VALIDACAO-AJUSTE-A1.md](VALIDACAO-AJUSTE-A1.md), [VALIDACAO-AJUSTE-A2.md](VALIDACAO-AJUSTE-A2.md), [VALIDACAO-AJUSTE-A3.md](VALIDACAO-AJUSTE-A3.md), [VALIDACAO-AJUSTE-A4.md](VALIDACAO-AJUSTE-A4.md)). A5 não começou. Decisões D1 a D5 fechadas (ver o fim do documento).
 **Origem:** 11 pontos levantados em teste em jogo após as fases 10 a 12, mais as recomendações de carregamento da análise "Sublevel chunk loading and simulation distance"
 **Relação com o plano principal:** estas fases (A1 a A5) entram antes de profiling (13) e release (14) do [plano de implementação](PLANO-IMPLEMENTACAO.md). Cada uma fecha com o seu `docs/VALIDACAO-AJUSTE-A<N>.md`.
 
@@ -133,7 +133,7 @@ Os ícones planos da tarefa 1 servem de base para os indicadores da tarefa 2; a 
    - Conferir goggles e antenas pelo mesmo critério; redesenhar só se tiverem o mesmo problema.
 2. **Indicadores de equipamento à esquerda (item 8).**
    - Ficam na HUD do jogo (a HUD vanilla, visível andando normalmente), não na HUD do FPV.
-   - Camada de HUD no meio da borda esquerda (longe do chat, embaixo, e dos efeitos, no alto à direita), com um indicador para as goggles e outro para o transmitter, cada um com moldura no estilo da HUD e o ícone plano do item.
+   - Camada de HUD à direita da hotbar, na altura dos slots, lado a lado, com um indicador para as goggles e outro para o transmitter, cada um com moldura no estilo da HUD e o ícone plano do item.
    - Estados: vestido e não vinculado (apagado), vestido e vinculado, em uso (transmitter levantado / FPV ativo, destacado). Sem o item vestido, o indicador não aparece.
    - Some com F1, acompanha o recolhimento da HUD (`client/hud`) quando fizer sentido e não fica por cima da HUD do FPV.
 3. **HUD dos controles no FPV (item 10 e D5).**

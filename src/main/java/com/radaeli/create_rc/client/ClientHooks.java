@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.client;
 
 import com.radaeli.create_rc.client.fpv.FpvClient;
+import com.radaeli.create_rc.client.hud.EquipmentIndicators;
 import com.radaeli.create_rc.client.hud.RetractingHud;
 import com.radaeli.create_rc.client.rcu.RcuClient;
 import com.radaeli.create_rc.client.transmitter.TransmitterClient;
@@ -23,6 +24,7 @@ public final class ClientHooks {
         TransmitterClient.register(modBus);
         RcuClient.register(modBus);
         modBus.addListener(TransmitterHud::register);
+        modBus.addListener(EquipmentIndicators::register);
         RetractingHud.register();
     }
 }

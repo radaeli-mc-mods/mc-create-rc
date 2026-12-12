@@ -210,6 +210,70 @@ public final class TransmitterUpgradeTests {
         helper.succeed();
     }
 
+    /** A transmitter takes what a transmitter of a lower tier set, in the places an upgrade would put it, and no other. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_import_lower_tier")
+    public static void aTransmitterImportsWhatALowerTierSetAndRefusesTheRest(GameTestHelper helper) {
+        ControlLayout t1 = ControlLayout.of(TransmitterTier.BASIC);
+        ControlLayout t2 = ControlLayout.of(TransmitterTier.INTERMEDIATE);
+        ItemStack basic = new ItemStack(ModContent.BASIC_CONTROLLER.get());
+        TransmitterBindings bindings = TransmitterBindings.of(basic)
+                .withPair(t1, t1.slot("w").orElseThrow(), pair(Items.STICK, Items.IRON_INGOT))
+                .withPair(t1, t1.slot("q").orElseThrow(), pair(Items.GOLD_INGOT, Items.COPPER_INGOT))
+                .withKey(t1, t1.slot("q").orElseThrow(), KeyRef.key(GlfwKeys.F))
+                .withPair(t1, t1.slot("left_x+").orElseThrow(), pair(Items.DIAMOND, Items.EMERALD));
+        bindings = bindings.withButton(t1, "e", bindings.button(t1, "e").withToggle(true));
+        TransmitterBindings.store(basic, bindings);
+        ItemStack basicBefore = basic.copy();
+
+        // The T2 already has its own setup: a pair on the pad, and a key of its own on the face-up button.
+        ItemStack intermediate = new ItemStack(ModContent.INTERMEDIATE_CONTROLLER.get());
+        TransmitterBindings own = TransmitterBindings.of(intermediate)
+                .withPair(t2, t2.slot("dpad_up").orElseThrow(), pair(Items.REDSTONE, Items.LAPIS_LAZULI))
+                .withKey(t2, t2.slot("face_up").orElseThrow(), KeyRef.key(GlfwKeys.G));
+        TransmitterBindings.store(intermediate, own);
+
+        TransmitterImport.Outcome outcome = TransmitterImport.apply(intermediate, basic);
+        check(outcome != null && outcome.kind() == ImportSources.Kind.TRANSMITTER, "the import was not done: " + outcome);
+        check(outcome.imported() == 4, "expected 4 commands (W, Q, E and the stick), got " + outcome.imported());
+        check(outcome.leftOut().isEmpty(), "something was left out");
+        check(ItemStack.isSameItemSameComponents(basic, basicBefore), "the import changed the original");
+        check(pairOf(intermediate, "face_up").equals(pair(Items.STICK, Items.IRON_INGOT)), "W did not land on face up");
+        check(keyOf(intermediate, "face_up").equals(KeyRef.key(GlfwKeys.G)),
+                "a key the original did not choose replaced the one the target's slot had");
+        check(pairOf(intermediate, "m1").equals(pair(Items.GOLD_INGOT, Items.COPPER_INGOT)), "Q did not land on M1");
+        check(keyOf(intermediate, "m1").equals(KeyRef.key(GlfwKeys.F)), "the key chosen for Q was lost");
+        check(TransmitterBindings.of(intermediate).button(t2, "m2").toggle(), "the toggle of E was lost");
+        check(pairOf(intermediate, "left_x+").equals(pair(Items.DIAMOND, Items.EMERALD)), "the stick pair was lost");
+        check(pairOf(intermediate, "dpad_up").equals(pair(Items.REDSTONE, Items.LAPIS_LAZULI)),
+                "a slot the original did not set was changed");
+        long keyed = t2.slots().stream().filter(slot -> !keyOf(intermediate, slot.ref()).isNone()).count();
+        check(TransmitterBindings.of(intermediate).usedKeys(t2).size() == keyed, "a key is used by two slots");
+
+        // The T3 takes the same T1 straight, and a T2 as well.
+        ItemStack advanced = new ItemStack(ModContent.ADVANCED_CONTROLLER.get());
+        check(TransmitterImport.apply(advanced, basic).imported() == 4, "the T3 did not take the T1");
+        check(pairOf(advanced, "face_up").equals(pair(Items.STICK, Items.IRON_INGOT)), "the T1's W is not on the T3's face up");
+        check(TransmitterImport.apply(advanced, intermediate).imported() >= 5, "the T3 did not take the T2");
+        check(pairOf(advanced, "dpad_up").equals(pair(Items.REDSTONE, Items.LAPIS_LAZULI)), "the T2's pad is not on the T3");
+
+        // Never a transmitter of the same or a higher tier, nor an untouched one's way into the player's inventory.
+        check(TransmitterImport.apply(basic, intermediate) == null, "a T1 imported a T2");
+        check(TransmitterImport.apply(intermediate, advanced) == null, "a T2 imported a T3");
+        check(TransmitterImport.apply(intermediate, new ItemStack(ModContent.INTERMEDIATE_CONTROLLER.get())) == null,
+                "a T2 imported a T2");
+        check(ImportSources.isImportable(basic, TransmitterTier.INTERMEDIATE), "a T2 could not offer to import a T1");
+        check(ImportSources.isImportable(intermediate, TransmitterTier.ADVANCED), "a T3 could not offer to import a T2");
+        check(!ImportSources.isImportable(basic, TransmitterTier.BASIC), "a T1 offered to import a T1");
+        check(!ImportSources.isImportable(advanced, TransmitterTier.INTERMEDIATE), "a T2 offered to import a T3");
+        // An untouched transmitter imports nothing and leaves the target as it was.
+        ItemStack blank = new ItemStack(ModContent.INTERMEDIATE_CONTROLLER.get());
+        ItemStack blankBefore = blank.copy();
+        check(TransmitterImport.apply(blank, new ItemStack(ModContent.BASIC_CONTROLLER.get())).imported() == 0,
+                "an untouched T1 imported something");
+        check(ItemStack.isSameItemSameComponents(blank, blankBefore), "importing nothing changed the target");
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_import_big_tweaked")
     public static void aWholeTweakedControllerFitsTheT2AndTheT1ListsWhatDidNot(GameTestHelper helper) {
         if (!Integrations.tweaked()) {

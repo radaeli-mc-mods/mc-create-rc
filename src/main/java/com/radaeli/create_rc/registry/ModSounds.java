@@ -20,6 +20,12 @@ public final class ModSounds {
             register("fpv_engage");
     public static final DeferredHolder<SoundEvent, SoundEvent> CAMERA_SWITCH =
             register("camera_switch");
+    /** The transmitter raised into a pilot session with the FPV view on (A4.4). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRANSMITTER_CONNECT =
+            register("transmitter_connect");
+    /** The transmitter lowered out of its pilot session with the FPV view on. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> TRANSMITTER_DISCONNECT =
+            register("transmitter_disconnect");
 
     private ModSounds() {
     }

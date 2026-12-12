@@ -20,10 +20,18 @@ import java.util.Optional;
  * is the stick's click on the tiers that have one. The T3 keypad is drawn open, its two halves beside the body, each
  * key one texel. Every slot of a tier has exactly one zone (TransmitterSchematicTest), so the choosing screen can offer
  * them all and a HUD can light any of them. Pure: no Minecraft classes.
+ *
+ * <p>The FPV HUD draws the other controllers it pilots with the same parts: {@link #LINKED} (Create's Linked
+ * Controller, its six keys) and {@link #TWEAKED} (Create: Tweaked Controllers, a gamepad), whose zones are named
+ * after their own inputs and have no tier.
  */
 public final class TransmitterSchematic {
-    /** What a drawn part is, for its look; zones are always controls. */
-    public enum Kind { BODY, CHEEK, KEYPAD_PLATE, ANTENNA, STICK, KEY, SWITCH, TRIGGER, PADDLE, KEYPAD_KEY, STICK_ZONE }
+    /**
+     * What a drawn part is, for its look; zones are always controls. {@code MAST} is one stowed section of a
+     * telescopic antenna (1 unit long), {@code PAD} the hub of a directional pad (no control of its own) and
+     * {@code PAD_ARM} one of its four arms (a control).
+     */
+    public enum Kind { BODY, CHEEK, KEYPAD_PLATE, ANTENNA, MAST, STICK, PAD, KEY, PAD_ARM, SWITCH, TRIGGER, PADDLE, KEYPAD_KEY, STICK_ZONE }
 
     /** An axis-aligned area in model pixels, {@code x1 <= x2}, {@code z1 <= z2}. */
     public record Rect(float x1, float z1, float x2, float z2) {
@@ -71,29 +79,45 @@ public final class TransmitterSchematic {
 
     private static final Map<TransmitterTier, TransmitterSchematic> ALL = new EnumMap<>(TransmitterTier.class);
 
+    /** Create's Linked Controller: zones {@code up, down, left, right, jump, sneak}. */
+    public static final TransmitterSchematic LINKED = linked();
+    /**
+     * Create: Tweaked Controllers' gamepad: zones {@code button_0..14} (the GLFW gamepad buttons, as the mod numbers
+     * them) and {@code axis_0..9} (left +x, -x, +y, -y, right +x, -x, +y, -y, left trigger, right trigger).
+     */
+    public static final TransmitterSchematic TWEAKED = tweaked();
+
     private final TransmitterTier tier;
     private final List<Part> parts;
     private final List<Zone> zones;
     private final Rect bounds;
+    private final Rect boundsWithoutMasts;
 
     private TransmitterSchematic(TransmitterTier tier, List<Part> parts, List<Zone> zones) {
         this.tier = tier;
         this.parts = List.copyOf(parts);
         this.zones = List.copyOf(zones);
         Rect all = null;
+        Rect withoutMasts = null;
         for (Part part : parts) {
             all = all == null ? part.rect() : all.union(part.rect());
+            if (part.kind() != Kind.MAST) {
+                withoutMasts = withoutMasts == null ? part.rect() : withoutMasts.union(part.rect());
+            }
         }
         for (Zone zone : zones) {
             all = all == null ? zone.rect() : all.union(zone.rect());
+            withoutMasts = withoutMasts == null ? zone.rect() : withoutMasts.union(zone.rect());
         }
         this.bounds = all;
+        this.boundsWithoutMasts = withoutMasts;
     }
 
     public static TransmitterSchematic of(TransmitterTier tier) {
         return ALL.get(tier);
     }
 
+    /** The transmitter tier drawn, or {@code null} for {@link #LINKED} and {@link #TWEAKED}. */
     public TransmitterTier tier() {
         return tier;
     }
@@ -111,6 +135,11 @@ public final class TransmitterSchematic {
     /** Everything drawn, parts and zones. */
     public Rect bounds() {
         return bounds;
+    }
+
+    /** Everything but the stowed antenna masts, which only the line art of the HUD draws. */
+    public Rect boundsWithoutMasts() {
+        return boundsWithoutMasts;
     }
 
     public Optional<Zone> zone(String slotRef) {
@@ -189,10 +218,11 @@ public final class TransmitterSchematic {
         zones.add(new Zone("lb", Kind.SWITCH, r(5, 3, 6, 4)));
         zones.add(new Zone("rb", Kind.SWITCH, r(10, 3, 11, 4)));
         zones.add(new Zone("m2", Kind.SWITCH, r(12, 3, 13, 4)));
-        zones.add(new Zone("dpad_up", Kind.KEY, r(4, 9, 5, 10)));
-        zones.add(new Zone("dpad_left", Kind.KEY, r(3, 10, 4, 11)));
-        zones.add(new Zone("dpad_down", Kind.KEY, r(4, 11, 5, 12)));
-        zones.add(new Zone("dpad_right", Kind.KEY, r(5, 10, 6, 11)));
+        parts.add(new Part(Kind.PAD, "dpad_hub", r(4, 10, 5, 11)));
+        zones.add(new Zone("dpad_up", Kind.PAD_ARM, r(4, 9, 5, 10)));
+        zones.add(new Zone("dpad_left", Kind.PAD_ARM, r(3, 10, 4, 11)));
+        zones.add(new Zone("dpad_down", Kind.PAD_ARM, r(4, 11, 5, 12)));
+        zones.add(new Zone("dpad_right", Kind.PAD_ARM, r(5, 10, 6, 11)));
         zones.add(new Zone("face_up", Kind.KEY, r(11, 9, 12, 10)));
         zones.add(new Zone("face_left", Kind.KEY, r(10, 10, 11, 11)));
         zones.add(new Zone("face_down", Kind.KEY, r(11, 11, 12, 12)));
@@ -205,8 +235,9 @@ public final class TransmitterSchematic {
 
     private static TransmitterSchematic intermediate() {
         List<Part> parts = new ArrayList<>();
-        // The sleeve of the telescopic antenna at the back right corner.
+        // The sleeve of the telescopic antenna at the back right corner, its mast stowed behind it.
         parts.add(new Part(Kind.ANTENNA, "ant_sleeve", r(13, 3, 15, 5)));
+        mast(parts, "ant", 13.5F);
         List<Zone> zones = new ArrayList<>();
         gamepad(parts, zones);
         return new TransmitterSchematic(TransmitterTier.INTERMEDIATE, sortParts(parts), zones);
@@ -216,6 +247,8 @@ public final class TransmitterSchematic {
         List<Part> parts = new ArrayList<>();
         parts.add(new Part(Kind.ANTENNA, "ant_left_sleeve", r(1, 3, 3, 5)));
         parts.add(new Part(Kind.ANTENNA, "ant_right_sleeve", r(13, 3, 15, 5)));
+        mast(parts, "ant_left", 1.5F);
+        mast(parts, "ant_right", 13.5F);
         parts.add(new Part(Kind.KEYPAD_PLATE, "keypad_left_plate", r(-8, 3, 0, 13)));
         parts.add(new Part(Kind.KEYPAD_PLATE, "keypad_right_plate", r(16, 3, 24, 13)));
         List<Zone> zones = new ArrayList<>();
@@ -239,19 +272,81 @@ public final class TransmitterSchematic {
         return new TransmitterSchematic(TransmitterTier.ADVANCED, sortParts(parts), zones);
     }
 
+    /** The Linked Controller: a brass box, four keys in a cross on the left, jump and sneak on the right. */
+    private static TransmitterSchematic linked() {
+        List<Part> parts = new ArrayList<>();
+        parts.add(new Part(Kind.ANTENNA, "antenna", r(12, 2, 13, 4)));
+        parts.add(new Part(Kind.BODY, "body", r(1, 4, 15, 12)));
+        parts.add(new Part(Kind.CHEEK, "cheek_west", r(0, 5, 1, 11)));
+        parts.add(new Part(Kind.CHEEK, "cheek_east", r(15, 5, 16, 11)));
+        List<Zone> zones = new ArrayList<>();
+        zones.add(new Zone("up", Kind.KEY, r(4, 5, 6, 7)));
+        zones.add(new Zone("left", Kind.KEY, r(2, 7, 4, 9)));
+        zones.add(new Zone("right", Kind.KEY, r(6, 7, 8, 9)));
+        zones.add(new Zone("down", Kind.KEY, r(4, 9, 6, 11)));
+        zones.add(new Zone("jump", Kind.SWITCH, r(10, 6, 14, 8)));
+        zones.add(new Zone("sneak", Kind.SWITCH, r(10, 9, 14, 11)));
+        return new TransmitterSchematic(null, sortParts(parts), zones);
+    }
+
+    /** The Tweaked Controller: a gamepad, left stick high and right stick low, as the usual pad has them. */
+    private static TransmitterSchematic tweaked() {
+        List<Part> parts = new ArrayList<>();
+        parts.add(new Part(Kind.BODY, "body", r(1, 3, 15, 12)));
+        parts.add(new Part(Kind.CHEEK, "grip_west", r(1, 12, 5, 14)));
+        parts.add(new Part(Kind.CHEEK, "grip_east", r(11, 12, 15, 14)));
+        List<Zone> zones = new ArrayList<>();
+        zones.add(new Zone("axis_8", Kind.TRIGGER, r(2, 1, 5, 2)));
+        zones.add(new Zone("axis_9", Kind.TRIGGER, r(11, 1, 14, 2)));
+        zones.add(new Zone("button_4", Kind.SWITCH, r(2, 2, 5, 3)));
+        zones.add(new Zone("button_5", Kind.SWITCH, r(11, 2, 14, 3)));
+        zones.add(new Zone("button_6", Kind.KEY, r(6, 5, 7, 6)));
+        zones.add(new Zone("button_8", Kind.SWITCH, r(7, 4, 9, 5)));
+        zones.add(new Zone("button_7", Kind.KEY, r(9, 5, 10, 6)));
+        zones.add(new Zone("button_3", Kind.KEY, r(12, 4, 13, 5)));
+        zones.add(new Zone("button_2", Kind.KEY, r(11, 5, 12, 6)));
+        zones.add(new Zone("button_1", Kind.KEY, r(13, 5, 14, 6)));
+        zones.add(new Zone("button_0", Kind.KEY, r(12, 6, 13, 7)));
+        parts.add(new Part(Kind.PAD, "dpad_hub", r(5, 9, 6, 10)));
+        zones.add(new Zone("button_11", Kind.PAD_ARM, r(5, 8, 6, 9)));
+        zones.add(new Zone("button_14", Kind.PAD_ARM, r(4, 9, 5, 10)));
+        zones.add(new Zone("button_12", Kind.PAD_ARM, r(6, 9, 7, 10)));
+        zones.add(new Zone("button_13", Kind.PAD_ARM, r(5, 10, 6, 11)));
+        // GLFW's y grows downwards: pushing a stick up is its -y.
+        stick(parts, zones, "stick_l", 2, 4, "axis_3", "axis_2", "axis_1", "axis_0", "button_9");
+        stick(parts, zones, "stick_r", 9, 8, "axis_7", "axis_6", "axis_5", "axis_4", "button_10");
+        return new TransmitterSchematic(null, sortParts(parts), zones);
+    }
+
+    /**
+     * The stowed mast of a telescopic antenna whose sleeve is at the back of the body (z 3): four sections and the tip
+     * each show 1 unit when retracted ({@link TransmitterShape.Telescopic#visibleSection}), a column of five cells
+     * going back from the sleeve, {@code x} the left edge of the 1-unit-wide mast.
+     */
+    private static void mast(List<Part> parts, String prefix, float x) {
+        for (int k = 0; k < 5; k++) {
+            String name = k < 4 ? prefix + "_section_" + (k + 1) : prefix + "_tip";
+            parts.add(new Part(Kind.MAST, name, r(x, 2 - k, x + 1, 3 - k)));
+        }
+    }
+
     /** The cap of a stick ({@code x}, {@code z} its corner, 3x3) and the zones of its directions and click. */
     private static void stick(List<Part> parts, List<Zone> zones, String part, float x, float z, String side,
                               boolean click) {
-        parts.add(new Part(Kind.STICK, part + "_cap", r(x, z, x + 3, z + 3)));
-        String horizontal = side + "_x";
-        String vertical = side + "_y";
         // Up the drawing (towards the antennas) is the stick pushed away from the player: the axis's + direction.
-        zones.add(new Zone(vertical + "+", Kind.STICK_ZONE, r(x + 1, z, x + 2, z + 1)));
-        zones.add(new Zone(horizontal + "-", Kind.STICK_ZONE, r(x, z + 1, x + 1, z + 2)));
-        zones.add(new Zone(horizontal + "+", Kind.STICK_ZONE, r(x + 2, z + 1, x + 3, z + 2)));
-        zones.add(new Zone(vertical + "-", Kind.STICK_ZONE, r(x + 1, z + 2, x + 2, z + 3)));
-        if (click) {
-            zones.add(new Zone(side.equals("left") ? "l3" : "r3", Kind.STICK_ZONE, r(x + 1, z + 1, x + 2, z + 2)));
+        stick(parts, zones, part, x, z, side + "_y+", side + "_y-", side + "_x-", side + "_x+",
+                click ? (side.equals("left") ? "l3" : "r3") : null);
+    }
+
+    private static void stick(List<Part> parts, List<Zone> zones, String part, float x, float z, String up,
+                              String down, String left, String right, String click) {
+        parts.add(new Part(Kind.STICK, part + "_cap", r(x, z, x + 3, z + 3)));
+        zones.add(new Zone(up, Kind.STICK_ZONE, r(x + 1, z, x + 2, z + 1)));
+        zones.add(new Zone(left, Kind.STICK_ZONE, r(x, z + 1, x + 1, z + 2)));
+        zones.add(new Zone(right, Kind.STICK_ZONE, r(x + 2, z + 1, x + 3, z + 2)));
+        zones.add(new Zone(down, Kind.STICK_ZONE, r(x + 1, z + 2, x + 2, z + 3)));
+        if (click != null) {
+            zones.add(new Zone(click, Kind.STICK_ZONE, r(x + 1, z + 1, x + 2, z + 2)));
         }
     }
 
@@ -264,7 +359,7 @@ public final class TransmitterSchematic {
 
     private static int order(Kind kind) {
         return switch (kind) {
-            case ANTENNA, KEYPAD_PLATE -> 0;
+            case ANTENNA, MAST, KEYPAD_PLATE -> 0;
             case BODY, CHEEK -> 1;
             default -> 2;
         };

@@ -94,8 +94,20 @@ class TransmitterSchematicTest {
                 assertExtent(tier, part.name(), new float[]{tip[0], 0, tip[2], hinge[3], 0, hinge[5]}, part.rect());
                 continue;
             }
+            if (part.kind() == TransmitterSchematic.Kind.PAD) {
+                // The pad's hub has no cube: it is the cell its four arms surround.
+                assertHubBetweenArms(tier.toString(), schematic, part.rect(), "dpad_up", "dpad_left", "dpad_right", "dpad_down");
+                continue;
+            }
             float[] cube = cubes.get(part.name());
             assertNotNull(cube, tier + ": no cube " + part.name());
+            if (part.kind() == TransmitterSchematic.Kind.MAST) {
+                // A stowed section shows 1 unit of a section modelled out: same width, inside its length, behind the sleeve.
+                assertEquals(cube[0], part.rect().x1(), 1e-4, tier + " " + part.name() + " x1");
+                assertEquals(cube[3], part.rect().x2(), 1e-4, tier + " " + part.name() + " x2");
+                assertTrue(part.rect().z2() <= 3F && part.rect().height() == 1F, tier + " " + part.name() + " is a unit behind the sleeve");
+                continue;
+            }
             assertExtent(tier, part.name(), cube, part.rect());
         }
         for (TransmitterSchematic.Zone zone : schematic.zones()) {
@@ -127,6 +139,33 @@ class TransmitterSchematicTest {
             }
             assertTrue(onRow, tier + ": " + zone.slotRef() + " is on no keypad row");
         }
+    }
+
+    private static void assertHubBetweenArms(String what, TransmitterSchematic schematic, TransmitterSchematic.Rect hub,
+                                              String up, String left, String right, String down) {
+        TransmitterSchematic.Rect u = schematic.zone(up).orElseThrow().rect();
+        TransmitterSchematic.Rect l = schematic.zone(left).orElseThrow().rect();
+        TransmitterSchematic.Rect r = schematic.zone(right).orElseThrow().rect();
+        TransmitterSchematic.Rect d = schematic.zone(down).orElseThrow().rect();
+        assertEquals(hub.z1(), u.z2(), 1e-4, what + ": up arm meets the hub");
+        assertEquals(hub.z2(), d.z1(), 1e-4, what + ": down arm meets the hub");
+        assertEquals(hub.x1(), l.x2(), 1e-4, what + ": left arm meets the hub");
+        assertEquals(hub.x2(), r.x1(), 1e-4, what + ": right arm meets the hub");
+    }
+
+    @Test
+    void thePadsOfTheGamepadsAreCrosses() {
+        for (TransmitterTier tier : new TransmitterTier[]{TransmitterTier.INTERMEDIATE, TransmitterTier.ADVANCED}) {
+            TransmitterSchematic schematic = TransmitterSchematic.of(tier);
+            assertHubBetweenArms(tier.toString(), schematic, hub(schematic), "dpad_up", "dpad_left", "dpad_right", "dpad_down");
+        }
+        assertHubBetweenArms("tweaked", TransmitterSchematic.TWEAKED, hub(TransmitterSchematic.TWEAKED),
+                "button_11", "button_14", "button_12", "button_13");
+    }
+
+    private static TransmitterSchematic.Rect hub(TransmitterSchematic schematic) {
+        return schematic.parts().stream().filter(p -> p.kind() == TransmitterSchematic.Kind.PAD)
+                .findFirst().orElseThrow().rect();
     }
 
     private static void assertExtent(TransmitterTier tier, String name, float[] cube, TransmitterSchematic.Rect rect) {

@@ -60,6 +60,18 @@ public final class RetractingHud {
         NeoForge.EVENT_BUS.addListener(RetractingHud::onLoggingOut);
     }
 
+    /**
+     * How far down the hotbar's row is now, in GUI pixels, for what is drawn beside the hotbar and has to move with it
+     * ({@link EquipmentIndicators}); {@code -1} when the row is out of the screen and nothing of it should be drawn.
+     */
+    static int hotbarOffset() {
+        long now = Util.getMillis();
+        if (RETRACTION.resting(now)) {
+            return 0;
+        }
+        return RETRACTION.gone(0, now) ? -1 : RETRACTION.offset(0, now);
+    }
+
     /** Whether something wants the HUD out of the way now. */
     private static boolean wanted() {
         return TransmitterPoses.ownCaptures() || FpvHud.hasSession();

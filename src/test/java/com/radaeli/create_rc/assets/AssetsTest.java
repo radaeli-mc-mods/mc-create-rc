@@ -146,9 +146,19 @@ final class AssetsTest {
                 case ADVANCED -> 54; // 42 for the body, 12 for the keypad
             };
             assertTrue(cubes <= budget, tier + " cube budget (DESIGN-CONTROLE): " + cubes);
-            assertUvOneToOne("models/item/" + id + ".json", 64);
-            Map<String, Object> inventory = asObject(readJson(ASSETS.resolve("models/item/" + id + ".json")));
-            assertEquals(cubes, ((List<Object>) inventory.get("elements")).size(), id + ": the inventory model has every cube");
+            assertUvOneToOne("models/item/" + id + "/full.json", 64);
+            Map<String, Object> full = asObject(readJson(ASSETS.resolve("models/item/" + id + "/full.json")));
+            assertEquals(cubes, ((List<Object>) full.get("elements")).size(), id + ": the full model has every cube");
+            // The inventory shows a flat sprite (A4.1); the hand, the body and the ground keep the full model.
+            for (String suffix : List.of("", "_bound")) {
+                assertPngSize("textures/item/" + id + "_icon" + suffix + ".png", 16, 16);
+                Map<String, Object> item = asObject(readJson(ASSETS.resolve("models/item/" + id + suffix + ".json")));
+                assertEquals("neoforge:separate_transforms", item.get("loader"), id + suffix);
+                assertEquals("front", item.get("gui_light"), id + suffix + ": a flat sprite needs front light in the GUI");
+                assertEquals("create_rc:item/" + id + "/full", asObject(item.get("base")).get("parent"), id + suffix);
+                assertEquals("create_rc:item/" + id + "_icon" + suffix,
+                        asObject(asObject(item.get("perspectives")).get("gui")).get("parent"), id + suffix);
+            }
         }
         Path data = Path.of("src", "main", "resources", "data");
         assertEquals(ids, asObject(readJson(data.resolve("curios/tags/item/body.json"))).get("values"));

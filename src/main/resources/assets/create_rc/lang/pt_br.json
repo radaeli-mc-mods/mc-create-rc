@@ -366,7 +366,7 @@
   "gui.create_rc.transmitter.discover": "Descobrir",
   "gui.create_rc.transmitter.discover.hint": "Preenche os botões livres com as frequências dos receptores de Redstone Link do veículo vinculado.",
   "gui.create_rc.transmitter.import": "Importar",
-  "gui.create_rc.transmitter.import.not_importable": "Só dá para importar um Linked Controller, um Tweaked Controller ou uma Linked Typewriter",
+  "gui.create_rc.transmitter.import.not_importable": "Só dá para importar um Linked Controller, um Tweaked Controller, uma Linked Typewriter ou um transmissor de um tier menor",
   "gui.create_rc.transmitter.import.not_carried": "O controle a importar precisa estar no seu inventário",
   "gui.create_rc.transmitter.last_report": "Último: %s",
   "gui.create_rc.transmitter.pair_empty": "nada",
@@ -382,7 +382,7 @@
   "gui.create_rc.transmitter.learn.same": "%s já envia este link",
   "gui.create_rc.transmitter.learn.replace": "%s envia %s: será substituído",
   "gui.create_rc.transmitter.learn.hint": "Clique no comando que deve enviar esta frequência. Esc cancela.",
-  "gui.create_rc.transmitter.import.hint": "Arraste para cá um Linked Controller, um Tweaked Controller ou uma Linked Typewriter do inventário para copiar os comandos. O original não muda.",
+  "gui.create_rc.transmitter.import.hint": "Arraste para cá um Linked Controller, um Tweaked Controller, uma Linked Typewriter ou um transmissor de um tier menor do inventário para copiar os comandos. O original não muda.",
   "gui.create_rc.transmitter.tab.buttons": "Botões",
   "gui.create_rc.transmitter.tab.keypad": "Teclado",
   "gui.create_rc.transmitter.tab.axes": "Eixos",
@@ -423,5 +423,7 @@
   "upgrade.create_rc.antenna.native": "Só o alcance nativo do link do Create, %s blocos",
   "upgrade.create_rc.antenna.empty_hint": "Instale uma antena para ir mais longe pelo FPV",
   "upgrade.create_rc.antenna.applies": "Estende a visão FPV e a pilotagem pelo FPV",
-  "upgrade.create_rc.antenna.unlimited.crosses": "Ilimitado · interdimensional"
+  "upgrade.create_rc.antenna.unlimited.crosses": "Ilimitado · interdimensional",
+  "subtitles.create_rc.transmitter_connect": "Transmissor conecta",
+  "subtitles.create_rc.transmitter_disconnect": "Transmissor desconecta"
 }

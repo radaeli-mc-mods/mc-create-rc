@@ -1,7 +1,9 @@
 package com.radaeli.create_rc.transmitter.config;
 
 import com.radaeli.create_rc.integration.Integrations;
+import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
+import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.redstone.link.controller.LinkedControllerItem;
 import dev.simulated_team.simulated.content.blocks.redstone.linked_typewriter.LinkedTypewriterBlockEntity;
@@ -25,7 +27,8 @@ import java.util.List;
 /**
  * Reads the bindings of the controllers a transmitter can import from (C7): Create's Linked Controller, Create: Tweaked
  * Controllers' Tweaked Linked Controller and the Linked Typewriter of Simulated (with Aeronautics), as an item or as a
- * placed block. Each is read for what it is stored as, so nothing here loads a class of the optional mod:
+ * placed block, and a transmitter of a lower tier (it has no commands to list here: {@link TransmitterImport} reads its
+ * bindings itself). Each is read for what it is stored as, so nothing here loads a class of the optional mod:
  *
  * <ul>
  *     <li>Linked Controller: the {@code create:linked_controller_items} component, twelve ghost slots, a pair every
@@ -38,7 +41,7 @@ import java.util.List;
  * </ul>
  */
 public final class ImportSources {
-    public enum Kind { LINKED, TWEAKED, TYPEWRITER }
+    public enum Kind { LINKED, TWEAKED, TYPEWRITER, TRANSMITTER }
 
     /** One command of the origin: its number there, its pair (maybe empty) and, for the Typewriter, its key (else -1). */
     public record Source(int index, FrequencyPair pair, int glfwKey) {
@@ -60,8 +63,13 @@ public final class ImportSources {
     private ImportSources() {
     }
 
-    public static boolean isImportable(ItemStack stack) {
-        return kindOf(stack) != null;
+    /**
+     * Whether a transmitter of tier {@code target} can import {@code stack}: any controller of the other kinds, or a
+     * transmitter of a lower tier (a T2 takes a T1, a T3 a T1 or a T2).
+     */
+    public static boolean isImportable(ItemStack stack, TransmitterTier target) {
+        Kind kind = kindOf(stack);
+        return kind != null && (kind != Kind.TRANSMITTER || TransmitterBindings.tierOf(stack).ordinal() < target.ordinal());
     }
 
     @Nullable
@@ -71,6 +79,9 @@ public final class ImportSources {
         }
         if (stack.getItem() instanceof LinkedControllerItem) {
             return Kind.LINKED;
+        }
+        if (TransmitterBindings.tierOf(stack) != null) {
+            return Kind.TRANSMITTER;
         }
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (TWEAKED_ITEM.equals(id)) {
@@ -91,6 +102,7 @@ public final class ImportSources {
                     ItemContainerContents.EMPTY));
             case TWEAKED -> pairs(kind, tweakedContents(stack));
             case TYPEWRITER -> typewriter(stack, registries);
+            case TRANSMITTER -> new Origin(kind, List.of());
         };
     }
 

@@ -158,7 +158,7 @@ public final class TransmitterConfigService {
             return;
         }
         ItemStack original = player.getInventory().getItem(slot);
-        edit(player, payload.session(), stack -> ImportSources.isImportable(original)
+        edit(player, payload.session(), stack -> ImportSources.isImportable(original, TransmitterBindings.tierOf(stack))
                 && TransmitterImport.run(player, payload.session(), stack, original));
     }
 }

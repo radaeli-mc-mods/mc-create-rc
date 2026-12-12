@@ -50,11 +50,16 @@ public final class FpvClient {
         NeoForge.EVENT_BUS.addListener(FpvClient::onComputeFov);
     }
 
+    /** The create_rc:bound item property: the goggles' and the transmitters' sprites light up once bound to an RCU. */
     private static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemProperties.register(
-                ModContent.FPV_GOGGLES.get(),
-                ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "bound"),
-                (stack, level, entity, seed) -> PairableItems.boundRcu(stack) != null ? 1.0F : 0.0F));
+        event.enqueueWork(() -> {
+            ResourceLocation bound = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "bound");
+            for (var item : java.util.List.of(ModContent.FPV_GOGGLES.get(), ModContent.BASIC_CONTROLLER.get(),
+                    ModContent.INTERMEDIATE_CONTROLLER.get(), ModContent.ADVANCED_CONTROLLER.get())) {
+                ItemProperties.register(item, bound,
+                        (stack, level, entity, seed) -> PairableItems.boundRcu(stack) != null ? 1.0F : 0.0F);
+            }
+        });
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {

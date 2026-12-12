@@ -518,13 +518,15 @@ public final class FpvHud {
             graphics.drawString(font, fov, (width - font.width(fov)) / 2, INSET + line, TEXT_MUTED, true);
         }
 
-        // Bottom corners: speed and altitude, clear of the hotbar and the off-hand slot.
+        // Speed in the bottom left corner, with no margin beyond the text's shadow (the controller in use is drawn
+        // just above it, TransmitterHud); altitude in the bottom right, clear of the hotbar and the off-hand slot.
         int bottom = height - 40;
         Component speedLine = live && speed >= 0
                 ? Component.translatable("hud.create_rc.fpv.speed", String.format(Locale.ROOT, "%.1f", speed))
                 : Component.translatable("hud.create_rc.fpv.speed.unknown");
-        drawScrim(graphics, INSET, bottom, font.width(speedLine), font.lineHeight);
-        graphics.drawString(font, speedLine, INSET, bottom, TEXT_PRIMARY, true);
+        int speedTop = speedTop(height);
+        graphics.fill(0, speedTop - 1, font.width(speedLine) + 2, height, PILL_BG);
+        graphics.drawString(font, speedLine, 0, speedTop, TEXT_PRIMARY, true);
         RemoteView.Pose pose = live ? RemoteView.pose(delta.getGameTimeDeltaPartialTick(false)) : null;
         Component altitude = pose == null ? Component.translatable("hud.create_rc.fpv.altitude.unknown")
                 : Component.translatable("hud.create_rc.fpv.altitude", Math.round(pose.position().y));
@@ -538,6 +540,11 @@ public final class FpvHud {
                     FpvKeys.CAMERA_PREVIOUS.getTranslatedKeyMessage(), FpvKeys.CAMERA_NEXT.getTranslatedKeyMessage());
             graphics.drawString(font, hint, (width - font.width(hint)) / 2, height - 80, TEXT_MUTED, true);
         }
+    }
+
+    /** Where the speed line starts in a GUI {@code height} pixels tall: its text and shadow end at the bottom edge. */
+    public static int speedTop(int height) {
+        return height - Minecraft.getInstance().font.lineHeight;
     }
 
     private static void drawScrim(GuiGraphics graphics, int x, int y, int width, int height) {

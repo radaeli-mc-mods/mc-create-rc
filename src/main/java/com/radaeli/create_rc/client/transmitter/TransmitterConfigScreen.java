@@ -298,7 +298,7 @@ public final class TransmitterConfigScreen extends UiScreen {
                 }
             }
         }
-        Component problem = !ImportSources.isImportable(stack)
+        Component problem = !ImportSources.isImportable(stack, tier)
                 ? Component.translatable("gui.create_rc.transmitter.import.not_importable")
                 : slot < 0 ? Component.translatable("gui.create_rc.transmitter.import.not_carried") : null;
         if (problem != null) {

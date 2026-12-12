@@ -1,11 +1,16 @@
 package com.radaeli.create_rc.pilot;
 
+import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.registry.ModSounds;
+import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.transmitter.TransmitterPoseService;
 import com.radaeli.create_rc.transmitter.Transmitters;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -17,6 +22,10 @@ import java.util.UUID;
  * session is kept alive from the server's own tick. The checks every tick in {@link PilotLink} use
  * {@link #inUseBoundTo}, so a transmitter that is lowered, taken off, rebound or lost ends the session through the
  * same paths as the other controllers.
+ *
+ * <p>With the FPV view on, the player hears the link come up and go down (A4.4): only when a pilot session really
+ * opened or ended, so a refused raise stays silent, and only that player hears it. Without FPV the animation is the
+ * feedback.
  *
  * <p>Server thread only.
  */
@@ -45,13 +54,33 @@ public final class TransmitterPilot {
                     "message.create_rc.transmitter.unbound_rcu"), true);
             return;
         }
+        boolean had = hasPilot(player);
         PilotActivity.handle(server, player, new PilotActivityPayload(PilotActivityPayload.Action.START,
                 ControllerKind.TRANSMITTER));
+        if (!had && hasPilot(player)) {
+            linkSound(player, ModSounds.TRANSMITTER_CONNECT.get());
+        }
     }
 
     /** The transmitter was lowered or taken off: its pilot session ends. */
     public static void lowered(ServerPlayer player) {
+        boolean had = hasPilot(player);
         PilotActivity.stop(player);
+        if (had) {
+            linkSound(player, ModSounds.TRANSMITTER_DISCONNECT.get());
+        }
+    }
+
+    private static boolean hasPilot(ServerPlayer player) {
+        return SessionRegistry.pilot().sessions().stream()
+                .anyMatch(session -> session.intent().playerId().equals(player.getUUID()));
+    }
+
+    /** Plays {@code sound} to {@code player} alone, and only with an FPV view on. */
+    private static void linkSound(ServerPlayer player, SoundEvent sound) {
+        if (FpvService.hasSession(player.getUUID())) {
+            player.playNotifySound(sound, SoundSource.PLAYERS, 1.0F, 1.0F);
+        }
     }
 
     /** Called while the transmitter is up, every {@link #KEEP_ALIVE_TICKS}. */

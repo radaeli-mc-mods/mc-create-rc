@@ -731,6 +731,32 @@ function generateSounds() {
         const env = Math.exp(-t * 75);
         return env * (0.42 * Math.sin(2 * Math.PI * 1040 * t) + 0.18 * Math.sin(2 * Math.PI * 2080 * t));
       }
+    },
+    // The transmitter raised and linked with the FPV view on (A4.4): a click and two rising tones, like pairing_bind
+    // but brighter; lowering it plays the same family falling.
+    {
+      name: 'transmitter_connect',
+      dur: 0.2,
+      fn: (t) => {
+        const click = t < 0.01 ? Math.exp(-t * 360) * Math.sin(2 * Math.PI * 1400 * t) * 0.4 : 0;
+        const tone1 = (t >= 0.012 && t < 0.08)
+          ? Math.exp(-(t - 0.012) * 38) * Math.sin(2 * Math.PI * 587 * (t - 0.012)) * 0.32 : 0;
+        const tone2 = (t >= 0.08)
+          ? Math.exp(-(t - 0.08) * 24) * Math.sin(2 * Math.PI * 880 * (t - 0.08)) * 0.36 : 0;
+        return click + tone1 + tone2;
+      }
+    },
+    {
+      name: 'transmitter_disconnect',
+      dur: 0.2,
+      fn: (t) => {
+        const click = t < 0.01 ? Math.exp(-t * 360) * Math.sin(2 * Math.PI * 1100 * t) * 0.36 : 0;
+        const tone1 = (t >= 0.012 && t < 0.08)
+          ? Math.exp(-(t - 0.012) * 38) * Math.sin(2 * Math.PI * 784 * (t - 0.012)) * 0.32 : 0;
+        const tone2 = (t >= 0.08)
+          ? Math.exp(-(t - 0.08) * 24) * Math.sin(2 * Math.PI * 440 * (t - 0.08)) * 0.34 : 0;
+        return click + tone1 + tone2;
+      }
     }
   ];
 
@@ -756,6 +782,14 @@ function generateSounds() {
     camera_switch: {
       subtitle: 'subtitles.create_rc.camera_switch',
       sounds: [{ name: 'create_rc:camera_switch', volume: 0.30 }]
+    },
+    transmitter_connect: {
+      subtitle: 'subtitles.create_rc.transmitter_connect',
+      sounds: [{ name: 'create_rc:transmitter_connect', volume: 0.35 }]
+    },
+    transmitter_disconnect: {
+      subtitle: 'subtitles.create_rc.transmitter_disconnect',
+      sounds: [{ name: 'create_rc:transmitter_disconnect', volume: 0.35 }]
     }
   };
   writeFileEnsure(path.join(ASSETS, 'sounds.json'), JSON.stringify(soundsJson, null, 2) + '\n');
@@ -858,4 +892,9 @@ function main() {
   console.log('Generated all Create: RC assets successfully.');
 }
 
-main();
+// node blockbench/generate-assets.mjs --sounds regenerates only the sounds.
+if (process.argv.includes('--sounds')) {
+  generateSounds();
+} else {
+  main();
+}

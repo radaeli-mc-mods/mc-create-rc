@@ -1,0 +1,12 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "create_rc:item/advanced_controller/full"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "create_rc:item/advanced_controller_icon_bound"
+    }
+  }
+}
