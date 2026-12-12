@@ -2,12 +2,12 @@ package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.radaeli.create_rc.client.ClientConfig;
 import com.radaeli.create_rc.client.RcGuiIcons;
 import com.radaeli.create_rc.fpv.EchoLatency;
 import com.radaeli.create_rc.fpv.FpvSignal;
 import com.radaeli.create_rc.fpv.StreamCoverage;
-import com.radaeli.create_rc.fpv.camera.FovSteps;
+import com.radaeli.create_rc.fpv.hud.HudElement;
+import com.radaeli.create_rc.fpv.hud.HudLayout;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.range.SignalNoise;
@@ -23,15 +23,16 @@ import net.minecraft.util.RandomSource;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.UUID;
 
 /**
  * The FPV HUD (PRD 12) and the signal screen, from what the server says about the session ({@link
  * FpvPayloads.Status}) and what the client itself measures.
  *
- * <p>Layout, after the concept mockup (plan D10): camera and state top left, latency and link top right, the
- * mode in the middle, speed and altitude in the bottom corners, the camera keys above the hotbar. Every value is
+ * <p>Default layout, after the concept mockup (plan D10): camera and state top left, latency and link top right,
+ * the mode in the middle, speed and altitude in the bottom corners, the camera keys above the hotbar. Each of these
+ * blocks ({@link FpvHudElements}) is an element the player can turn off, move and scale ({@link HudEditorScreen},
+ * {@link HudLayout}); the frame, the signal screen and the goggles' curtain are not. Every value is
  * real: latency is an echo through the FPV channel ({@link EchoLatency}), the link is the share of the streamed
  * area that arrived ({@link StreamCoverage}), speed is the sublevel's rigid body, altitude is the lens's height.
  *
@@ -57,29 +58,22 @@ public final class FpvHud {
     private static final long FOV_MESSAGE_MILLIS = 2_000;
     private static final int COVERAGE_INTERVAL_TICKS = 10;
 
-    /* Aeronautics Warm palette (phase 14 visual direction). */
-    private static final int TEXT_PRIMARY = 0xFFF4EDE2;
-    private static final int TEXT_MUTED = 0xFFB5A796;
+    private static final int TEXT_PRIMARY = FpvHudElements.TEXT_PRIMARY;
+    private static final int TEXT_MUTED = FpvHudElements.TEXT_MUTED;
+    private static final int AMBER = FpvHudElements.AMBER;
+    private static final int RED = FpvHudElements.RED;
     private static final int FRAME = 0xB3D68A62;
     private static final int FRAME_SHADOW = 0x7A120C0A;
-    private static final int GREEN = 0xFF6BE06B;
-    private static final int AMBER = 0xFFE4B763;
-    private static final int RED = 0xFFE05252;
-    private static final int CTRL_COPPER = 0xFFE0895A;
-    private static final int PILL_BG = 0x75161210;
     private static final int SIGNAL_PLATE_BG = 0xDC141110;
     private static final int SIGNAL_PLATE_BORDER = 0xFF362C27;
-    private static final int RETICLE_DOT = 0x66F4EDE2;
     /* The goggles coming down in first person. */
     private static final int RIM_DARK = 0xFF1C1714;
     private static final int RIM_EDGE = 0xFF8A5A40;
     private static final int CURTAIN_RIM = 5;
     private static final int CURTAIN_SHADOW = 16;
     private static final int MARGIN = 6;
+    /** Where the lost-connection message sits below the top edge. */
     private static final int INSET = 10;
-    private static final int ICON_GAP = 3;
-    private static final int PILL_PAD_X = 4;
-    private static final int PILL_PAD_Y = 2;
 
     private static final int NOISE_WIDTH = 192;
     private static final int NOISE_HEIGHT = 108;
@@ -297,8 +291,9 @@ public final class FpvHud {
         Font font = minecraft.font;
         int accent = lost ? RED : AMBER;
         // A lost signal is not progressing: its title has no moving dots, and says why under it.
-        Component title = lost ? Component.translatable(stateKey(signal))
-                : Component.translatable(stateKey(signal == FpvSignal.CONNECTED ? FpvSignal.CONNECTING : signal))
+        Component title = lost ? Component.translatable(FpvHudElements.stateKey(signal))
+                : Component.translatable(FpvHudElements.stateKey(
+                        signal == FpvSignal.CONNECTED ? FpvSignal.CONNECTING : signal))
                         .append(".".repeat((int) (Util.getMillis() / 400L % 4L)));
         Component reason = lost ? Component.translatable("hud.create_rc.fpv.out_of_range") : null;
         Component exit = Component.translatable("hud.create_rc.fpv.exit", FpvKeys.TOGGLE.getTranslatedKeyMessage());
@@ -430,167 +425,45 @@ public final class FpvHud {
         if (minecraft.options.hideGui || minecraft.player == null || GogglesPoses.holdsOwnView()) {
             return;
         }
-        Font font = minecraft.font;
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
-        long now = Util.getMillis();
         if (session == null) {
-            if (now < lostUntil) {
-                Component lost = Component.translatable(stateKey(FpvSignal.CONNECTION_LOST));
+            if (Util.getMillis() < lostUntil) {
+                Font font = minecraft.font;
+                Component lost = Component.translatable(FpvHudElements.stateKey(FpvSignal.CONNECTION_LOST));
                 graphics.drawString(font, lost, (width - font.width(lost)) / 2, INSET, RED, true);
             }
             return;
         }
         frame(graphics, width, height);
-        FpvPayloads.CameraView camera = RemoteView.camera();
-        boolean live = signal == FpvSignal.CONNECTED && !coversView();
-        if (live && ClientConfig.showReticle()) {
-            drawReticle(graphics, width / 2, height / 2);
+        // The editor draws the elements itself, over the same view.
+        if (minecraft.screen instanceof HudEditorScreen) {
+            return;
         }
-        int line = font.lineHeight + 2;
-
-        // Top left: camera icon + CAM, status square + state, then controller icon + CTRL when piloting.
-        Component cameraLine = camera == null
-                ? Component.translatable("hud.create_rc.fpv.camera.none")
-                : Component.translatable("hud.create_rc.fpv.camera", two(camera.index() + 1), two(camera.count()));
-        FpvSignal shown = signal == FpvSignal.CONNECTED && !live ? FpvSignal.CONNECTING : signal;
-        Component state = Component.translatable(stateKey(shown));
-        Component ctrlText = Component.translatable("hud.create_rc.fpv.controller");
-        int iconPrefix = RcGuiIcons.ICON_SIZE + ICON_GAP;
-        int topLeftW = Math.max(iconPrefix + font.width(cameraLine), iconPrefix + font.width(state));
-        if (piloting) {
-            topLeftW = Math.max(topLeftW, iconPrefix + font.width(ctrlText));
-        }
-        int topLeftLines = piloting ? 3 : 2;
-        drawScrim(graphics, INSET, INSET, topLeftW, topLeftLines * line - 2);
-        RcGuiIcons.blit(graphics, RcGuiIcons.CAMERA_U, RcGuiIcons.CAMERA_V, INSET, INSET + 1, TEXT_PRIMARY);
-        graphics.drawString(font, cameraLine, INSET + iconPrefix, INSET, TEXT_PRIMARY, true);
-        int stateColour = colourOf(shown);
-        graphics.fill(INSET + 1, INSET + line + 2, INSET + 6, INSET + line + 7, stateColour);
-        graphics.drawString(font, state, INSET + iconPrefix, INSET + line, stateColour, true);
-        if (piloting) {
-            RcGuiIcons.blit(graphics, RcGuiIcons.CONTROLLER_U, RcGuiIcons.CONTROLLER_V, INSET, INSET + line * 2 + 1, CTRL_COPPER);
-            graphics.drawString(font, ctrlText, INSET + iconPrefix, INSET + line * 2, CTRL_COPPER, true);
-        }
-
-        // Top right: latency and link with real 1-4 bar signal icon.
-        int millis = LATENCY.millis(now);
-        Component latency = millis < 0 ? Component.translatable("hud.create_rc.fpv.latency.unknown")
-                : Component.translatable("hud.create_rc.fpv.latency", millis);
-        Component link = linkPercent < 0 ? Component.translatable("hud.create_rc.fpv.link.unknown")
-                : Component.translatable("hud.create_rc.fpv.link", linkPercent);
-        int linkColour = linkPercent >= 100 ? TEXT_PRIMARY : linkPercent < 0 ? TEXT_MUTED : AMBER;
-        int linkRowW = iconPrefix + font.width(link);
-        // The antenna's reach (phase 10): its own bars, amber inside the degradation zone, red on the last bar.
-        Component antenna = noAntenna ? Component.translatable("hud.create_rc.fpv.antenna.none")
-                : outOfRange ? Component.translatable("hud.create_rc.fpv.antenna.lost")
-                : Component.translatable("hud.create_rc.fpv.antenna", antennaQuality);
-        int antennaColour = outOfRange || antennaBars <= 1 ? RED : antennaBars < 4 ? AMBER
-                : noAntenna ? TEXT_MUTED : TEXT_PRIMARY;
-        int antennaRowW = iconPrefix + font.width(antenna);
-        int topRightW = Math.max(font.width(latency), Math.max(linkRowW, antennaRowW));
-        drawScrim(graphics, width - INSET - topRightW, INSET, topRightW, line * 3 - 2);
-        drawRight(graphics, font, latency, width - INSET, INSET, TEXT_PRIMARY);
-        blitSignalIcon(graphics, linkPercent, width - INSET - linkRowW, INSET + line + 1, linkColour);
-        drawRight(graphics, font, link, width - INSET, INSET + line, linkColour);
-        blitBars(graphics, outOfRange ? 0 : antennaBars, width - INSET - antennaRowW, INSET + line * 2 + 1,
-                antennaColour, antennaWarning && now / 250L % 2L == 0L);
-        drawRight(graphics, font, antenna, width - INSET, INSET + line * 2, antennaColour);
-
-        // A weak link, halfway into the degradation zone: a blinking warning under the mode.
-        if (antennaWarning && live) {
-            Component warning = Component.translatable("hud.create_rc.fpv.antenna.warning");
-            int warningColour = antennaBars <= 1 ? RED : AMBER;
-            if (now / 500L % 2L == 0L) {
-                int warningW = font.width(warning);
-                drawScrim(graphics, (width - warningW) / 2, INSET + line * 2 + 4, warningW, font.lineHeight);
-                graphics.drawString(font, warning, (width - warningW) / 2, INSET + line * 2 + 4, warningColour, true);
+        HudLayout layout = HudLayoutStore.get();
+        FpvHudElements.Readout readout = readout(delta.getGameTimeDeltaPartialTick(false));
+        for (HudElement element : HudElement.values()) {
+            if (!layout.enabled(element)) {
+                continue;
+            }
+            HudContent content = FpvHudElements.of(element, readout, false, width);
+            if (content != null) {
+                content.draw(graphics, layout, element);
             }
         }
-
-        // Top centre: the mode, and the field of view for a moment after it changed.
-        Component mode = Component.translatable("hud.create_rc.fpv.mode");
-        graphics.drawString(font, mode, (width - font.width(mode)) / 2, INSET, TEXT_PRIMARY, true);
-        if (now < fovMessageUntil && camera != null) {
-            boolean own = FovOverrides.get(camera.cameraId()) != null;
-            Component fov = Component.translatable(own ? "hud.create_rc.fpv.fov.own" : "hud.create_rc.fpv.fov",
-                    Math.round(RemoteView.fov()));
-            graphics.drawString(font, fov, (width - font.width(fov)) / 2, INSET + line, TEXT_MUTED, true);
-        }
-
-        // Speed in the bottom left corner, with no margin beyond the text's shadow (the controller in use is drawn
-        // just above it, TransmitterHud); altitude in the bottom right, clear of the hotbar and the off-hand slot.
-        int bottom = height - 40;
-        Component speedLine = live && speed >= 0
-                ? Component.translatable("hud.create_rc.fpv.speed", String.format(Locale.ROOT, "%.1f", speed))
-                : Component.translatable("hud.create_rc.fpv.speed.unknown");
-        int speedTop = speedTop(height);
-        graphics.fill(0, speedTop - 1, font.width(speedLine) + 2, height, PILL_BG);
-        graphics.drawString(font, speedLine, 0, speedTop, TEXT_PRIMARY, true);
-        RemoteView.Pose pose = live ? RemoteView.pose(delta.getGameTimeDeltaPartialTick(false)) : null;
-        Component altitude = pose == null ? Component.translatable("hud.create_rc.fpv.altitude.unknown")
-                : Component.translatable("hud.create_rc.fpv.altitude", Math.round(pose.position().y));
-        int altW = font.width(altitude);
-        drawScrim(graphics, width - INSET - altW, bottom, altW, font.lineHeight);
-        drawRight(graphics, font, altitude, width - INSET, bottom, TEXT_PRIMARY);
-
-        // Above the hotbar: the camera keys, when there is another camera to switch to.
-        if (live && camera != null && camera.count() > 1) {
-            Component hint = Component.translatable("hud.create_rc.fpv.switch",
-                    FpvKeys.CAMERA_PREVIOUS.getTranslatedKeyMessage(), FpvKeys.CAMERA_NEXT.getTranslatedKeyMessage());
-            graphics.drawString(font, hint, (width - font.width(hint)) / 2, height - 80, TEXT_MUTED, true);
-        }
     }
 
-    /** Where the speed line starts in a GUI {@code height} pixels tall: its text and shadow end at the bottom edge. */
-    public static int speedTop(int height) {
-        return height - Minecraft.getInstance().font.lineHeight;
-    }
-
-    private static void drawScrim(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x - PILL_PAD_X, y - PILL_PAD_Y, x + width + PILL_PAD_X, y + height + PILL_PAD_Y, PILL_BG);
-    }
-
-    private static void blitSignalIcon(GuiGraphics graphics, int percent, int x, int y, int colour) {
-        int u;
-        int v;
-        if (percent >= 95) {
-            u = RcGuiIcons.SIGNAL_4_U;
-            v = RcGuiIcons.SIGNAL_4_V;
-        } else if (percent >= 70) {
-            u = RcGuiIcons.SIGNAL_3_U;
-            v = RcGuiIcons.SIGNAL_3_V;
-        } else if (percent >= 40) {
-            u = RcGuiIcons.SIGNAL_2_U;
-            v = RcGuiIcons.SIGNAL_2_V;
-        } else {
-            u = RcGuiIcons.SIGNAL_1_U;
-            v = RcGuiIcons.SIGNAL_1_V;
-        }
-        RcGuiIcons.blit(graphics, u, v, x, y, colour);
-    }
-
-    /**
-     * Four signal bars of rising height drawn with fills, {@code bars} of them lit. {@code flicker} dims the highest
-     * lit bar, so a weakening link visibly wavers.
-     */
-    private static void blitBars(GuiGraphics graphics, int bars, int x, int y, int colour, boolean flicker) {
-        int dim = 0x55000000 | colour & 0xFFFFFF;
-        for (int i = 0; i < 4; i++) {
-            int h = 2 + i * 2;
-            int left = x + i * 2;
-            boolean lit = i < bars && !(flicker && i == bars - 1);
-            graphics.fill(left, y + 7 - h, left + 1, y + 7, lit ? colour : dim);
-        }
-    }
-
-    /** Optional static corner-dot optical reticle (no artificial horizon or roll indication). */
-    private static void drawReticle(GuiGraphics graphics, int cx, int cy) {
-        graphics.fill(cx, cy, cx + 1, cy + 1, RETICLE_DOT);
-        graphics.fill(cx - 7, cy - 7, cx - 6, cy - 6, RETICLE_DOT);
-        graphics.fill(cx + 6, cy - 7, cx + 7, cy - 6, RETICLE_DOT);
-        graphics.fill(cx - 7, cy + 6, cx - 6, cy + 7, RETICLE_DOT);
-        graphics.fill(cx + 6, cy + 6, cx + 7, cy + 7, RETICLE_DOT);
+    /** The values the HUD's elements show this frame; only while there is a session. */
+    static FpvHudElements.Readout readout(float partialTick) {
+        long now = Util.getMillis();
+        FpvPayloads.CameraView camera = RemoteView.camera();
+        boolean live = signal == FpvSignal.CONNECTED && !coversView();
+        FpvSignal shown = signal == FpvSignal.CONNECTED && !live ? FpvSignal.CONNECTING : signal;
+        RemoteView.Pose pose = live ? RemoteView.pose(partialTick) : null;
+        boolean fovOwn = camera != null && FovOverrides.get(camera.cameraId()) != null;
+        return new FpvHudElements.Readout(camera, shown, live, piloting, LATENCY.millis(now), linkPercent, noAntenna,
+                outOfRange, antennaQuality, antennaBars, antennaWarning, speed, pose == null ? null : pose.position().y,
+                now < fovMessageUntil, fovOwn, Math.round(RemoteView.fov()), now);
     }
 
     /** Thin copper corner brackets with a subtle 1px shadow, as on an FPV monitor. */
@@ -614,25 +487,5 @@ public final class FpvHud {
         graphics.fill(left, bottom - length, left + 1, bottom, colour);
         graphics.fill(right - length, bottom - 1, right, bottom, colour);
         graphics.fill(right - 1, bottom - length, right, bottom, colour);
-    }
-
-    private static void drawRight(GuiGraphics graphics, Font font, Component text, int right, int y, int colour) {
-        graphics.drawString(font, text, right - font.width(text), y, colour, true);
-    }
-
-    private static String two(int value) {
-        return String.format(Locale.ROOT, "%02d", value);
-    }
-
-    private static String stateKey(FpvSignal value) {
-        return "hud.create_rc.fpv.state." + value.name().toLowerCase(Locale.ROOT);
-    }
-
-    private static int colourOf(FpvSignal value) {
-        return switch (value) {
-            case CONNECTED -> GREEN;
-            case CONNECTING, LOADING, RECONNECTING -> AMBER;
-            case SIGNAL_LOST, CAMERA_UNAVAILABLE, CONNECTION_LOST, ENDED -> RED;
-        };
     }
 }

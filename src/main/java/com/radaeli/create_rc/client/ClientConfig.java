@@ -17,8 +17,8 @@ public final class ClientConfig {
                 .define("reachHud", false);
         builder.pop();
         builder.push("fpv");
-        FPV_SHOW_RETICLE = builder.comment("Show a minimal static corner-dot optical reticle at the centre of the FPV HUD.",
-                        "Purely an optical frame reference; never shows an artificial horizon or roll stabilisation.")
+        FPV_SHOW_RETICLE = builder.comment("Obsolete: the reticle is turned on and off in the FPV HUD editor (key H while observing).",
+                        "Read once, to fill config/create_rc-fpv-hud.json when that file does not exist yet.")
                 .define("showReticle", false);
         builder.pop();
         SPEC = builder.build();
@@ -31,6 +31,7 @@ public final class ClientConfig {
         return SPEC.isLoaded() ? DEBUG_REACH_HUD.get() : DEBUG_REACH_HUD.getDefault();
     }
 
+    /** The reticle setting from before the HUD layout, read once when the layout file is first made. */
     public static boolean showReticle() {
         return SPEC.isLoaded() ? FPV_SHOW_RETICLE.get() : FPV_SHOW_RETICLE.getDefault();
     }

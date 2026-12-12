@@ -25,7 +25,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Client events of the remote view: the FPV key, ticking, heartbeats, hand and FOV while observing, blocked
+ * Client events of the remote view: the FPV and HUD editor keys, ticking, heartbeats, hand and FOV while observing, blocked
  * inventories, warming the remote renderer while goggles are worn, and cleanup on logout.
  */
 public final class FpvClient {
@@ -67,6 +67,7 @@ public final class FpvClient {
             toggle();
         }
         cameraKeys();
+        hudEditorKey();
         RemoteView.tick();
         FpvHud.tick();
         GogglesPoses.tick();
@@ -123,6 +124,18 @@ public final class FpvClient {
             FovOverrides.set(camera.cameraId(), FovSteps.step(Math.round(RemoteView.fov()), steps));
         }
         FpvHud.fovChanged();
+    }
+
+    /** The HUD editor opens only with the real HUD on screen: in a session, the goggles over the eyes. */
+    private static void hudEditorKey() {
+        boolean asked = false;
+        while (FpvKeys.HUD_EDITOR.consumeClick()) {
+            asked = true;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (asked && minecraft.screen == null && FpvHud.hasSession() && !GogglesPoses.holdsOwnView()) {
+            minecraft.setScreen(new HudEditorScreen());
+        }
     }
 
     /**

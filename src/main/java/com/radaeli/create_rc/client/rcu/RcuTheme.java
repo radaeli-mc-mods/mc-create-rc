@@ -5,11 +5,11 @@ import com.radaeli.ruilib.ui.UiPalette;
 import com.radaeli.ruilib.ui.UiTheme;
 
 /**
- * The look shared by the RCU's screens (Slate &amp; Copper-RF): a dark slate panel, hairline borders and copper as
+ * The look shared by the RCU's screens and the FPV HUD editor (Slate &amp; Copper-RF): a dark slate panel, hairline borders and copper as
  * the accent. The R-UI screens use the theme; the upgrades menu, a vanilla container, draws with the same colours.
  */
-final class RcuTheme {
-    static final UiPalette PALETTE = new UiPalette(
+public final class RcuTheme {
+    public static final UiPalette PALETTE = new UiPalette(
             0x55090A0C, // screen backdrop dim (blur stays strictly behind the panel)
             0xF2141619, // panel
             0xFF1A1D22, // card / surface
