@@ -20,6 +20,17 @@ public enum HudElement {
     MODE(Anchor.TOP, 0, 10, true, true),
     SPEED(Anchor.BOTTOM_LEFT, 0, 0, true, true),
     ALTITUDE(Anchor.BOTTOM_RIGHT, 6, 29, true, true),
+    /*
+     * The GPS upgrade's three elements, stacked above the altitude. The distance fits under the line of the camera keys
+     * (71 to 80 pixels up); the wide coordinates and the rose start above it, so they never cover its end on a
+     * small screen.
+     */
+    /** The distance from the installation to the player. */
+    GPS_DISTANCE(Anchor.BOTTOM_RIGHT, 6, 46, true, true),
+    /** The installation's coordinates. */
+    GPS_COORDINATES(Anchor.BOTTOM_RIGHT, 6, 84, true, true),
+    /** The compass rose that turns with the camera, with the heading and the player on its rim. */
+    GPS_COMPASS(Anchor.BOTTOM_RIGHT, 6, 101, true, true),
     /** The keys that switch camera, above the hotbar. */
     CAMERA_HINT(Anchor.BOTTOM, 0, 71, true, true),
     /** The controller in use, drawn above the speed. */

@@ -1,5 +1,9 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.fpv.gps.GpsReadout;
+import com.radaeli.create_rc.fpv.gps.GpsTrack;
+import net.minecraft.world.entity.player.Player;
+import org.joml.Vector3f;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.radaeli.create_rc.client.RcGuiIcons;
@@ -107,6 +111,7 @@ public final class FpvHud {
     private static float interference;
     private static int coverageCountdown;
     private static final EchoLatency LATENCY = new EchoLatency();
+    private static final GpsTrack GPS = new GpsTrack();
 
     @Nullable
     private static DynamicTexture noise;
@@ -143,6 +148,7 @@ public final class FpvHud {
         }
         if (!payload.session().equals(session)) {
             LATENCY.reset();
+            GPS.reset();
             linkPercent = -1;
             transitionUntil = Util.getMillis() + payload.transitionMillis();
         }
@@ -155,6 +161,7 @@ public final class FpvHud {
         antennaWarning = payload.linkWarning();
         outOfRange = payload.outOfRange();
         noAntenna = payload.noAntenna();
+        GPS.update(payload.gps());
         statusAt = Util.getMillis();
         lostUntil = 0;
     }
@@ -461,9 +468,16 @@ public final class FpvHud {
         FpvSignal shown = signal == FpvSignal.CONNECTED && !live ? FpvSignal.CONNECTING : signal;
         RemoteView.Pose pose = live ? RemoteView.pose(partialTick) : null;
         boolean fovOwn = camera != null && FovOverrides.get(camera.cameraId()) != null;
+        if (pose != null) {
+            Vector3f forward = pose.rotation().transform(new Vector3f(0F, 0F, -1F));
+            Vector3f up = pose.rotation().transform(new Vector3f(0F, 1F, 0F));
+            GPS.heading(GpsReadout.heading(forward.x, forward.y, forward.z, up.x, up.y, up.z));
+        }
+        Player player = Minecraft.getInstance().player;
         return new FpvHudElements.Readout(camera, shown, live, piloting, LATENCY.millis(now), linkPercent, noAntenna,
                 outOfRange, antennaQuality, antennaBars, antennaWarning, speed, pose == null ? null : pose.position().y,
-                now < fovMessageUntil, fovOwn, Math.round(RemoteView.fov()), now);
+                now < fovMessageUntil, fovOwn, Math.round(RemoteView.fov()), now, GPS.view(),
+                player == null ? null : player.getPosition(partialTick));
     }
 
     /** Thin copper corner brackets with a subtle 1px shadow, as on an FPV monitor. */

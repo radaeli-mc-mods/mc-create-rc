@@ -29,6 +29,11 @@ public final class RcuUpgradeContainer implements Container {
         return stack.getItem() instanceof AntennaItem antenna ? antenna.tier().level() : 0;
     }
 
+    /** Whether a GPS module is installed. */
+    public boolean hasGps() {
+        return !items.get(UpgradeType.GPS.slot()).isEmpty();
+    }
+
     /** Writes the slots under their own tag, so the block entity can keep them beside its other data. */
     public CompoundTag save(HolderLookup.Provider registries) {
         return ContainerHelper.saveAllItems(new CompoundTag(), items, registries);

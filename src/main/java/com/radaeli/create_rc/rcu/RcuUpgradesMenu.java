@@ -26,9 +26,12 @@ import java.util.UUID;
 public final class RcuUpgradesMenu extends AbstractContainerMenu {
     /** Menu slot of the antenna. */
     public static final int ANTENNA_SLOT = UpgradeType.ANTENNA.slot();
-    /** Where the antenna slot is drawn, relative to the screen's top left corner. */
-    public static final int ANTENNA_X = 80;
-    public static final int ANTENNA_Y = 35;
+    /** Menu slot of the GPS module. */
+    public static final int GPS_SLOT = UpgradeType.GPS.slot();
+    /** Where the upgrade slots are drawn, one above the other, relative to the screen's top left corner. */
+    public static final int UPGRADE_X = 80;
+    public static final int ANTENNA_Y = 26;
+    public static final int GPS_Y = 51;
     public static final int INVENTORY_Y = 84;
     public static final int HOTBAR_Y = 142;
 
@@ -61,17 +64,19 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
         this.rcuId = rcuId;
         this.unit = unit;
         this.upgrades = upgrades;
-        addSlot(new Slot(upgrades, UpgradeType.ANTENNA.slot(), ANTENNA_X, ANTENNA_Y) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return upgrades.canPlaceItem(getContainerSlot(), stack);
-            }
+        for (UpgradeType type : UpgradeType.values()) {
+            addSlot(new Slot(upgrades, type.slot(), UPGRADE_X, slotY(type)) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return upgrades.canPlaceItem(getContainerSlot(), stack);
+                }
 
-            @Override
-            public int getMaxStackSize() {
-                return 1;
-            }
-        });
+                @Override
+                public int getMaxStackSize() {
+                    return 1;
+                }
+            });
+        }
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(inventory, 9 + row * 9 + column, 8 + column * 18, INVENTORY_Y + row * 18));
@@ -80,6 +85,14 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
         for (int column = 0; column < 9; column++) {
             addSlot(new Slot(inventory, column, 8 + column * 18, HOTBAR_Y));
         }
+    }
+
+    /** The height on the screen of {@code type}'s slot. */
+    public static int slotY(UpgradeType type) {
+        return switch (type) {
+            case ANTENNA -> ANTENNA_Y;
+            case GPS -> GPS_Y;
+        };
     }
 
     /** The RCU block this menu is about, in its own level's coordinates (a plot position on a sublevel). */

@@ -177,6 +177,8 @@ final class PilotScene {
         private final BlockPos camera;
         /** The tier of the antenna the RCU is placed with; the aether antenna (unlimited) unless a test says so. */
         private int antennaTier = AntennaTier.AETHER.level();
+        /** Whether the RCU is placed with a GPS module too. */
+        private boolean gps;
         /** The RCU's identity, read once it is ready. It stays the same when the sublevel moves. */
         @Nullable
         private UUID rcu;
@@ -196,6 +198,11 @@ final class PilotScene {
         /** Places the RCU with the antenna of {@code tier} (1 to 4), or none for 0. */
         Rig withAntenna(int tier) {
             this.antennaTier = tier;
+            return this;
+        }
+
+        Rig withGps() {
+            this.gps = true;
             return this;
         }
 
@@ -230,6 +237,9 @@ final class PilotScene {
             }
             RemoteControlUnitBlockEntity unit = RcuScene.placeBareUnit(level, rcuPos(), owner);
             installAntenna(unit, antennaTier);
+            if (gps) {
+                unit.upgrades().setItem(UpgradeType.GPS.slot(), new ItemStack(ModContent.GPS_MODULE.get()));
+            }
             link(level, inside, true);
             linkOnFloor(level, outside, true);
             level.setBlock(camera, ModContent.FPV_CAMERA.get().defaultBlockState()

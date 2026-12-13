@@ -22,9 +22,9 @@ import java.util.UUID;
  * block through assembly, disassembly and copies. The server index is kept in agreement with this
  * data by {@link RcuRegistry}.
  *
- * <p>The upgrades (the antenna) are kept in the same NBT, so they travel with the block through assembly, disassembly
- * and merges. Their effect is derived from them: the block state's antenna and the index entry's antenna tier follow
- * the slot, on every change and again whenever the block is checked.
+ * <p>The upgrades (antenna, GPS) are kept in the same NBT, so they travel with the block through assembly,
+ * disassembly and merges. Their effect is derived from them: the block state and the index entry's copy follow the
+ * slots, on every change and again whenever the block is checked.
  */
 public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private static final String TAG_ID = "RcuId";
@@ -88,6 +88,11 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         return upgrades.antennaTier();
     }
 
+    /** What the index copies of the upgrade slots. */
+    public UpgradeMirror upgradeMirror() {
+        return new UpgradeMirror(antennaTier(), upgrades.hasGps());
+    }
+
     private void upgradesChanged() {
         setChanged();
         if (level instanceof ServerLevel serverLevel) {
@@ -95,15 +100,19 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         }
     }
 
-    /** Makes the block state's antenna agree with the slot. Server side; a no-op when it already does. */
-    void syncAntennaState() {
+    /** Makes the block state's upgrades agree with the slots. Server side; a no-op when it already does. */
+    void syncUpgradeState() {
         if (!(level instanceof ServerLevel)) {
             return;
         }
         BlockState state = getBlockState();
-        int tier = antennaTier();
-        if (state.hasProperty(RemoteControlUnitBlock.ANTENNA) && state.getValue(RemoteControlUnitBlock.ANTENNA) != tier) {
-            level.setBlock(worldPosition, state.setValue(RemoteControlUnitBlock.ANTENNA, tier), Block.UPDATE_ALL);
+        if (!state.hasProperty(RemoteControlUnitBlock.ANTENNA)) {
+            return;
+        }
+        BlockState shown = state.setValue(RemoteControlUnitBlock.ANTENNA, antennaTier())
+                .setValue(RemoteControlUnitBlock.GPS, upgrades.hasGps());
+        if (shown != state) {
+            level.setBlock(worldPosition, shown, Block.UPDATE_ALL);
         }
     }
 

@@ -3,6 +3,7 @@ package com.radaeli.create_rc.registry;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.fpv.goggles.FpvGogglesItem;
+import com.radaeli.create_rc.fpv.gps.GpsModuleItem;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.range.AntennaItem;
 import com.radaeli.create_rc.range.AntennaTier;
@@ -109,6 +110,10 @@ public final class ModContent {
     public static final DeferredItem<AntennaItem> DISH_ANTENNA = antenna(AntennaTier.DISH);
     public static final DeferredItem<AntennaItem> AETHER_ANTENNA = antenna(AntennaTier.AETHER);
 
+    /** The RCU upgrade that adds navigation to the FPV view. */
+    public static final DeferredItem<GpsModuleItem> GPS_MODULE =
+            ITEMS.register("gps_module", () -> new GpsModuleItem(new Item.Properties().stacksTo(1)));
+
     /** The transitional item of the brass antenna's sequenced assembly. Not meant to be obtained. */
     public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_BRASS_ANTENNA = ITEMS.register(
             "incomplete_brass_antenna", () -> new SequencedAssemblyItem(new Item.Properties()));
@@ -149,6 +154,7 @@ public final class ModContent {
                         output.accept(BRASS_ANTENNA);
                         output.accept(DISH_ANTENNA);
                         output.accept(AETHER_ANTENNA);
+                        output.accept(GPS_MODULE);
                     })
                     .build());
 

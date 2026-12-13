@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.fpv;
 
+import com.radaeli.create_rc.fpv.gps.GpsFix;
+import com.radaeli.create_rc.fpv.gps.GpsReport;
 import com.radaeli.create_rc.loading.LoadedBlocks;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
@@ -586,7 +588,27 @@ public final class FpvService {
         RemoteReach.FpvLink link = observer == null ? RemoteReach.FpvLink.UNKNOWN : RemoteReach.fpvLink(current, observer, rcu);
         return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting, transitionMillis,
                 link.quality().percent(), link.quality().bars(), link.quality().warning(), link.outOfRange(),
-                link.noAntenna());
+                link.noAntenna(), gpsOf(current, observer, rcu, signal));
+    }
+
+    /**
+     * The GPS of the installation. Its position goes out only with a connected view, so a lost link never tells where
+     * the installation went; the HUD keeps the last one (PLANO-HUD-E-GPS D2).
+     */
+    private static GpsReport gpsOf(MinecraftServer current, @Nullable ServerPlayer observer, UUID rcu,
+                                   FpvSignal signal) {
+        Optional<RcuEntry> entry = PermissionService.entry(current, rcu);
+        if (entry.isEmpty() || !entry.get().gps()) {
+            return GpsReport.NONE;
+        }
+        if (signal != FpvSignal.CONNECTED || observer == null) {
+            return GpsReport.NO_FIX;
+        }
+        boolean sameDimension = entry.get().location().dimension()
+                .equals(observer.level().dimension().location().toString());
+        return RemoteReach.worldPositionOf(current, rcu, observer.getY())
+                .map(position -> new GpsReport(true, new GpsFix(position.x, position.y, position.z, sameDimension)))
+                .orElse(GpsReport.NO_FIX);
     }
 
     private static void sendStatus(MinecraftServer current, ServerPlayer player, Session session) {

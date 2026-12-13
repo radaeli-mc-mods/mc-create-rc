@@ -34,6 +34,8 @@ public final class RcGuiIcons {
     public static final int SIGNAL_3_V = 0;
     public static final int SIGNAL_4_U = 0;
     public static final int SIGNAL_4_V = 8;
+    public static final int PLAYER_U = 8;
+    public static final int PLAYER_V = 8;
 
     private RcGuiIcons() {
     }

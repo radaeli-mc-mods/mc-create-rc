@@ -1,7 +1,7 @@
 # Plano: HUD editável do FPV e upgrade GPS — Create: RC
 
 **Data:** 2026-12-12
-**Status:** H1 implementada, aguardando validação em jogo ([VALIDACAO-HUD-FPV.md](VALIDACAO-HUD-FPV.md)); H2 não iniciada. D1 fechada, D5 adotada como recomendada (`H`); D2 a D4 e D6 abertas (ver o fim do documento).
+**Status:** H1 implementada, aguardando validação em jogo ([VALIDACAO-HUD-FPV.md](VALIDACAO-HUD-FPV.md)); H2 implementada, aguardando validação em jogo ([VALIDACAO-GPS.md](VALIDACAO-GPS.md)), com item e modelos de placeholder. D1 fechada; D2 a D6 adotadas como recomendadas (ver o fim do documento).
 **Relação com os outros planos:** entra depois dos ajustes A1 a A5 ([PLANO-AJUSTES-POS-FASE-12.md](PLANO-AJUSTES-POS-FASE-12.md)) e antes de profiling (13) e release (14) do [plano de implementação](PLANO-IMPLEMENTACAO.md). Cada fase fecha com o seu `docs/VALIDACAO-<FASE>.md`.
 
 ## Visão geral

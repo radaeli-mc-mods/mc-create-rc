@@ -2,7 +2,6 @@ package com.radaeli.create_rc.rcu;
 
 import com.mojang.serialization.MapCodec;
 import com.radaeli.create_rc.permissions.RcuAccessService;
-import com.radaeli.create_rc.range.AntennaItem;
 import com.radaeli.create_rc.pilot.PilotOutput;
 import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
 import net.minecraft.core.BlockPos;
@@ -47,6 +46,9 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
     /** The tier of the installed antenna, 0 for none. Kept in agreement with the antenna slot by the block entity. */
     public static final IntegerProperty ANTENNA = IntegerProperty.create("antenna", 0, 4);
 
+    /** A GPS module is installed; kept like {@link #ANTENNA}. */
+    public static final BooleanProperty GPS = BooleanProperty.create("gps");
+
     private static final VoxelShape SHAPE = Shapes.or(
             Block.box(0, 0, 0, 16, 4, 16),
             Block.box(1, 4, 1, 15, 7, 15),
@@ -58,12 +60,12 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
 
     public RemoteControlUnitBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(POWERED, false).setValue(ANTENNA, 0));
+        registerDefaultState(stateDefinition.any().setValue(POWERED, false).setValue(ANTENNA, 0).setValue(GPS, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(POWERED, ANTENNA);
+        builder.add(POWERED, ANTENNA, GPS);
     }
 
     @Override
@@ -71,11 +73,11 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
         return SHAPE;
     }
 
-    /** An antenna in hand goes into the RCU's antenna slot; anything else opens the access screen as before. */
+    /** An upgrade in hand goes into its slot of the RCU; anything else opens the access screen as before. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {
-        if (!(stack.getItem() instanceof AntennaItem)) {
+        if (UpgradeType.of(stack).isEmpty()) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer

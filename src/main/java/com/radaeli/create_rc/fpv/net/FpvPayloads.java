@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.fpv.net;
 
+import com.radaeli.create_rc.fpv.gps.GpsFix;
+import com.radaeli.create_rc.fpv.gps.GpsReport;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import io.netty.buffer.ByteBuf;
@@ -196,9 +198,11 @@ public final class FpvPayloads {
      * @param linkWarning the link is weak, halfway into the degradation zone or further: the HUD warns
      * @param outOfRange the player is beyond the range; the session is interrupted and waits for the link to return
      * @param noAntenna the installation has no antenna, so the view reaches only Create's native range
+     * @param gps the installation's GPS module and position
      */
     public record Status(UUID session, int signal, float speed, boolean piloting, int transitionMillis,
-                         int linkQuality, int linkBars, boolean linkWarning, boolean outOfRange, boolean noAntenna)
+                         int linkQuality, int linkBars, boolean linkWarning, boolean outOfRange, boolean noAntenna,
+                         GpsReport gps)
             implements CustomPacketPayload {
         public static final int INTERVAL_TICKS = 5;
         public static final Type<Status> TYPE = new Type<>(id("fpv_status"));
@@ -214,10 +218,38 @@ public final class FpvPayloads {
                     buf.writeBoolean(value.linkWarning());
                     buf.writeBoolean(value.outOfRange());
                     buf.writeBoolean(value.noAntenna());
+                    writeGps(buf, value.gps());
                 },
                 buf -> new Status(buf.readUUID(), buf.readVarInt(), buf.readFloat(), buf.readBoolean(),
                         buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
-                        buf.readBoolean()));
+                        buf.readBoolean(), readGps(buf)));
+
+        /** A boolean for the module; with it, one for the position, and only then the position itself. */
+        private static void writeGps(FriendlyByteBuf buf, GpsReport gps) {
+            buf.writeBoolean(gps.installed());
+            if (!gps.installed()) {
+                return;
+            }
+            GpsFix fix = gps.fix();
+            buf.writeBoolean(fix != null);
+            if (fix != null) {
+                buf.writeDouble(fix.x());
+                buf.writeDouble(fix.y());
+                buf.writeDouble(fix.z());
+                buf.writeBoolean(fix.sameDimension());
+            }
+        }
+
+        private static GpsReport readGps(FriendlyByteBuf buf) {
+            if (!buf.readBoolean()) {
+                return GpsReport.NONE;
+            }
+            if (!buf.readBoolean()) {
+                return GpsReport.NO_FIX;
+            }
+            return new GpsReport(true, new GpsFix(buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readBoolean()));
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

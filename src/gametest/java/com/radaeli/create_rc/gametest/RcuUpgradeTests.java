@@ -163,9 +163,16 @@ public final class RcuUpgradeTests {
                     owner.getInventory().clearContent();
                     RcuUpgradesMenu menu = new RcuUpgradesMenu(1, owner.getInventory(), unit, unit.rcuId());
 
-                    check(menu.slots.size() == 1 + 36, "the menu has " + menu.slots.size() + " slots");
-                    check(menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).x == 80 && menu.getSlot(0).y == 35,
+                    check(menu.slots.size() == 2 + 36, "the menu has " + menu.slots.size() + " slots");
+                    check(menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).x == 80 && menu.getSlot(0).y == 26,
                             "the antenna slot is not where the screen draws it");
+                    check(menu.getSlot(RcuUpgradesMenu.GPS_SLOT).x == 80 && menu.getSlot(1).y == 51,
+                            "the GPS slot is not where the screen draws it");
+                    check(menu.getSlot(1).mayPlace(new ItemStack(ModContent.GPS_MODULE.get())), "a GPS is refused");
+                    check(!menu.getSlot(1).mayPlace(new ItemStack(ModContent.DISH_ANTENNA.get())),
+                            "an antenna fits the GPS slot");
+                    check(!menu.getSlot(0).mayPlace(new ItemStack(ModContent.GPS_MODULE.get())),
+                            "a GPS fits the antenna slot");
                     check(menu.getSlot(0).mayPlace(new ItemStack(ModContent.DISH_ANTENNA.get())), "an antenna is refused");
                     check(!menu.getSlot(0).mayPlace(new ItemStack(Items.STONE)), "stone fits the antenna slot");
                     check(menu.getSlot(0).getMaxStackSize() == 1, "the antenna slot takes more than one");
@@ -174,19 +181,19 @@ public final class RcuUpgradeTests {
                     // Shift-click from the inventory: the antenna goes to its slot, stone stays in the player's slots.
                     owner.getInventory().setItem(10, new ItemStack(ModContent.DISH_ANTENNA.get()));
                     owner.getInventory().setItem(11, new ItemStack(Items.STONE));
-                    menu.quickMoveStack(owner, 1 + 1);
+                    menu.quickMoveStack(owner, 2 + 1);
                     check(unit.antennaTier() == 3, "the antenna did not reach its slot");
                     check(owner.getInventory().getItem(10).isEmpty(), "the antenna was copied, not moved");
                     check(stateTier(level, pos) == 3 && RcuScene.entry(level, id[0]).antennaTier() == 3,
                             "the block and the index did not follow the menu");
-                    menu.quickMoveStack(owner, 1 + 2);
+                    menu.quickMoveStack(owner, 2 + 2);
                     check(unit.antennaTier() == 3, "stone replaced the antenna");
                     check(owner.getInventory().getItem(11).isEmpty()
                             && owner.getInventory().countItem(Items.STONE) == 1, "the stone was lost or duplicated");
 
                     // A second antenna cannot go into the taken slot.
                     owner.getInventory().setItem(12, new ItemStack(ModContent.COPPER_ANTENNA.get()));
-                    menu.quickMoveStack(owner, 1 + 3);
+                    menu.quickMoveStack(owner, 2 + 3);
                     check(unit.antennaTier() == 3, "a second antenna replaced the first");
                     check(owner.getInventory().countItem(ModContent.COPPER_ANTENNA.get()) == 1, "the second antenna was lost");
 
@@ -195,6 +202,14 @@ public final class RcuUpgradeTests {
                     check(unit.antennaTier() == 0 && stateTier(level, pos) == 0
                             && RcuScene.entry(level, id[0]).antennaTier() == 0, "taking the antenna out left it in place");
                     check(owner.getInventory().countItem(ModContent.DISH_ANTENNA.get()) == 1, "the antenna was lost");
+
+                    // The GPS goes to its own slot and back.
+                    owner.getInventory().setItem(13, new ItemStack(ModContent.GPS_MODULE.get()));
+                    menu.quickMoveStack(owner, 2 + 4);
+                    check(unit.upgradeMirror().gps() && RcuScene.entry(level, id[0]).gps(), "the GPS did not reach its slot");
+                    menu.quickMoveStack(owner, RcuUpgradesMenu.GPS_SLOT);
+                    check(!unit.upgradeMirror().gps()
+                            && owner.getInventory().countItem(ModContent.GPS_MODULE.get()) == 1, "the GPS was lost");
 
                     // Away from the block, the menu closes.
                     owner.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 40);
@@ -256,6 +271,7 @@ public final class RcuUpgradeTests {
                 .thenExecute(() -> {
                     RemoteControlUnitBlockEntity unit = RcuScene.unit(level, pos);
                     PilotScene.installAntenna(unit, 4);
+                    unit.upgrades().setItem(UpgradeType.GPS.slot(), new ItemStack(ModContent.GPS_MODULE.get()));
                     CompoundTag saved = unit.saveWithFullMetadata(level.registryAccess());
                     RemoteControlUnitBlockEntity loaded = new RemoteControlUnitBlockEntity(pos, level.getBlockState(pos));
                     loaded.loadWithComponents(saved, level.registryAccess());
@@ -269,7 +285,9 @@ public final class RcuUpgradeTests {
                     check(drops.stream().noneMatch(drop -> drop.getItem().is(ModContent.REMOTE_CONTROL_UNIT_ITEM.get())
                             && !drop.getItem().getComponentsPatch().isEmpty()), "the antenna went into the RCU item");
                     check(RcuScene.entry(level, id[0]) == null, "the identity outlived the block");
-                    check(UpgradeType.values().length == 1, "a new upgrade type needs its own tests");
+                    check(drops.stream().anyMatch(drop -> drop.getItem().is(ModContent.GPS_MODULE.get())),
+                            "breaking the RCU lost its GPS: " + drops);
+                    check(UpgradeType.values().length == 2, "a new upgrade type needs its own tests");
                 })
                 .thenExecute(() -> RcuScene.releaseAll())
                 .thenSucceed();

@@ -193,11 +193,11 @@ public final class RcuRegistry {
     }
 
     /**
-     * The upgrades of {@code unit} changed: the block state shows the antenna, and the index entry keeps its tier so
-     * the range can be read without the block. Takes effect on the next check of every session.
+     * The upgrades of {@code unit} changed: the block state shows them, and the index entry keeps a copy so their
+     * effect can be read without the block. Takes effect on the next check of every session.
      */
     static void upgradesChanged(ServerLevel level, RemoteControlUnitBlockEntity unit) {
-        unit.syncAntennaState();
+        unit.syncUpgradeState();
         UUID id = unit.rcuId();
         if (id == null) {
             return;
@@ -206,8 +206,8 @@ public final class RcuRegistry {
         MinecraftServer server = level.getServer();
         RcuIndex index = indexOf(server);
         RcuLocation here = locationOf(level, unit.getBlockPos());
-        index.find(id).filter(entry -> entry.location().equals(here) && entry.antennaTier() != unit.antennaTier())
-                .ifPresent(entry -> put(server, index, entry.withAntenna(unit.antennaTier()), "antenna changed"));
+        index.find(id).filter(entry -> entry.location().equals(here) && !entry.upgrades().equals(unit.upgradeMirror()))
+                .ifPresent(entry -> put(server, index, entry.withUpgrades(unit.upgradeMirror()), "upgrades changed"));
     }
 
     static void beginMove(ServerLevel from, BlockPos fromPos) {
@@ -238,9 +238,9 @@ public final class RcuRegistry {
         }
         RcuEntry entry = index.find(unit.rcuId())
                 .map(existing -> existing.withLocation(destination, sublevel))
-                .map(existing -> existing.withAntenna(unit.antennaTier()))
+                .map(existing -> existing.withUpgrades(unit.upgradeMirror()))
                 .orElseGet(() -> new RcuEntry(unit.rcuId(), unit.owner(), unit.accessMode(),
-                        unit.allowedPlayers(), destination, sublevel, unit.antennaTier()));
+                        unit.allowedPlayers(), destination, sublevel, unit.upgradeMirror()));
         put(to.getServer(), index, entry, "moved");
         // During an assembly the destination sublevel may not be registered yet, so the sublevel read above
         // can be missing; the next tick confirms it instead of waiting for the sweep.
@@ -265,17 +265,17 @@ public final class RcuRegistry {
             case REPLACE_COPIED_ID -> mint(server, index, unit, here, sublevel, "copied");
             case REGISTER -> put(server, index,
                     new RcuEntry(blockId, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel,
-                            unit.antennaTier()),
+                            unit.upgradeMirror()),
                     "registered");
             case CONFIRM -> {
                 RcuEntry entry = existing.get();
-                if (!Objects.equals(entry.sublevelId(), sublevel) || entry.antennaTier() != unit.antennaTier()) {
-                    put(server, index, entry.withLocation(here, sublevel).withAntenna(unit.antennaTier()),
-                            "sublevel or antenna changed");
+                if (!Objects.equals(entry.sublevelId(), sublevel) || !entry.upgrades().equals(unit.upgradeMirror())) {
+                    put(server, index, entry.withLocation(here, sublevel).withUpgrades(unit.upgradeMirror()),
+                            "sublevel or upgrades changed");
                 }
             }
             case RELOCATE -> put(server, index,
-                    existing.get().withLocation(here, sublevel).withAntenna(unit.antennaTier()), "relocated");
+                    existing.get().withLocation(here, sublevel).withUpgrades(unit.upgradeMirror()), "relocated");
             case IGNORE_RETIRED -> {
             }
         }
@@ -451,10 +451,10 @@ public final class RcuRegistry {
                     put(server, index, current, "sublevel changed");
                 }
                 // The block is the authority on its upgrades: a mismatch means a change that did not reach the index.
-                if (current.antennaTier() != unit.antennaTier()) {
-                    put(server, index, current.withAntenna(unit.antennaTier()), "antenna changed");
+                if (!current.upgrades().equals(unit.upgradeMirror())) {
+                    put(server, index, current.withUpgrades(unit.upgradeMirror()), "upgrades changed");
                 }
-                unit.syncAntennaState();
+                unit.syncUpgradeState();
                 SubLevel containing = Sable.HELPER.getContaining(level, pos);
                 if (containing != null) {
                     rememberChunk(server, containing);
@@ -506,7 +506,7 @@ public final class RcuRegistry {
         UUID id = UUID.randomUUID();
         unit.setRcuId(id);
         put(server, index, new RcuEntry(id, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel,
-                unit.antennaTier()), reason);
+                unit.upgradeMirror()), reason);
     }
 
     private static void put(MinecraftServer server, RcuIndex index, RcuEntry entry, String reason) {

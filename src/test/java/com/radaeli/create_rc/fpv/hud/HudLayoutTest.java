@@ -38,6 +38,10 @@ class HudLayoutTest {
             // Altitude: its text at (w - 10 - its width, h - 40).
             assertBox(w - 10 - 40 - 4, h - 40 - 2, layout.resolve(HudElement.ALTITUDE, 48, 13, w, h));
             // The controller: at x 1, its bottom 3 pixels above the speed's text.
+            // The GPS stacks above the altitude, the wide ones clear of the line of the camera keys.
+            assertBox(w - 6 - 70, h - 46 - 13, layout.resolve(HudElement.GPS_DISTANCE, 70, 13, w, h));
+            assertBox(w - 6 - 110, h - 84 - 13, layout.resolve(HudElement.GPS_COORDINATES, 110, 13, w, h));
+            assertBox(w - 6 - 78, h - 101 - 78, layout.resolve(HudElement.GPS_COMPASS, 78, 78, w, h));
             assertBox(1, h - 9 - 3 - 57, layout.resolve(HudElement.CONTROLLER, 120, 57, w, h));
             // The reticle around the centre pixel.
             assertBox(w / 2 - 7, h / 2 - 7, layout.resolve(HudElement.RETICLE, 14, 14, w, h));

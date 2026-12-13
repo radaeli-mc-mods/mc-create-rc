@@ -138,10 +138,24 @@ public final class RemoteReach {
             if (!level.dimension().equals(player.level().dimension())) {
                 return Optional.of(ReachRules.Position.ELSEWHERE);
             }
-            return loadedPosition(level, entry)
-                    .or(() -> storedPosition(server, level, entry, player.getY()))
+            return worldPosition(server, level, entry, player.getY())
                     .map(pos -> new ReachRules.Position(true, pos.distanceTo(player.position())));
         });
+    }
+
+    /**
+     * Where the RCU is in the world of its own dimension, the same place the range is measured to; empty when its
+     * pose is not known. {@code y} stands for the height when only the chunk of an unloaded sublevel is.
+     */
+    public static Optional<Vec3> worldPositionOf(MinecraftServer server, UUID rcuId, double y) {
+        return PermissionService.entry(server, rcuId).flatMap(entry -> {
+            ServerLevel level = RcuRegistry.levelOf(server, entry);
+            return level == null ? Optional.empty() : worldPosition(server, level, entry, y);
+        });
+    }
+
+    private static Optional<Vec3> worldPosition(MinecraftServer server, ServerLevel level, RcuEntry entry, double y) {
+        return loadedPosition(level, entry).or(() -> storedPosition(server, level, entry, y));
     }
 
     /**

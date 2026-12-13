@@ -15,11 +15,12 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The two ways a player changes an RCU's upgrades: the upgrades menu, opened from the RCU home, and an antenna
+ * The two ways a player changes an RCU's upgrades: the upgrades menu, opened from the RCU home, and an upgrade
  * installed straight from the hand. Both ask for the same permission as configuring the RCU (the owner, or an
  * operator), and both are decided on the server.
  */
@@ -67,13 +68,14 @@ public final class RcuUpgradeService {
     }
 
     /**
-     * Installs the antenna in {@code hand} into the RCU's antenna slot. An antenna already there goes to the player
-     * (the hand, if it is empty now, otherwise the inventory), so nothing is lost.
+     * Installs the upgrade in {@code hand} into its slot of the RCU. One already there goes to the player (the hand,
+     * if it is empty now, otherwise the inventory), so nothing is lost.
      */
     public static boolean install(ServerPlayer player, ServerLevel level, BlockPos pos,
                                   RemoteControlUnitBlockEntity unit, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (!UpgradeType.ANTENNA.accepts(held)) {
+        Optional<UpgradeType> type = UpgradeType.of(held);
+        if (type.isEmpty()) {
             return false;
         }
         if (!mayChange(player, unit.owner())) {
@@ -81,10 +83,11 @@ public final class RcuUpgradeService {
             return false;
         }
         RcuUpgradeContainer upgrades = unit.upgrades();
-        int slot = UpgradeType.ANTENNA.slot();
+        int slot = type.get().slot();
         ItemStack previous = upgrades.getItem(slot);
         if (ItemStack.isSameItemSameComponents(previous, held)) {
-            player.displayClientMessage(Component.translatable("message.create_rc.rcu.antenna_same"), true);
+            player.displayClientMessage(Component.translatable(
+                    "message.create_rc.rcu." + type.get().name().toLowerCase(Locale.ROOT) + "_same"), true);
             return false;
         }
         ItemStack installed = held.copyWithCount(1);

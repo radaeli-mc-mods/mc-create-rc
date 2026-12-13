@@ -170,7 +170,8 @@ public final class StructureChangeTests {
         MinecraftServer server = level.getServer();
         LifecycleScene.reset(server);
         LoadingConfig.override("gracePeriodTicks", 20);
-        PilotScene.Rig a = PilotScene.Rig.at(level, new BlockPos(5100, 100, 8000));
+        // Only one of the two has a GPS: the merge leaves the survivor with its own upgrades and adds nothing.
+        PilotScene.Rig a = PilotScene.Rig.at(level, new BlockPos(5100, 100, 8000)).withGps();
         PilotScene.Rig b = PilotScene.Rig.at(level, new BlockPos(5112, 100, 8000));
         ServerPlayer first = PilotScene.pilot(level, a.origin().offset(0, 0, PilotScene.STANDOFF));
         ServerPlayer second = PilotScene.pilot(level, b.origin().offset(0, 0, PilotScene.STANDOFF));
@@ -229,6 +230,8 @@ public final class StructureChangeTests {
                     retired[0] = index.isRetired(a.rcuId()) ? a.rcuId() : b.rcuId();
                     survivor[0] = retired[0].equals(a.rcuId()) ? b.rcuId() : a.rcuId();
                     check(!index.isRetired(survivor[0]), "both RCUs were retired");
+                    check(index.find(survivor[0]).orElseThrow().gps() == survivor[0].equals(a.rcuId()),
+                            "the merge changed the survivor's GPS");
                     check(index.find(retired[0]).isEmpty(), "the retired RCU is still an installation");
                     check(survivor[0].equals(RcuRegistry.resolve(server, retired[0])), "the alias is not resolved");
                     check(vehicles[1].sublevelId().equals(LifecycleScene.entry(server, survivor[0]).sublevelId()),
@@ -300,6 +303,8 @@ public final class StructureChangeTests {
                     check(index.find(retired[0]).isEmpty(), "the retired block was registered again");
                     check(index.isRetired(retired[0]), "the alias was lost");
                     check(LifecycleScene.entry(server, survivor[0]).sublevelId() == null, "the survivor is not static");
+                    check(LifecycleScene.entry(server, survivor[0]).gps() == survivor[0].equals(a.rcuId()),
+                            "the disassembly lost or added a GPS");
                     check(SessionRegistry.pilot().size() == 0, "a pilot survived the disassembly");
                     LifecycleScene.reset(server);
                 })

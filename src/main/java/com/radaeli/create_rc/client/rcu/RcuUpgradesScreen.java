@@ -31,15 +31,16 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
  * The RCU's upgrades (phase 10), a flow screen of the home: a plain container screen, so JEI and other inventory
  * mods see the antenna slot. Drawn without a texture in the home's look ({@link RcuTheme}): a slate panel with the
- * copper stripe, the antenna socket in the middle, what the fitted antenna gives on the left and a turning preview
- * of the RCU wearing it on the right, which plays the block's drop-in animation when the antenna changes. What the
- * antenna gives comes from the server (the range is the admin's config), in the same snapshot the home reads; the
- * back button returns to the home.
+ * copper stripe, the antenna and GPS sockets in the middle, what the fitted antenna (or the hovered socket's upgrade)
+ * gives on the left and a turning preview of the RCU wearing them on the right, which plays the block's drop-in
+ * animation when the antenna changes. What an upgrade gives comes from the server (the range is the admin's config),
+ * in the same snapshot the home reads; the back button returns to the home.
  */
 public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgradesMenu> implements RcuSnapshotView {
     private static final int PANEL = 0xFF141619;
@@ -127,6 +128,18 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
+        UpgradeType socket = hoveredSocket();
+        if (socket != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+            graphics.renderTooltip(font, Component.translatable("container.create_rc.rcu_upgrades."
+                    + socket.name().toLowerCase(Locale.ROOT)), mouseX, mouseY);
+        }
+    }
+
+    /** The upgrade whose slot is under the pointer, or {@code null}. */
+    @Nullable
+    private UpgradeType hoveredSocket() {
+        return hoveredSlot == null || hoveredSlot.index >= UpgradeType.values().length
+                ? null : UpgradeType.values()[hoveredSlot.index];
     }
 
     @Override
@@ -143,18 +156,30 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         graphics.fill(x + INFO_X - 2, y + 22, x + INFO_X + INFO_W + 2, y + 70, WELL);
         graphics.fill(x + PREVIEW_X, y + PREVIEW_Y, x + PREVIEW_X + PREVIEW_W, y + PREVIEW_Y + PREVIEW_H, WELL);
         for (Slot slot : menu.slots) {
-            slotFrame(graphics, x + slot.x, y + slot.y, slot.index == RcuUpgradesMenu.ANTENNA_SLOT);
+            slotFrame(graphics, x + slot.x, y + slot.y, slot.index < UpgradeType.values().length);
         }
         ItemStack antenna = menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).getItem();
         if (antenna.isEmpty()) {
             // A faint antenna silhouette in the empty socket.
-            int sx = x + RcuUpgradesMenu.ANTENNA_X;
+            int sx = x + RcuUpgradesMenu.UPGRADE_X;
             int sy = y + RcuUpgradesMenu.ANTENNA_Y;
             graphics.fill(sx + 7, sy + 2, sx + 9, sy + 12, 0x40B5A796);
             graphics.fill(sx + 5, sy + 12, sx + 11, sy + 14, 0x40B5A796);
         }
-        info(graphics, antenna);
-        preview(graphics, antenna, partialTick);
+        ItemStack gps = menu.getSlot(RcuUpgradesMenu.GPS_SLOT).getItem();
+        if (gps.isEmpty()) {
+            // A faint map pin in the empty socket.
+            int sx = x + RcuUpgradesMenu.UPGRADE_X;
+            int sy = y + RcuUpgradesMenu.GPS_Y;
+            graphics.fill(sx + 5, sy + 2, sx + 11, sy + 4, 0x40B5A796);
+            graphics.fill(sx + 4, sy + 4, sx + 6, sy + 8, 0x40B5A796);
+            graphics.fill(sx + 10, sy + 4, sx + 12, sy + 8, 0x40B5A796);
+            graphics.fill(sx + 5, sy + 8, sx + 11, sy + 10, 0x40B5A796);
+            graphics.fill(sx + 7, sy + 10, sx + 9, sy + 14, 0x40B5A796);
+        }
+        UpgradeType shown = hoveredSocket() == UpgradeType.GPS ? UpgradeType.GPS : UpgradeType.ANTENNA;
+        info(graphics, shown, shown == UpgradeType.GPS ? gps : antenna);
+        preview(graphics, antenna, !gps.isEmpty(), partialTick);
     }
 
     private void slotFrame(GuiGraphics graphics, int sx, int sy, boolean socket) {
@@ -171,20 +196,17 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, titleLabelX, 6, TEXT, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, MUTED, false);
-        Component socket = Component.translatable("container.create_rc.rcu_upgrades.antenna");
-        graphics.drawString(font, socket, RcuUpgradesMenu.ANTENNA_X + 8 - font.width(socket) / 2,
-                RcuUpgradesMenu.ANTENNA_Y - 14, MUTED, false);
     }
 
     /**
-     * What the fitted antenna gives: its name in copper, then the first line of the server's report (the range), or
-     * what the empty slot leaves. The whole report is on the home.
+     * What an installed upgrade gives: its name in copper, then the first line of the server's report (the antenna's
+     * range), or what the empty slot leaves. The whole report is on the home.
      */
-    private void info(GuiGraphics graphics, ItemStack antenna) {
+    private void info(GuiGraphics graphics, UpgradeType type, ItemStack installed) {
         int x = leftPos + INFO_X;
         int y = topPos + 26;
-        RcuAccessPayloads.ImpactLine first = firstAntennaLine();
-        if (!(antenna.getItem() instanceof AntennaItem item)) {
+        RcuAccessPayloads.ImpactLine first = firstLine(type);
+        if (installed.isEmpty()) {
             if (first != null) {
                 for (FormattedCharSequence line : font.split(lineText(first), INFO_W)) {
                     graphics.drawString(font, line, x, y, MUTED, false);
@@ -193,13 +215,13 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
             }
             return;
         }
-        List<FormattedCharSequence> name = font.split(antenna.getHoverName(), INFO_W);
+        List<FormattedCharSequence> name = font.split(installed.getHoverName(), INFO_W);
         for (FormattedCharSequence line : name) {
             graphics.drawString(font, line, x, y, COPPER, false);
             y += font.lineHeight + 1;
         }
         y += 3;
-        // The report can lag one round trip behind the slot; it only shows when it describes an antenna.
+        // The report can lag one round trip behind the slot; it only shows when it describes an installed upgrade.
         if (first != null && !first.labelKey().isEmpty()) {
             int color = RcuTheme.color(UpgradeImpact.Emphasis.ofOrdinal(first.emphasis()));
             for (FormattedCharSequence line : font.split(lineText(first), INFO_W)) {
@@ -208,17 +230,19 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
             }
         }
         // The tier mark of DESIGN-CONTROLE D4: one pin per tier.
-        for (int i = 0; i < item.tier().level(); i++) {
-            graphics.fill(x + i * 4, y + 3, x + i * 4 + 2, y + 6, COPPER);
+        if (installed.getItem() instanceof AntennaItem item) {
+            for (int i = 0; i < item.tier().level(); i++) {
+                graphics.fill(x + i * 4, y + 3, x + i * 4 + 2, y + 6, COPPER);
+            }
         }
     }
 
     @Nullable
-    private RcuAccessPayloads.ImpactLine firstAntennaLine() {
-        if (latest == null || latest.upgrades().size() <= UpgradeType.ANTENNA.slot()) {
+    private RcuAccessPayloads.ImpactLine firstLine(UpgradeType type) {
+        if (latest == null || latest.upgrades().size() <= type.slot()) {
             return null;
         }
-        List<RcuAccessPayloads.ImpactLine> lines = latest.upgrades().get(UpgradeType.ANTENNA.slot()).lines();
+        List<RcuAccessPayloads.ImpactLine> lines = latest.upgrades().get(type.slot()).lines();
         return lines.isEmpty() ? null : lines.get(0);
     }
 
@@ -256,8 +280,8 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         }
     }
 
-    /** The RCU wearing the fitted antenna, turning slowly, with the drop-in animation when it changes. */
-    private void preview(GuiGraphics graphics, ItemStack antenna, float partialTick) {
+    /** The RCU wearing its upgrades, turning slowly, with the drop-in animation when the antenna changes. */
+    private void preview(GuiGraphics graphics, ItemStack antenna, boolean gps, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         int tier = antenna.getItem() instanceof AntennaItem item ? item.tier().level() : 0;
         long now = Util.getMillis();
@@ -273,7 +297,8 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         double ticks = now / 50.0;
 
         BlockState state = ModContent.REMOTE_CONTROL_UNIT.get().defaultBlockState()
-                .setValue(RemoteControlUnitBlock.ANTENNA, 0);
+                .setValue(RemoteControlUnitBlock.ANTENNA, 0)
+                .setValue(RemoteControlUnitBlock.GPS, gps);
         PoseStack pose = graphics.pose();
         graphics.enableScissor(leftPos + PREVIEW_X, topPos + PREVIEW_Y, leftPos + PREVIEW_X + PREVIEW_W,
                 topPos + PREVIEW_Y + PREVIEW_H);
