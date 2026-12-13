@@ -37,8 +37,9 @@ import java.util.UUID;
 /**
  * The RCU's home (A3), opened by right-clicking the block: a summary of the installation, upgrades first. Each
  * upgrade slot is a card built from the lines the server sent for it ({@link RcuAccessPayloads.UpgradeCard}), so a
- * new upgrade type shows up here without code of its own. Below the upgrades, the access mode in one line. Each
- * section ends with the button to its own screen, which comes back here.
+ * new upgrade type shows up here without code of its own. Below the upgrades, the access mode in one line, then
+ * whether the RCU emits redstone while piloted. Each section ends with the button to its own screen, which comes
+ * back here.
  */
 public final class RcuHomeScreen extends UiScreen implements RcuSnapshotView {
     private static final int PANEL_W = 268;
@@ -62,6 +63,7 @@ public final class RcuHomeScreen extends UiScreen implements RcuSnapshotView {
     private final ScrollView cardsView;
     private final Button upgradesButton;
     private final Row modeRow;
+    private final Row outputRow;
 
     public RcuHomeScreen(RcuAccessPayloads.Snapshot initial) {
         this(initial, new Column(0, Alignment.CENTER, Alignment.CENTER));
@@ -78,6 +80,7 @@ public final class RcuHomeScreen extends UiScreen implements RcuSnapshotView {
                 .setVariant(ButtonVariant.PRIMARY);
         this.upgradesButton.setPreferredSize(FLOW_BUTTON_W, 18);
         this.modeRow = new Row(6, Alignment.START, Alignment.CENTER);
+        this.outputRow = new Row(6, Alignment.START, Alignment.CENTER);
 
         this.bodyColumn = new Column(4, Alignment.START, Alignment.STRETCH);
         buildBody();
@@ -110,6 +113,16 @@ public final class RcuHomeScreen extends UiScreen implements RcuSnapshotView {
                 () -> Minecraft.getInstance().setScreen(new RcuAccessScreen(data)));
         accessButton.setPreferredSize(FLOW_BUTTON_W, 18);
         bodyColumn.add(flowRow(accessButton));
+
+        bodyColumn.add(new Divider(Divider.Orientation.HORIZONTAL, 1, null, Insets.symmetric(0, 2)));
+
+        bodyColumn.add(new Label(Component.translatable("screen.create_rc.rcu_output.section"),
+                RcuTheme.PALETTE.mutedText()));
+        bodyColumn.add(outputRow);
+        Button outputButton = new Button(Component.translatable("screen.create_rc.rcu_home.output_settings"),
+                () -> Minecraft.getInstance().setScreen(new RcuOutputScreen(data)));
+        outputButton.setPreferredSize(FLOW_BUTTON_W, 18);
+        bodyColumn.add(flowRow(outputButton));
 
         bodyColumn.add(Spacer.fixed(1, PAD_Y - 4));
     }
@@ -191,6 +204,19 @@ public final class RcuHomeScreen extends UiScreen implements RcuSnapshotView {
                 : Component.translatable("screen.create_rc.rcu_home.owner_only"));
 
         rebuildMode();
+        rebuildOutput();
+    }
+
+    private void rebuildOutput() {
+        for (var child : List.copyOf(outputRow.children())) {
+            outputRow.remove(child);
+        }
+        outputRow.add(new IconView(UiIcons.TRANSFER, data.redstoneOutput()
+                ? RcuTheme.PALETTE.success() : RcuTheme.PALETTE.mutedText()));
+        outputRow.add(new Label(RcuOutputScreen.stateText(data.redstoneOutput())));
+        outputRow.add(new Label(Component.translatable(data.redstoneOutput()
+                ? "screen.create_rc.rcu_home.output_hint.on"
+                : "screen.create_rc.rcu_home.output_hint.off"), RcuTheme.PALETTE.mutedText()));
     }
 
     /** One upgrade slot: the item (or an empty socket) on the left, its name and impact lines on the right. */

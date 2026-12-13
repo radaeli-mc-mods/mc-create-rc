@@ -109,7 +109,10 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
         return RenderShape.MODEL;
     }
 
-    /** The output of PRD 4.6: full power while a pilot is active, which the block reports on every side. */
+    /**
+     * The output of PRD 4.6: full power while a pilot is active and the owner turned the output on, which the block
+     * reports on every side.
+     */
     @Override
     protected boolean isSignalSource(BlockState state) {
         return true;

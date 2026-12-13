@@ -2,6 +2,7 @@ package com.radaeli.create_rc.permissions;
 
 import com.mojang.authlib.GameProfile;
 import com.radaeli.create_rc.loading.LoadingConfig;
+import com.radaeli.create_rc.pilot.PilotOutput;
 import com.radaeli.create_rc.range.RangeSettings;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.AccessMode;
@@ -39,7 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Server-authoritative logic for the RCU screens (the home, access and the upgrades report). Mirrors
+ * Server-authoritative logic for the RCU screens (the home, access, redstone output and the upgrades report). Mirrors
  * {@link AccessCommands} so the GUI and commands enforce the exact same ownership, reach, and revocation rules.
  *
  * <p>Every screen reads one {@link RcuAccessPayloads.Snapshot}. Right-clicking the RCU sends one that opens the home;
@@ -214,6 +215,28 @@ public final class RcuAccessService {
         return snap;
     }
 
+    /**
+     * Turns the redstone output of {@code rcuId} on or off, with the same reach and ownership checks as the access
+     * settings, and updates the block's neighbours at once, so a pilot already flying sees the change.
+     */
+    public static RcuAccessPayloads.Snapshot setRedstoneOutput(ServerPlayer player, UUID rcuId, boolean enabled) {
+        MinecraftServer server = player.server;
+        Resolved target = resolveForEdit(server, player, rcuId);
+        if (target.error() != null) {
+            return target.error();
+        }
+        RemoteControlUnitBlockEntity unit = target.unit();
+        unit.setRedstoneOutput(enabled);
+        if (unit.getLevel() instanceof ServerLevel level) {
+            PilotOutput.refresh(level, unit.getBlockPos());
+        }
+        RcuAccessPayloads.Snapshot snap = snapshot(server, player, target.entry(), unit, false,
+                enabled ? "screen.create_rc.rcu_output.feedback.on" : "screen.create_rc.rcu_output.feedback.off",
+                "", false);
+        PacketDistributor.sendToPlayer(player, snap);
+        return snap;
+    }
+
     static RcuAccessPayloads.Snapshot snapshot(MinecraftServer server, ServerPlayer viewer, RcuEntry entry,
                                                @Nullable RemoteControlUnitBlockEntity unit, boolean open,
                                                String feedbackKey, String feedbackArg, boolean feedbackError) {
@@ -250,6 +273,7 @@ public final class RcuAccessService {
                 canEdit,
                 allowed,
                 upgradeCards(unit),
+                unit != null && unit.redstoneOutput(),
                 feedbackKey,
                 feedbackArg,
                 feedbackError
@@ -287,7 +311,7 @@ public final class RcuAccessService {
         if (found.isEmpty()) {
             RcuAccessPayloads.Snapshot err = new RcuAccessPayloads.Snapshot(
                     false, rcuId, rcuId.toString().substring(0, 8), "-", false, 0, 0, 0, false,
-                    List.of(), upgradeCards(null), "message.create_rc.session.unknown_rcu", "", true);
+                    List.of(), upgradeCards(null), false, "message.create_rc.session.unknown_rcu", "", true);
             PacketDistributor.sendToPlayer(player, err);
             return new Resolved(null, null, err);
         }

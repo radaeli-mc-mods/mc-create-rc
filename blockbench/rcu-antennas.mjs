@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates the RCU antenna models (phase 10) and the antenna item sprites. Run from the repository root:
+// Generates the RCU antenna models (phase 10), the GPS compass, and their item sprites. Run from the repository root:
 //
 //   node blockbench/rcu-antennas.mjs
 //
@@ -10,6 +10,11 @@
 //   models/block/rcu_antenna_t<N>_led.json                    its status LED, drawn full bright while it blinks
 //   models/block/rcu_antenna_t4_ring.json                     (tier 4) a floating ring, drawn spinning three times
 //   textures/item/<item>.png                                  16x16 sprites of the four antenna items
+//   blockbench/remote-control-unit/rcu_gps.bbmodel           the GPS compass (case and needle), editable source
+//   textures/block/rcu_gps.png                                its texture; the dial is drawn four texels per pixel
+//   models/block/rcu_gps.json                                 the case, a blockstate part of the RCU (gps=true)
+//   models/block/rcu_gps_needle.json                          the needle, turned towards north by RcuAntennaRenderer
+//   textures/item/gps_module.png                              the GPS module's sprite
 //
 // The antennas stand on the RCU's status dome (6..10 x 12..14 x 6..10). They follow the tier mark of
 // DESIGN-CONTROLE D4: one pin of copper for tier 1, two of brass for tier 2, three of rose quartz for tier 3 and
@@ -195,7 +200,10 @@ const FACES = ['north', 'east', 'south', 'west', 'up', 'down'];
 const faceSize = (el, face) => {
   const [x1, y1, z1] = el.from;
   const [x2, y2, z2] = el.to;
-  const dx = Math.max(1, Math.ceil(x2 - x1)), dy = Math.max(1, Math.ceil(y2 - y1)), dz = Math.max(1, Math.ceil(z2 - z1));
+  // A part may draw finer than one texel per pixel (the GPS dial).
+  const k = el.density || 1;
+  const size = d => Math.max(1, Math.ceil(d * k - 1e-6));
+  const dx = size(x2 - x1), dy = size(y2 - y1), dz = size(z2 - z1);
   return face === 'north' || face === 'south' ? [dx, dy] : face === 'east' || face === 'west' ? [dz, dy] : [dx, dz];
 };
 
@@ -219,7 +227,8 @@ const packAtlas = elements => {
   for (const s of slots) {
     const r = regions.get(`${s.el.name}.${s.face}`);
     for (let v = 0; v < r.h; v++) for (let u = 0; u < r.w; u++) {
-      const c = shade(s.el.material, s.face, u, v, r.w, r.h);
+      const paint = s.el.paint && s.el.paint[s.face];
+      const c = paint ? rgb(paint(u, v, r.w, r.h)) : shade(s.el.material, s.face, u, v, r.w, r.h);
       const i = ((r.py + v) * ATLAS + r.px + u) * 4;
       rgba[i] = c[0]; rgba[i + 1] = c[1]; rgba[i + 2] = c[2]; rgba[i + 3] = c[3];
     }
@@ -285,6 +294,43 @@ for (const t of TIERS) {
   write(path.join(BB_DIR, `${id}.bbmodel`), bbModel(id, all, regions, texture));
 }
 
+// ---------------------------------------------------------------- GPS
+// A brass compass on the crown's south-east corner, clear of every antenna tier, the LED and the dipoles' sockets:
+// a case rounded by two side strips, the dial on its top, and the needle, a model of its own that the renderer turns
+// about the dial's centre (12.5, 12.5) to point north.
+const GPS_CENTRE = 12.5;
+const GPS_DIAL = 13.5;
+
+/** The dial, four texels per pixel: cream, a brass rim, the copper N tick at the north edge and three brass ones. */
+const dial = (u, v, w, h) => {
+  const x = (u + 0.5) / w * 4 - 2;
+  const z = (v + 0.5) / h * 3 - 1.5;
+  if (u === 0 || u === w - 1 || v === 0 || v === h - 1) return MATERIALS.brass[2];
+  if (Math.abs(x) < 0.2 && z < -1.0) return MATERIALS.copper[1];
+  if ((Math.abs(z) < 0.2 && Math.abs(x) > 1.4) || (Math.abs(x) < 0.2 && z > 1.0)) return MATERIALS.brass[1];
+  return (u + v) % 7 ? MATERIALS.cream[3] : MATERIALS.cream[2];
+};
+
+const GPS_CASE = [
+  box('case', 'brass', [10.5, 12, 11], [14.5, GPS_DIAL, 14], { density: 4, paint: { up: dial } }),
+  box('case_north', 'brass', [11, 12, 10.5], [14, GPS_DIAL, 11]),
+  box('case_south', 'brass', [11, 12, 14], [14, GPS_DIAL, 14.5])
+];
+const GPS_NEEDLE = [
+  box('needle_north', 'led', [12.25, GPS_DIAL, 11.1], [12.75, GPS_DIAL + 0.25, GPS_CENTRE]),
+  box('needle_south', 'cream', [12.25, GPS_DIAL, GPS_CENTRE], [12.75, GPS_DIAL + 0.25, 13.9]),
+  box('pivot', 'brass', [12.25, GPS_DIAL, 12.25], [12.75, GPS_DIAL + 0.5, 12.75])
+];
+{
+  const all = [...GPS_CASE, ...GPS_NEEDLE];
+  const { regions, png: texture } = packAtlas(all);
+  const textureId = 'create_rc:block/rcu_gps';
+  write(path.join(ASSETS, 'textures/block/rcu_gps.png'), texture);
+  write(path.join(ASSETS, 'models/block/rcu_gps.json'), modelJson(GPS_CASE, regions, textureId));
+  write(path.join(ASSETS, 'models/block/rcu_gps_needle.json'), modelJson(GPS_NEEDLE, regions, textureId));
+  write(path.join(BB_DIR, 'rcu_gps.bbmodel'), bbModel('rcu_gps', all, regions, texture));
+}
+
 // ---------------------------------------------------------------- item sprites
 // 16x16, '.' transparent. Each sprite shows the antenna standing on its collar, tier pins at the foot.
 const SPRITE_PALETTE = {
@@ -298,6 +344,25 @@ const SPRITE_PALETTE = {
   x: '#FD0000'
 };
 const SPRITES = {
+  // A brass pocket compass with its bail, the needle's red end to the north-east.
+  gps_module: [
+    '......kkkk......',
+    '.....kYyyBk.....',
+    '.....kkbbkk.....',
+    '....kkYYYYkk....',
+    '...kYYYYYYYyk...',
+    '..kYYpPCCPPPyk..',
+    '..kYpPPPPPxPBk..',
+    '.kYYPPPPPxPPBBk.',
+    '.kYPPPPbbPPPpBk.',
+    '.kYPPPpbbPPpPBk.',
+    '.kYYPPaPPPpPBBk.',
+    '..kYpaPPPpPPBk..',
+    '..kyPPPPpPPBBk..',
+    '...kyBBBBBBBk...',
+    '....kkBBBBkk....',
+    '......kkkk......'
+  ],
   copper_antenna: [
     '.......Y........',
     '......YYy.......',
@@ -384,4 +449,4 @@ for (const [item, rows] of Object.entries(SPRITES)) {
   });
   write(path.join(ASSETS, 'textures/item', `${item}.png`), png(16, 16, rgba));
 }
-console.log('rcu antennas: 4 tiers, ring and item sprites written');
+console.log('rcu antennas: 4 tiers, ring, GPS and item sprites written');

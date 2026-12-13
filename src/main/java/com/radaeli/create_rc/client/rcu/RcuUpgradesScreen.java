@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.radaeli.create_rc.permissions.RcuAccessPayloads;
 import com.radaeli.create_rc.range.AntennaItem;
+import com.radaeli.create_rc.rcu.DipoleMotion;
 import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.UpgradeImpact;
@@ -68,6 +69,9 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
     private int shownTier = -1;
     private int previousTier;
     private long changedAt;
+    /** Whether the preview's dipoles are down, null before the first frame, and since when (milliseconds). */
+    private Boolean shownRetracted;
+    private long retractedAt;
 
     public RcuUpgradesScreen(RcuUpgradesMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -314,6 +318,17 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         minecraft.getBlockRenderer().renderSingleBlock(state, pose, buffer, LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
         RcuAntennaRenderer.drawChange(pose, buffer, previousTier, shownTier, age, false, ticks, LightTexture.FULL_BRIGHT);
+        boolean retracted = DipoleMotion.retracted(tier);
+        if (shownRetracted == null || shownRetracted != retracted) {
+            retractedAt = shownRetracted == null ? Long.MIN_VALUE / 2 : now;
+            shownRetracted = retracted;
+        }
+        RcuAntennaRenderer.drawDipoles(pose, buffer, DipoleMotion.extension(retracted, (now - retractedAt) / 50F),
+                LightTexture.FULL_BRIGHT);
+        if (gps) {
+            // The block turns under the needle, which keeps pointing the same way: a compass.
+            RcuAntennaRenderer.drawNeedle(pose, buffer, (float) -(ticks * 1.5 % 360.0), LightTexture.FULL_BRIGHT);
+        }
         graphics.flush();
         pose.popPose();
         graphics.disableScissor();

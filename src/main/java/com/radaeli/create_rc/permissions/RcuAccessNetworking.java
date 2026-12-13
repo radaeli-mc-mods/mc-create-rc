@@ -11,9 +11,9 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-/** Registers the RCU screen payloads (home, access, upgrades report); client handlers stay off the dedicated server. */
+/** Registers the RCU screen payloads (home, access, redstone output, upgrades report); client handlers stay off the dedicated server. */
 public final class RcuAccessNetworking {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
 
     private RcuAccessNetworking() {
     }
@@ -25,6 +25,8 @@ public final class RcuAccessNetworking {
                 client ? RcuAccessClientPayloads::snapshot : ignored());
         registrar.playToServer(RcuAccessPayloads.SetMode.TYPE, RcuAccessPayloads.SetMode.STREAM_CODEC,
                 RcuAccessNetworking::setMode);
+        registrar.playToServer(RcuAccessPayloads.SetRedstoneOutput.TYPE,
+                RcuAccessPayloads.SetRedstoneOutput.STREAM_CODEC, RcuAccessNetworking::setRedstoneOutput);
         registrar.playToServer(RcuAccessPayloads.OpenUpgrades.TYPE, RcuAccessPayloads.OpenUpgrades.STREAM_CODEC,
                 RcuAccessNetworking::openUpgrades);
         registrar.playToServer(RcuAccessPayloads.OpenHome.TYPE, RcuAccessPayloads.OpenHome.STREAM_CODEC,
@@ -43,6 +45,12 @@ public final class RcuAccessNetworking {
     private static void setMode(RcuAccessPayloads.SetMode payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             context.enqueueWork(() -> RcuAccessService.setMode(player, payload.rcuId(), payload.modeOrdinal()));
+        }
+    }
+
+    private static void setRedstoneOutput(RcuAccessPayloads.SetRedstoneOutput payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> RcuAccessService.setRedstoneOutput(player, payload.rcuId(), payload.enabled()));
         }
     }
 

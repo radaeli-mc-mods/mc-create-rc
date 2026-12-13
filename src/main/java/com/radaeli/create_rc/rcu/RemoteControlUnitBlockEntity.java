@@ -32,12 +32,15 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private static final String TAG_ACCESS_MODE = "AccessMode";
     private static final String TAG_ALLOWED = "AllowedPlayers";
     private static final String TAG_UPGRADES = "Upgrades";
+    private static final String TAG_REDSTONE_OUTPUT = "RedstoneOutput";
 
     /** {@code null} until the server assigns an identity. */
     private UUID rcuId;
     private UUID owner;
     private AccessMode accessMode = AccessMode.PUBLIC;
     private Set<UUID> allowedPlayers = new LinkedHashSet<>();
+    /** Whether the block emits redstone while piloted; off until the owner turns it on. */
+    private boolean redstoneOutput;
     private final RcuUpgradeContainer upgrades = new RcuUpgradeContainer(this::upgradesChanged);
 
     public RemoteControlUnitBlockEntity(BlockPos pos, BlockState state) {
@@ -75,6 +78,20 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     public void setAccess(AccessMode mode, Set<UUID> allowed) {
         this.accessMode = mode;
         this.allowedPlayers = new LinkedHashSet<>(allowed);
+        setChanged();
+    }
+
+    /**
+     * Whether the block emits redstone while a pilot is active ({@link com.radaeli.create_rc.pilot.PilotOutput}). Off
+     * by default, so an RCU placed against a contraption's controls does not drive them.
+     */
+    public boolean redstoneOutput() {
+        return redstoneOutput;
+    }
+
+    /** The caller is responsible for authorisation and for updating the neighbours. */
+    public void setRedstoneOutput(boolean enabled) {
+        this.redstoneOutput = enabled;
         setChanged();
     }
 
@@ -141,6 +158,7 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         }
         allowedPlayers = UuidLists.read(tag.getList(TAG_ALLOWED, Tag.TAG_STRING));
         upgrades.load(tag.getCompound(TAG_UPGRADES), registries);
+        redstoneOutput = tag.getBoolean(TAG_REDSTONE_OUTPUT);
     }
 
     @Override
@@ -155,5 +173,6 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         tag.putString(TAG_ACCESS_MODE, accessMode.name());
         tag.put(TAG_ALLOWED, UuidLists.write(allowedPlayers));
         tag.put(TAG_UPGRADES, upgrades.save(registries));
+        tag.putBoolean(TAG_REDSTONE_OUTPUT, redstoneOutput);
     }
 }

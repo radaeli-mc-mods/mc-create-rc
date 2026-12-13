@@ -3,9 +3,14 @@ package com.radaeli.create_rc.client.rcu;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.radaeli.create_rc.fpv.gps.GpsReadout;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.rcu.DipoleMotion;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -22,6 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import org.joml.Vector3d;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -35,6 +41,10 @@ import java.util.WeakHashMap;
  *
  * <p>The LED stays lit while the RCU is powered (someone pilots it). The aether antenna's three rings float around
  * the mast, turning and bobbing.
+ *
+ * <p>It also draws the RCU's two dipoles, which sink into the crown while an antenna is installed
+ * ({@link DipoleMotion}), and the needle of the GPS compass, whose case is part of the block model: the needle points
+ * to world north, through the rotation of the sublevel the RCU rides on, and swings there smoothly.
  */
 public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteControlUnitBlockEntity> {
     /** Ticks for the old antenna to lift out, for the new one to drop in, and for the LED's three blinks. */
@@ -45,6 +55,10 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
     private static final float DROP_HEIGHT = 5F;
     /** The pivot of the lift and drop scale: the centre of the dome's top. */
     private static final float[] SOCKET = {8F, 14F, 8F};
+    /** The centre of the GPS dial, about which the needle turns, in model pixels. */
+    private static final float[] DIAL = {12.5F, 13.5F, 12.5F};
+    /** How quickly the needle closes on north, per tick. */
+    private static final double NEEDLE_RATE = 0.3;
     /** Heights of the aether rings, in model pixels. */
     private static final float[] RING_HEIGHTS = {19.5F, 22.5F, 25.5F};
 
@@ -55,9 +69,15 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         int current;
         int previous;
         double changedAt = Double.NEGATIVE_INFINITY;
+        boolean retracted;
+        double retractedAt = Double.NEGATIVE_INFINITY;
+        /** Where the needle points, degrees as {@link Axis#YP} turns it; NaN until first drawn. */
+        double needle = Double.NaN;
+        double needleAt;
 
-        Fitting(int current) {
+        Fitting(int current, boolean retracted) {
             this.current = current;
+            this.retracted = retracted;
         }
     }
 
@@ -74,6 +94,8 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
             event.register(model("rcu_antenna_t" + tier + "_led"));
         }
         event.register(model("rcu_antenna_t4_ring"));
+        event.register(model("rcu_dipoles"));
+        event.register(model("rcu_gps_needle"));
     }
 
     @Override
@@ -87,16 +109,70 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
             return;
         }
         int tier = state.getValue(RemoteControlUnitBlock.ANTENNA);
+        boolean gps = state.getValue(RemoteControlUnitBlock.GPS);
+        boolean retracted = DipoleMotion.retracted(tier);
         double now = unit.getLevel().getGameTime() + partialTick;
-        Fitting fitting = FITTINGS.computeIfAbsent(unit, key -> new Fitting(tier));
+        Fitting fitting = FITTINGS.computeIfAbsent(unit, key -> new Fitting(tier, retracted));
         if (fitting.current != tier) {
             fitting.previous = fitting.current;
             fitting.current = tier;
             fitting.changedAt = now;
         }
+        if (fitting.retracted != retracted) {
+            fitting.retracted = retracted;
+            fitting.retractedAt = now;
+        }
         float age = (float) (now - fitting.changedAt);
         boolean powered = state.hasProperty(RemoteControlUnitBlock.POWERED) && state.getValue(RemoteControlUnitBlock.POWERED);
         drawChange(poseStack, buffer, fitting.previous, tier, age, powered, now, light);
+        drawDipoles(poseStack, buffer, DipoleMotion.extension(retracted, (float) (now - fitting.retractedAt)), light);
+        if (gps) {
+            drawNeedle(poseStack, buffer, (float) needle(unit, fitting, now, partialTick), light);
+        }
+    }
+
+    /**
+     * The needle's turn this frame: towards world north as seen from the RCU, which on a sublevel means through the
+     * sublevel's rotation, closing on it a little every frame.
+     */
+    private static double needle(RemoteControlUnitBlockEntity unit, Fitting fitting, double now, float partialTick) {
+        Vector3d north = new Vector3d(0, 0, -1);
+        SubLevel subLevel = Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos());
+        if (subLevel instanceof ClientSubLevel client && client.isFinalized()) {
+            client.renderPose(partialTick).orientation().transformInverse(north);
+        }
+        // Turning the needle by -bearing about +Y lays it along the bearing of local north.
+        double target = -GpsReadout.bearing(north.x, north.z);
+        if (Double.isNaN(fitting.needle)) {
+            fitting.needle = target;
+        } else {
+            double ticks = Mth.clamp(now - fitting.needleAt, 0.0, 5.0);
+            double gap = Mth.wrapDegrees(target - fitting.needle);
+            fitting.needle += gap * (1.0 - Math.exp(-ticks * NEEDLE_RATE));
+        }
+        fitting.needleAt = now;
+        return fitting.needle;
+    }
+
+    /** The two dipoles, {@code extension} of the way out of the crown (see {@link DipoleMotion}). */
+    public static void drawDipoles(PoseStack poseStack, MultiBufferSource buffer, float extension, int light) {
+        if (extension <= 0.01F) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.translate(0F, -DipoleMotion.drop(extension) / 16F, 0F);
+        render(poseStack, buffer.getBuffer(Sheets.cutoutBlockSheet()), "rcu_dipoles", light, 1F, 1F, 1F);
+        poseStack.popPose();
+    }
+
+    /** The GPS needle, turned {@code degrees} about the dial's centre (0 points north on the block). */
+    public static void drawNeedle(PoseStack poseStack, MultiBufferSource buffer, float degrees, int light) {
+        poseStack.pushPose();
+        poseStack.translate(DIAL[0] / 16F, DIAL[1] / 16F, DIAL[2] / 16F);
+        poseStack.mulPose(Axis.YP.rotationDegrees(degrees));
+        poseStack.translate(-DIAL[0] / 16F, -DIAL[1] / 16F, -DIAL[2] / 16F);
+        render(poseStack, buffer.getBuffer(Sheets.cutoutBlockSheet()), "rcu_gps_needle", light, 1F, 1F, 1F);
+        poseStack.popPose();
     }
 
     /**

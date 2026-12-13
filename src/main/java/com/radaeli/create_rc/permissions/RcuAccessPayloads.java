@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Network payloads of the RCU screens: the home, the access screen and the upgrades menu's report. One snapshot
+ * Network payloads of the RCU screens: the home, the access and redstone output screens and the upgrades menu's report. One snapshot
  * feeds all three; {@link Snapshot#open()} says whether it may open the home or only refresh a screen already open.
  */
 public final class RcuAccessPayloads {
@@ -59,8 +59,9 @@ public final class RcuAccessPayloads {
     }
 
     /**
-     * @param open true when the player asked for the RCU's screen (it opens the home if no screen of this RCU is
-     *             open); false for a refresh, which only updates a screen of this RCU already open
+     * @param open           true when the player asked for the RCU's screen (it opens the home if no screen of this
+     *                       RCU is open); false for a refresh, which only updates a screen of this RCU already open
+     * @param redstoneOutput whether the RCU emits redstone while piloted
      */
     public record Snapshot(
             boolean open,
@@ -74,6 +75,7 @@ public final class RcuAccessPayloads {
             boolean canEdit,
             List<AllowedPlayer> allowed,
             List<UpgradeCard> upgrades,
+            boolean redstoneOutput,
             String feedbackKey,
             String feedbackArg,
             boolean feedbackError
@@ -92,6 +94,7 @@ public final class RcuAccessPayloads {
                     buf.writeBoolean(s.canEdit());
                     AllowedPlayer.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, s.allowed());
                     UpgradeCard.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, s.upgrades());
+                    buf.writeBoolean(s.redstoneOutput());
                     buf.writeUtf(s.feedbackKey());
                     buf.writeUtf(s.feedbackArg());
                     buf.writeBoolean(s.feedbackError());
@@ -108,6 +111,7 @@ public final class RcuAccessPayloads {
                         buf.readBoolean(),
                         AllowedPlayer.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf),
                         UpgradeCard.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf),
+                        buf.readBoolean(),
                         buf.readUtf(),
                         buf.readUtf(),
                         buf.readBoolean()
@@ -117,7 +121,7 @@ public final class RcuAccessPayloads {
         /** The same data as a refresh, so it never opens a screen by itself. */
         public Snapshot asRefresh() {
             return new Snapshot(false, rcuId, shortId, ownerName, isSublevel, activePilots, activeObservers,
-                    modeOrdinal, canEdit, allowed, upgrades, feedbackKey, feedbackArg, feedbackError);
+                    modeOrdinal, canEdit, allowed, upgrades, redstoneOutput, feedbackKey, feedbackArg, feedbackError);
         }
 
         @Override
@@ -145,6 +149,21 @@ public final class RcuAccessPayloads {
                 UUIDUtil.STREAM_CODEC, SetMode::rcuId,
                 ByteBufCodecs.VAR_INT, SetMode::modeOrdinal,
                 SetMode::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Client to server: turn the RCU's redstone output on or off. The server checks reach and ownership. */
+    public record SetRedstoneOutput(UUID rcuId, boolean enabled) implements CustomPacketPayload {
+        public static final Type<SetRedstoneOutput> TYPE = new Type<>(id("rcu_set_redstone_output"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetRedstoneOutput> STREAM_CODEC =
+                StreamCodec.composite(
+                        UUIDUtil.STREAM_CODEC, SetRedstoneOutput::rcuId,
+                        ByteBufCodecs.BOOL, SetRedstoneOutput::enabled,
+                        SetRedstoneOutput::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

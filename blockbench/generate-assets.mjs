@@ -805,18 +805,28 @@ function main() {
   const rcuPowered = packAtlas(RCU_SPEC, BLOCK_PALETTE, RCU_SPEC.variantOverrides);
   writeFileEnsure(path.join(ASSETS, 'textures/block/remote_control_unit.png'), rcuBase.png);
   writeFileEnsure(path.join(ASSETS, 'textures/block/remote_control_unit_powered.png'), rcuPowered.png);
+  // The two dipoles are not part of the block: RcuAntennaRenderer draws them, so they can sink into the crown
+  // while an upgrade is installed. The item keeps the whole RCU.
+  const isDipole = el => el.name.startsWith('dipole_');
+  const rcuBody = { ...RCU_SPEC, elements: RCU_SPEC.elements.filter(el => !isDipole(el)) };
+  const rcuDipoles = { ...RCU_SPEC, elements: RCU_SPEC.elements.filter(isDipole) };
   writeFileEnsure(path.join(ASSETS, 'models/block/remote_control_unit.json'),
-    buildMinecraftModelJson(RCU_SPEC, rcuBase.regions, 'create_rc:block/remote_control_unit'));
+    buildMinecraftModelJson(rcuBody, rcuBase.regions, 'create_rc:block/remote_control_unit'));
   writeFileEnsure(path.join(ASSETS, 'models/block/remote_control_unit_powered.json'),
-    buildMinecraftModelJson(RCU_SPEC, rcuPowered.regions, 'create_rc:block/remote_control_unit_powered'));
+    buildMinecraftModelJson(rcuBody, rcuPowered.regions, 'create_rc:block/remote_control_unit_powered'));
+  writeFileEnsure(path.join(ASSETS, 'models/block/rcu_dipoles.json'),
+    buildMinecraftModelJson(rcuDipoles, rcuBase.regions, 'create_rc:block/remote_control_unit'));
+  writeFileEnsure(path.join(ASSETS, 'models/block/remote_control_unit_full.json'),
+    buildMinecraftModelJson(RCU_SPEC, rcuBase.regions, 'create_rc:block/remote_control_unit'));
   writeFileEnsure(path.join(ASSETS, 'models/item/remote_control_unit.json'),
-    JSON.stringify({ parent: 'create_rc:block/remote_control_unit' }, null, 2) + '\n');
+    JSON.stringify({ parent: 'create_rc:block/remote_control_unit_full' }, null, 2) + '\n');
   writeFileEnsure(path.join(ASSETS, 'blockstates/remote_control_unit.json'),
     JSON.stringify({
-      variants: {
-        'powered=false': { model: 'create_rc:block/remote_control_unit' },
-        'powered=true': { model: 'create_rc:block/remote_control_unit_powered' }
-      }
+      multipart: [
+        { when: { powered: 'false' }, apply: { model: 'create_rc:block/remote_control_unit' } },
+        { when: { powered: 'true' }, apply: { model: 'create_rc:block/remote_control_unit_powered' } },
+        { when: { gps: 'true' }, apply: { model: 'create_rc:block/rcu_gps' } }
+      ]
     }, null, 2) + '\n');
   writeFileEnsure(path.join(BB_DIR, 'remote-control-unit/remote_control_unit.bbmodel'),
     buildBbModelJson('remote_control_unit', RCU_SPEC, rcuBase.regions, rcuBase.png));
