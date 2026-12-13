@@ -4,7 +4,10 @@ import com.radaeli.create_rc.transmitter.TransmitterSchematic;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
+import com.radaeli.create_rc.transmitter.control.AxisSource;
 import com.radaeli.create_rc.transmitter.control.ControlLayout;
+import com.radaeli.create_rc.transmitter.control.KeyLabels;
+import com.radaeli.create_rc.transmitter.control.KeyRef;
 import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
 import com.radaeli.ruilib.compat.create.RedstoneLinkFrequencySlots;
 import com.radaeli.ruilib.ui.Alignment;
@@ -23,6 +26,8 @@ import com.radaeli.ruilib.ui.UiPaint;
 import com.radaeli.ruilib.ui.UiScreen;
 import com.radaeli.ruilib.ui.UiSize;
 import com.radaeli.ruilib.ui.UiTheme;
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -39,13 +44,16 @@ import java.util.Optional;
 /**
  * Where a Redstone Link is bound (D2): the player right-clicked a link with a transmitter in hand, and this shows the
  * link's frequency pair at the top and the transmitter of that tier drawn flat below ({@link TransmitterSchematic}),
- * every button, trigger and stick direction clickable. Pointing at a control tells what it sends now and that it will be
- * replaced; a click binds the link there and closes, Esc closes without binding. The server writes the pair
+ * every button, trigger and stick direction clickable, each with the key or mouse input mapped to it written on it.
+ * Pointing at a control tells its input, what it sends now and that it will be replaced; a click binds the link there and closes, Esc closes without binding. The server writes the pair
  * ({@link ConfigPayloads.Learn}).
  */
 public final class TransmitterLearnScreen extends UiScreen {
-    private static final int MAX_DRAWING_W = 264;
+    private static final int MAX_DRAWING_W = 480;
+    private static final int MAX_SCALE = 20;
     private static final int PAD = 10;
+    /** Height the panel takes besides the drawing: header, hint, status and margins. */
+    private static final int CHROME_H = 100;
 
     private final ConfigPayloads.LearnOffer offer;
     private final TransmitterTier tier;
@@ -108,6 +116,39 @@ public final class TransmitterLearnScreen extends UiScreen {
         return layout.slot(slotRef).map(slot -> bindings.pair(layout, slot)).orElse(FrequencyPair.EMPTY);
     }
 
+    /** The key, mouse motion or gamepad stick that drives a control, or null when nothing does. */
+    @Nullable
+    private Input inputOf(String slotRef) {
+        ControlLayout.Slot slot = layout.slot(slotRef).orElse(null);
+        if (slot == null) {
+            return null;
+        }
+        if (slot.isAxis()) {
+            AxisSource source = bindings.axis(layout, slot.id()).source();
+            if (source.kind() != AxisSource.Kind.KEYS) {
+                boolean positive = slot.kind() == ControlLayout.SlotKind.AXIS_POSITIVE;
+                String arrow = KeyLabels.mouseArrow(source, positive);
+                Component name = TransmitterUi.sourceName(source);
+                return new Input(arrow.isEmpty() ? name : name.copy().append(" " + arrow),
+                        KeyLabels.sourceName(source, positive));
+            }
+        }
+        KeyRef key = bindings.key(layout, slot);
+        if (key.isNone()) {
+            return null;
+        }
+        Component name = TransmitterUi.keyName(key);
+        return new Input(name, KeyLabels.shortName(key, name.getString()));
+    }
+
+    /** The control's name, followed by its input when it has one: "RB - Space". */
+    private Component controlName(String slotRef) {
+        Component name = TransmitterUi.slotName(slotRef);
+        Input input = inputOf(slotRef);
+        return input == null ? name
+                : Component.translatable("gui.create_rc.transmitter.learn.named", name, input.name());
+    }
+
     private void choose(String slotRef) {
         PacketDistributor.sendToServer(new ConfigPayloads.Learn(offer.link(), offer.mainHand(), slotRef));
         if (minecraft != null) {
@@ -122,12 +163,16 @@ public final class TransmitterLearnScreen extends UiScreen {
             return;
         }
         FrequencyPair current = pairOf(slotRef);
-        Component name = TransmitterUi.slotName(slotRef);
+        Component name = controlName(slotRef);
         status.setText(current.isEmpty()
                 ? Component.translatable("gui.create_rc.transmitter.learn.free", name)
                 : current.equals(offer.pair())
                 ? Component.translatable("gui.create_rc.transmitter.learn.same", name)
                 : Component.translatable("gui.create_rc.transmitter.learn.replace", name, TransmitterUi.pairName(current)));
+    }
+
+    /** An input of a control: its full name, and the few characters drawn on the control. */
+    private record Input(Component name, String label) {
     }
 
     /** The link's pair, red then blue, like Create's frequency slots. */
@@ -176,13 +221,18 @@ public final class TransmitterLearnScreen extends UiScreen {
 
     /** The transmitter drawn flat; a click on a control binds the link there. */
     private final class Drawing extends UiComponent {
-        private final TransmitterSchematic schematic = TransmitterSchematic.of(tier);
-        private final int scale = SchematicPainter.fitScale(tier, MAX_DRAWING_W);
+        private final TransmitterSchematic schematic = TransmitterSchematic.chooser(tier);
+        /** Set when measured, from the room the window leaves. */
+        private int scale = 2;
         @Nullable
         private String hovered;
 
         @Override
         protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            Window window = Minecraft.getInstance().getWindow();
+            scale = SchematicPainter.fitScale(schematic,
+                    Math.min(MAX_DRAWING_W, window.getGuiScaledWidth() - PAD * 2 - 24),
+                    window.getGuiScaledHeight() - CHROME_H, MAX_SCALE);
             return new UiSize(SchematicPainter.width(schematic, scale) + 8, SchematicPainter.height(schematic, scale) + 8)
                     .constrain(maxWidth, maxHeight);
         }
@@ -220,6 +270,12 @@ public final class TransmitterLearnScreen extends UiScreen {
                 public boolean hovered(String slotRef) {
                     return slotRef.equals(hovered);
                 }
+
+                @Override
+                public String label(String slotRef) {
+                    Input input = inputOf(slotRef);
+                    return input == null ? "" : input.label();
+                }
             });
         }
 
@@ -241,7 +297,7 @@ public final class TransmitterLearnScreen extends UiScreen {
             }
             FrequencyPair current = pairOf(slot.get());
             List<Component> lines = new ArrayList<>();
-            lines.add(TransmitterUi.slotName(slot.get()).copy().withColor(TransmitterUi.COPPER));
+            lines.add(controlName(slot.get()).copy().withColor(TransmitterUi.COPPER));
             lines.add(Component.translatable("gui.create_rc.transmitter.learn.sends", TransmitterUi.pairName(current))
                     .withColor(TransmitterUi.MUTED));
             if (!current.isEmpty() && !current.equals(offer.pair())) {

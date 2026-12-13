@@ -2,6 +2,7 @@ package com.radaeli.create_rc.client.transmitter;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
+import com.radaeli.create_rc.transmitter.control.AxisSource;
 import com.radaeli.create_rc.transmitter.control.ControlLayout;
 import com.radaeli.create_rc.transmitter.control.KeyRef;
 import com.radaeli.ruilib.ui.UiPalette;
@@ -59,6 +60,16 @@ public final class TransmitterUi {
 
     public static Component slotName(String slotRef) {
         return Component.translatable("transmitter.create_rc.slot." + slotRef);
+    }
+
+    /** What an axis reads: its keys, a mouse axis or a gamepad axis. */
+    public static Component sourceName(AxisSource source) {
+        return switch (source.kind()) {
+            case KEYS -> Component.translatable("gui.create_rc.transmitter.source.keys");
+            case MOUSE_X -> Component.translatable("gui.create_rc.transmitter.source.mouse_x");
+            case MOUSE_Y -> Component.translatable("gui.create_rc.transmitter.source.mouse_y");
+            case GAMEPAD_AXIS -> Component.translatable("gui.create_rc.transmitter.source.gamepad", source.gamepadAxis() + 1);
+        };
     }
 
     public static Component keyName(KeyRef key) {

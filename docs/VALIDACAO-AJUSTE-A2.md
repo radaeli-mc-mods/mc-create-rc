@@ -68,3 +68,4 @@ O fluxo novo não tem menu (a pilha é editada no lugar e as bindings vão no `V
 6. Na configuração: arrastar itens do inventário e do JEI para os slots vermelho e azul; shift-click; limpar; trocar tecla; arrastar nomes para trocar dois controles; ajustar um eixo.
 7. Import: colocar um Linked Controller configurado no slot de import pelo seletor; o toast aparece, o controlador original continua igual, o "último relatório" mostra o que ficou de fora. Descoberta perto de receivers: toast com a contagem.
 8. Conferir que nenhum texto se sobrepõe nas três abas, nos dois idiomas, com e sem o JEI.
+9. Na tela de escolha, cada controle com tecla mostra o rótulo dela (teclado e mouse; setas com "M" num eixo no mouse), e a tooltip e a linha de status mostram "nome - input" (ex.: "RB - Space"). Conferir nos três tiers em tela cheia e com escala de GUI 3 ou 4; nos T2 e T3 os analógicos ficam um pouco acima, afastados do D-pad e dos botões.

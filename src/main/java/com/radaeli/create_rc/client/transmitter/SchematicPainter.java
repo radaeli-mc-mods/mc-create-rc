@@ -3,6 +3,8 @@ package com.radaeli.create_rc.client.transmitter;
 import com.radaeli.create_rc.transmitter.SchematicOutline;
 import com.radaeli.create_rc.transmitter.TransmitterSchematic;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.List;
@@ -11,7 +13,7 @@ import java.util.Optional;
 /**
  * Draws a {@link TransmitterSchematic} flat on the screen, one model pixel to {@code scale} GUI pixels, and finds the
  * slot under the pointer. What each control shows comes from a {@link Look}: lit in redstone red while held, a cobalt
- * mark when it has a frequency pair, a copper rim under the pointer. The choosing screen draws it with the bindings
+ * mark when it has a frequency pair, a copper rim under the pointer, the input mapped to it written on it. The choosing screen draws it with the bindings
  * ({@link #draw}); the FPV HUD draws it as line art with the live input ({@link #drawOutline}). Client only.
  */
 public final class SchematicPainter {
@@ -31,6 +33,11 @@ public final class SchematicPainter {
         default boolean hovered(String slotRef) {
             return false;
         }
+
+        /** The few characters written on it, the input that drives it; empty for none. */
+        default String label(String slotRef) {
+            return "";
+        }
     }
 
     private static final int OUTLINE = 0xFF0B0D10;
@@ -45,6 +52,8 @@ public final class SchematicPainter {
     private static final int TRIGGER = 0xFF5C6370;
     private static final int KEYPAD_KEY = 0xFF5A606B;
     private static final int STICK_ZONE = 0x40FFFFFF;
+    private static final int LABEL_DARK = 0xFF0E1013;
+    private static final int LABEL_LIGHT = 0xFFFFFFFF;
     private static final int LIT = 0xFFE05252;
     private static final int HOVER = 0xFFE0895A;
 
@@ -53,10 +62,15 @@ public final class SchematicPainter {
 
     /** The scale that fits the tier's drawing in {@code maxWidth} GUI pixels, even so half pixels land on whole ones. */
     public static int fitScale(TransmitterTier tier, int maxWidth) {
-        float width = TransmitterSchematic.of(tier).boundsWithoutMasts().width();
-        int scale = (int) Math.floor(maxWidth / width);
+        return fitScale(TransmitterSchematic.of(tier), maxWidth, Integer.MAX_VALUE, 14);
+    }
+
+    /** The largest even scale up to {@code maxScale} at which the drawing fits in the area, at least 2. */
+    public static int fitScale(TransmitterSchematic schematic, int maxWidth, int maxHeight, int maxScale) {
+        TransmitterSchematic.Rect bounds = schematic.boundsWithoutMasts();
+        int scale = (int) Math.floor(Math.min(maxWidth / bounds.width(), maxHeight / bounds.height()));
         scale -= scale % 2;
-        return Math.max(2, Math.min(14, scale));
+        return Math.max(2, Math.min(maxScale, scale));
     }
 
     public static int width(TransmitterSchematic schematic, int scale) {
@@ -182,18 +196,40 @@ public final class SchematicPainter {
             default -> KEY;
         };
         int color = lit > 0.5F ? LIT : base;
+        String label = look.label(ref);
         if (zone.kind() == TransmitterSchematic.Kind.STICK_ZONE) {
-            // The directions and the click are marks on the cap, a little inside their third of it.
-            int[] mark = inset(box, Math.max(1, scale / 4));
+            // The directions and the click are marks on the cap, a little inside their third of it; one with a label
+            // takes almost all of it, to hold the text.
+            int[] mark = inset(box, label.isEmpty() ? Math.max(1, scale / 4) : 1);
             fill(graphics, mark, lit > 0.5F ? LIT : hovered ? HOVER : color);
         } else {
             fill(graphics, grow(box, 1), hovered ? HOVER : OUTLINE);
             fill(graphics, box, color);
         }
+        if (!label.isEmpty()) {
+            boolean light = color == SWITCH || color == KEY;
+            drawLabel(graphics, box, label, light ? LABEL_DARK : LABEL_LIGHT);
+        }
         if (look.bound(ref)) {
-            int size = Math.max(2, scale / 3);
+            // Smaller over a label, so the corner of the text stays readable.
+            int size = Math.max(2, label.isEmpty() ? scale / 3 : scale / 5);
             graphics.fill(box[2] - size, box[1], box[2], box[1] + size, TransmitterUi.COBALT);
         }
+    }
+
+    /** Centred on the control, at full size when it fits and at half size otherwise, cut when even that does not. */
+    private static void drawLabel(GuiGraphics graphics, int[] box, String label, int color) {
+        Font font = Minecraft.getInstance().font;
+        int width = box[2] - box[0];
+        int height = box[3] - box[1];
+        float size = font.width(label) <= width - 2 && height >= font.lineHeight ? 1F : 0.5F;
+        String shown = font.plainSubstrByWidth(label, (int) ((width - 1) / size));
+        graphics.pose().pushPose();
+        graphics.pose().translate(box[0] + Math.round((width - (font.width(shown) - 1) * size) / 2F),
+                box[1] + Math.round((height - 7 * size) / 2F), 0F);
+        graphics.pose().scale(size, size, 1F);
+        graphics.drawString(font, shown, 0, 0, color, false);
+        graphics.pose().popPose();
     }
 
     private static int[] box(TransmitterSchematic.Rect rect, TransmitterSchematic.Rect bounds, int left, int top, int scale) {

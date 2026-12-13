@@ -45,6 +45,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.sounds.SoundEvents;
@@ -450,12 +451,21 @@ public final class TransmitterConfigScreen extends UiScreen {
     }
 
     private static Component sourceName(AxisSource source) {
-        return switch (source.kind()) {
-            case KEYS -> Component.translatable("gui.create_rc.transmitter.source.keys");
-            case MOUSE_X -> Component.translatable("gui.create_rc.transmitter.source.mouse_x");
-            case MOUSE_Y -> Component.translatable("gui.create_rc.transmitter.source.mouse_y");
-            case GAMEPAD_AXIS -> Component.translatable("gui.create_rc.transmitter.source.gamepad", source.gamepadAxis() + 1);
-        };
+        return TransmitterUi.sourceName(source);
+    }
+
+    /** Shows the settings of the axis {@code slot} is a direction of; a button leaves them as they are. */
+    private void selectAxis(ControlLayout.Slot slot) {
+        if (!slot.isAxis() || slot.id().equals(selectedAxis)) {
+            return;
+        }
+        selectedAxis = slot.id();
+        syncing = true;
+        try {
+            refreshSettings();
+        } finally {
+            syncing = false;
+        }
     }
 
     /* Input: key capture and row dragging. */
@@ -549,11 +559,15 @@ public final class TransmitterConfigScreen extends UiScreen {
 
     /**
      * One control: its name (a handle to drag onto another row), its key, its frequency pair, the toggle for buttons
-     * and the clear button. Laid out by hand at fixed widths.
+     * and the clear button. The controls are anchored to the right at fixed widths and the name takes what is left,
+     * which on the axes tab includes the toggle's place.
      */
     private final class BindingRow extends UiContainer {
-        private static final int NAME_W = 60;
-        private static final int KEY_W = 42;
+        /** Wide enough for "Mouse X". */
+        private static final int KEY_W = 44;
+        private static final int CLEAR_W = 8;
+        private static final int TOGGLE_W = 10;
+        private static final int FREQUENCY_W = 18 * 2 + 2;
 
         private final ControlLayout.Slot slot;
         private final KeyBox key;
@@ -598,20 +612,19 @@ public final class TransmitterConfigScreen extends UiScreen {
         @Override
         protected void layoutChildren(Font font, UiTheme theme) {
             Bounds b = bounds();
-            int x = b.x();
             int y = b.y();
             List<UiComponent> children = children();
-            children.get(0).layout(font, theme, new Bounds(x, y, NAME_W, ROW_H - 1));
-            x += NAME_W + 2;
-            key.layout(font, theme, new Bounds(x, y + 3, KEY_W, 13));
-            x += KEY_W + 4;
-            frequency.layout(font, theme, new Bounds(x, y + 1, 18 * 2 + 2, 18));
-            x += 18 * 2 + 2 + 4;
+            int x = b.right() - 1 - CLEAR_W;
+            children.get(children.size() - 1).layout(font, theme, new Bounds(x, y + 5, CLEAR_W, 10));
             if (toggle != null) {
-                toggle.layout(font, theme, new Bounds(x, y + 5, 10, 10));
+                x -= TOGGLE_W + 2;
+                toggle.layout(font, theme, new Bounds(x, y + 5, TOGGLE_W, 10));
             }
-            x += 14;
-            children.get(children.size() - 1).layout(font, theme, new Bounds(x, y + 5, 10, 10));
+            x -= FREQUENCY_W + 2;
+            frequency.layout(font, theme, new Bounds(x, y + 1, FREQUENCY_W, 18));
+            x -= KEY_W + 3;
+            key.layout(font, theme, new Bounds(x, y + 3, KEY_W, 13));
+            children.get(0).layout(font, theme, new Bounds(b.x(), y, x - 2 - b.x(), ROW_H - 1));
         }
 
         @Override
@@ -646,9 +659,14 @@ public final class TransmitterConfigScreen extends UiScreen {
         public void render(UiContext context) {
             boolean live = livePress(slot) > 0.5F;
             boolean target = dragging != null && bounds().contains(context.mouseX(), context.mouseY());
-            String shown = context.font().plainSubstrByWidth(TransmitterUi.slotName(slot).getString(), bounds().width() - 6);
-            context.graphics().drawString(context.font(), shown, bounds().x() + 4, bounds().y() + 6,
-                    live ? TransmitterUi.RED : target ? TransmitterUi.COPPER : TransmitterUi.TEXT, false);
+            int color = live ? TransmitterUi.RED : target ? TransmitterUi.COPPER : TransmitterUi.TEXT;
+            List<FormattedCharSequence> lines =
+                    context.font().split(TransmitterUi.slotName(slot), bounds().width() - 5);
+            int shown = Math.min(2, lines.size());
+            int top = bounds().y() + (shown > 1 ? 2 : 6);
+            for (int i = 0; i < shown; i++) {
+                context.graphics().drawString(context.font(), lines.get(i), bounds().x() + 4, top + i * 9, color, false);
+            }
         }
 
         @Override
@@ -656,15 +674,7 @@ public final class TransmitterConfigScreen extends UiScreen {
             if (button != 0) {
                 return false;
             }
-            if (slot.isAxis() && !slot.id().equals(selectedAxis)) {
-                selectedAxis = slot.id();
-                syncing = true;
-                try {
-                    refreshSettings();
-                } finally {
-                    syncing = false;
-                }
-            }
+            selectAxis(slot);
             dragging = slot.ref();
             return true;
         }
@@ -681,7 +691,10 @@ public final class TransmitterConfigScreen extends UiScreen {
         }
     }
 
-    /** The key of a slot; click it, then press a key or a mouse button. */
+    /**
+     * The key of a slot; click it, then press a key or a mouse button. On an axis read from the mouse or a gamepad the
+     * keys do nothing, so it names that source instead and a click only selects the axis.
+     */
     private final class KeyBox extends UiComponent {
         private final ControlLayout.Slot slot;
 
@@ -694,20 +707,40 @@ public final class TransmitterConfigScreen extends UiScreen {
             return UiSize.ZERO;
         }
 
+        /** What moves this slot's axis in place of keys, or null. */
+        @Nullable
+        private AxisSource source() {
+            if (!slot.isAxis()) {
+                return null;
+            }
+            AxisSource source = bindings.axis(layout, slot.id()).source();
+            return source.kind() == AxisSource.Kind.KEYS ? null : source;
+        }
+
         @Override
         public void render(UiContext context) {
             Bounds b = bounds();
+            AxisSource source = source();
             boolean capture = slot.ref().equals(capturing);
             boolean hover = b.contains(context.mouseX(), context.mouseY());
             UiPaint.rect(context, b, capture ? TransmitterUi.AMBER : hover ? TransmitterUi.EDGE_LIGHT : TransmitterUi.EDGE);
             UiPaint.rect(context, new Bounds(b.x() + 1, b.y() + 1, b.width() - 2, b.height() - 2), TransmitterUi.WELL);
             KeyRef key = bindings.key(layout, slot);
-            Component text = capture ? Component.literal(Util.getMillis() / 300 % 2 == 0 ? "> _ <" : ">   <")
-                    : TransmitterUi.keyName(key);
+            Component text;
+            int color;
+            if (source != null) {
+                text = sourceName(source);
+                color = TransmitterUi.COPPER;
+            } else if (capture) {
+                text = Component.literal(Util.getMillis() / 300 % 2 == 0 ? "> _ <" : ">   <");
+                color = TransmitterUi.AMBER;
+            } else {
+                text = TransmitterUi.keyName(key);
+                color = key == null || key.isNone() ? 0xFF6A6460 : TransmitterUi.COBALT;
+            }
             String shown = context.font().plainSubstrByWidth(text.getString(), b.width() - 4);
             context.graphics().drawString(context.font(), shown, b.x() + (b.width() - context.font().width(shown)) / 2,
-                    b.y() + 3, capture ? TransmitterUi.AMBER : key == null || key.isNone() ? 0xFF6A6460 : TransmitterUi.COBALT,
-                    false);
+                    b.y() + 3, color, false);
         }
 
         @Override
@@ -715,12 +748,21 @@ public final class TransmitterConfigScreen extends UiScreen {
             if (button != 0) {
                 return false;
             }
+            if (source() != null) {
+                selectAxis(slot);
+                return true;
+            }
             capturing = slot.ref();
             return true;
         }
 
         @Override
         public Tooltip tooltipAt(double mouseX, double mouseY) {
+            AxisSource source = source();
+            if (source != null) {
+                return Tooltip.of(Component.translatable("gui.create_rc.transmitter.key.source_hint",
+                        sourceName(source)));
+            }
             return Tooltip.of(Component.translatable(slot.ref().equals(capturing)
                     ? "gui.create_rc.transmitter.press_key" : "gui.create_rc.transmitter.key.hint"));
         }
@@ -781,7 +823,7 @@ public final class TransmitterConfigScreen extends UiScreen {
         public void render(UiContext context) {
             Bounds b = bounds();
             boolean hover = b.contains(context.mouseX(), context.mouseY());
-            context.graphics().drawString(context.font(), "x", b.x() + 2, b.y() + 1,
+            context.graphics().drawString(context.font(), "x", b.x() + 1, b.y() + 1,
                     hover ? TransmitterUi.RED : TransmitterUi.EDGE_LIGHT, false);
         }
 

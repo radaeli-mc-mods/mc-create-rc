@@ -117,6 +117,33 @@ public final class TransmitterSchematic {
         return ALL.get(tier);
     }
 
+    /** How far the choosing screen draws the sticks towards the antennas, in model pixels. */
+    private static final float CHOOSER_STICK_LIFT = 1F;
+
+    /**
+     * The drawing of the screen that picks a control: the same as {@link #of}, except that on the tiers with a
+     * directional pad the sticks sit {@link #CHOOSER_STICK_LIFT} higher than in the model, so that the pad and the
+     * face buttons below them stand apart and can be read and clicked.
+     */
+    public static TransmitterSchematic chooser(TransmitterTier tier) {
+        TransmitterSchematic schematic = of(tier);
+        if (tier == TransmitterTier.BASIC) {
+            return schematic;
+        }
+        List<Part> parts = schematic.parts.stream()
+                .map(part -> part.kind() == Kind.STICK ? new Part(part.kind(), part.name(), lifted(part.rect())) : part)
+                .toList();
+        List<Zone> zones = schematic.zones.stream()
+                .map(zone -> zone.kind() == Kind.STICK_ZONE
+                        ? new Zone(zone.slotRef(), zone.kind(), lifted(zone.rect())) : zone)
+                .toList();
+        return new TransmitterSchematic(tier, parts, zones);
+    }
+
+    private static Rect lifted(Rect rect) {
+        return new Rect(rect.x1(), rect.z1() - CHOOSER_STICK_LIFT, rect.x2(), rect.z2() - CHOOSER_STICK_LIFT);
+    }
+
     /** The transmitter tier drawn, or {@code null} for {@link #LINKED} and {@link #TWEAKED}. */
     public TransmitterTier tier() {
         return tier;

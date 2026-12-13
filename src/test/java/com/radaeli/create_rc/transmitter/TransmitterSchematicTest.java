@@ -75,6 +75,28 @@ class TransmitterSchematicTest {
         assertTrue(TransmitterSchematic.of(TransmitterTier.BASIC).zone("l3").isEmpty(), "the T1 stick has no click");
     }
 
+    @Test
+    void theChoosingDrawingLiftsOnlyTheSticksAndKeepsEveryControlApart() {
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            TransmitterSchematic model = TransmitterSchematic.of(tier);
+            TransmitterSchematic chooser = TransmitterSchematic.chooser(tier);
+            float lift = tier == TransmitterTier.BASIC ? 0F : 1F;
+            assertEquals(model.zones().size(), chooser.zones().size());
+            for (TransmitterSchematic.Zone zone : chooser.zones()) {
+                TransmitterSchematic.Rect before = model.zone(zone.slotRef()).orElseThrow().rect();
+                float moved = zone.kind() == TransmitterSchematic.Kind.STICK_ZONE ? lift : 0F;
+                assertEquals(before.z1() - moved, zone.rect().z1(), 1e-4, tier + " " + zone.slotRef());
+                assertEquals(zone.slotRef(), chooser.slotAt(zone.rect().centerX(), zone.rect().centerZ()).orElse(null),
+                        tier + ": centre of " + zone.slotRef());
+            }
+        }
+        TransmitterSchematic t2 = TransmitterSchematic.chooser(TransmitterTier.INTERMEDIATE);
+        float stickBottom = t2.zone("left_y-").orElseThrow().rect().z2();
+        float stickTop = t2.zone("left_y+").orElseThrow().rect().z1();
+        assertEquals(1F, t2.zone("dpad_up").orElseThrow().rect().z1() - stickBottom, 1e-4, "gap to the pad");
+        assertEquals(1F, stickTop - t2.zone("lb").orElseThrow().rect().z2(), 1e-4, "gap to the switches");
+    }
+
     /** Each part and control is the x/z extent of its cube in the Blockbench model. */
     @Test
     void partsAndControlsMatchTheModels() throws IOException {
