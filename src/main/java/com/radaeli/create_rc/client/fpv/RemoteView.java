@@ -140,8 +140,8 @@ public final class RemoteView {
     private static Active pending;
     /** Set while the remote renderer prepares its sections for the pending view (render distance clamps apply). */
     private static boolean warming;
-    /** Chunks around the camera's that must have arrived before the pending view takes over. */
-    private static final int READY_CHUNKS = 2;
+    /** Share of the streamed square that must have arrived before the pending view takes over. */
+    private static final float READY_COVERAGE = 0.97F;
     /** Sections compiled before it takes over: the camera's and this many more ahead along its look direction. */
     private static final int READY_AHEAD = 2;
     /** After this long the pending view takes over as soon as its camera can be placed, compiled or not. */
@@ -357,8 +357,10 @@ public final class RemoteView {
         }
         Holder<DimensionType> type = connection.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE)
                 .getHolderOrThrow(start.dimensionType());
+        // Flat as the server says: a flat world's horizon is at the bottom of the world, or the sky below the
+        // horizon turns to the void's black whenever the camera is under sea level.
         ClientLevel.ClientLevelData data = new ClientLevel.ClientLevelData(physical.getDifficulty(),
-                physical.getLevelData().isHardcore(), false);
+                physical.getLevelData().isHardcore(), start.flat());
         if (start.local()) {
             // The camera is inside what this client already holds: its own level and renderer draw the view.
             viewRadius = Math.max(2, start.radius());
@@ -614,20 +616,17 @@ public final class RemoteView {
     }
 
     /**
-     * Whether the remote view can be shown without anything popping in: the chunks around the camera have arrived,
-     * and the sections at the lens and ahead of it are compiled. Only what the camera sees is compiled (Sodium
-     * builds the sections in its frustum), so the check looks forward, not around.
+     * Whether the remote view can be shown without anything popping in: the whole streamed square has (all but)
+     * arrived, every section the camera sees is compiled, and so are the ones at the lens and ahead of it. Only
+     * what the camera sees is compiled (Sodium builds the sections in its frustum), so nothing behind is waited for.
      */
     private static boolean surroundingsReady(ClientLevel level, LevelRenderer levelRenderer, Pose pose) {
         Vec3 position = pose.position();
         int chunkX = net.minecraft.util.Mth.floor(position.x) >> 4;
         int chunkZ = net.minecraft.util.Mth.floor(position.z) >> 4;
-        for (int dx = -READY_CHUNKS; dx <= READY_CHUNKS; dx++) {
-            for (int dz = -READY_CHUNKS; dz <= READY_CHUNKS; dz++) {
-                if (!level.getChunkSource().hasChunk(chunkX + dx, chunkZ + dz)) {
-                    return false;
-                }
-            }
+        if (StreamCoverage.fraction(chunkX, chunkZ, viewRadius, (x, z) -> level.getChunkSource().hasChunk(x, z))
+                < READY_COVERAGE || !levelRenderer.hasRenderedAllSections()) {
+            return false;
         }
         Vector3f forward = new Vector3f(0.0F, 0.0F, -1.0F).rotate(pose.rotation());
         for (int step = 0; step <= READY_AHEAD; step++) {

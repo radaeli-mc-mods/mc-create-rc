@@ -566,7 +566,7 @@ public final class FpvService {
                                   FpvPayloads.CameraView shown, boolean local) {
         PacketDistributor.sendToPlayer(player, new FpvPayloads.Start(id, level.dimension(),
                 level.dimensionTypeRegistration().unwrapKey().orElseThrow(),
-                BiomeManager.obfuscateSeed(level.getSeed()), radius, shown, local));
+                BiomeManager.obfuscateSeed(level.getSeed()), radius, shown, local, level.isFlat()));
     }
 
     /**

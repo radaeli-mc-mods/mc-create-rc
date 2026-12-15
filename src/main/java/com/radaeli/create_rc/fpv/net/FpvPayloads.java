@@ -71,9 +71,11 @@ public final class FpvPayloads {
      * @param local         the camera is inside what the player's own client already holds: the client draws the view
      *                      with its own level and renderer from the camera pose, and no remote stream follows
      *                      (docs/ANALISE-FPV-MODPACK.md, A1). A new {@code Start} switches mode
+     * @param flat          the dimension is a flat world: its horizon is at the bottom of the world, not at sea level,
+     *                      so the remote level draws the same sky as the player's own
      */
     public record Start(UUID session, ResourceKey<Level> dimension, ResourceKey<DimensionType> dimensionType,
-                        long seedHash, int radius, CameraView camera, boolean local) implements CustomPacketPayload {
+                        long seedHash, int radius, CameraView camera, boolean local, boolean flat) implements CustomPacketPayload {
         public static final Type<Start> TYPE = new Type<>(id("fpv_start"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Start> STREAM_CODEC = StreamCodec.of(
                 (buf, start) -> {
@@ -84,10 +86,11 @@ public final class FpvPayloads {
                     buf.writeVarInt(start.radius());
                     CameraView.STREAM_CODEC.encode(buf, start.camera());
                     buf.writeBoolean(start.local());
+                    buf.writeBoolean(start.flat());
                 },
                 buf -> new Start(buf.readUUID(), buf.readResourceKey(Registries.DIMENSION),
                         buf.readResourceKey(Registries.DIMENSION_TYPE), buf.readLong(), buf.readVarInt(),
-                        CameraView.STREAM_CODEC.decode(buf), buf.readBoolean()));
+                        CameraView.STREAM_CODEC.decode(buf), buf.readBoolean(), buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
