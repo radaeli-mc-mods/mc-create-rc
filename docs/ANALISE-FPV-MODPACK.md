@@ -145,6 +145,13 @@ Implementado, falta validar em jogo.
 - **Cliente:** com `local`, `RemoteView` não cria `ClientLevel` nem usa o segundo `LevelRenderer`. O nível e o renderer do jogador desenham o quadro, só com a pose da câmera (`CameraMixin`, câmera destacada para o corpo aparecer). Não há limite de render distance, `setLevel` nem `Unload`. No áudio, os sons do corpo continuam sem posição e o resto toca normal.
 - **Ainda não feito:** o renderer remoto continua pré-aquecido com os óculos vestidos (`FpvClient.warmRenderer`), mesmo quando a vista vai ser local. Os passos P2 (união de rastreamento no servidor e ilha de chunks no cliente) e P3 continuam abertos.
 
+### Ajustes depois do primeiro teste (2026-12-15)
+
+- **Corpo invisível:** o `CameraMixin` atribuía `detached = true` ao parâmetro do handler, que tem o mesmo nome do campo, e não ao campo. A câmera não ficava destacada, o vanilla pulava o jogador no passe principal e só a sombra do Iris aparecia. Agora é `this.detached`.
+- **Tela de conexão na troca local → remota:** a vista remota abre por trás da local (`RemoteView.pending`), recebe e aplica o stream e, a cada quadro, o renderer remoto acha e compila as seções que a câmera vê, sem desenhar (`warmPending`, `LevelRendererInvoker`; o Sodium roda o próprio `setupTerrain`). Ela assume no mesmo quadro quando os chunks a até 2 da câmera chegaram e as seções da lente e duas à frente estão compiladas. Também assume se a vista local não consegue mais posicionar a câmera, ou depois de 4 s. Os sons do nível pendente ficam mudos, porque o nível do jogador já toca os mesmos. No teste automático, a troca levou 287 ms, sem tela de sinal e com o terreno completo no primeiro quadro remoto.
+- **Margens:** a vista entra em local a até `viewDistance - 6` chunks e começa o stream remoto acima de `viewDistance - 4`. São uns 3 chunks de folga para o stream encher antes de a câmera sair do que o cliente tem.
+- **Não testado:** a troca com shaders do Iris ligados e no modpack com Voxy (o preparo por trás usa o mesmo renderer remoto, ainda contido pelo `VoxyRemoteGate`).
+
 ### Validação em jogo
 
 | # | Passo | Esperado |
@@ -152,7 +159,7 @@ Implementado, falta validar em jogo.
 | 1 | Modpack com Voxy e shaders, câmera a menos de `render distance - 2` chunks, `Y` | Log `view is local` e `Local view ... opened`, nenhuma linha `Voxy render system created`, shaders continuam ligados, LOD do Voxy não recarrega |
 | 2 | Medir a transição | `Local view ... first frame shown N ms` bem menor que o da vista remota, sem queda de FPS perceptível |
 | 3 | Olhar o próprio corpo pela câmera | Corpo visível, com óculos e transmissor; nenhuma mão em primeira pessoa; nenhum contorno de bloco |
-| 4 | Pilotar o veículo da câmera até sair da área | Log `view is remote`, vista remota abre (estática curta), câmera segue |
+| 4 | Pilotar o veículo da câmera até sair da área | Log `view is remote`, `opened behind the local view` e `took over (ready)`; nenhuma tela de sinal, nenhum terreno sumindo na troca |
 | 5 | Voltar para perto | Log `view is local`, volta sem recarregar o nível do jogador |
 | 6 | Câmera num sublevel em modo local | Sublevel desenhado e a câmera acompanhando o movimento dele |
 | 7 | Sons | Passos e sons do próprio corpo sem posição; sons perto da câmera posicionados nela |

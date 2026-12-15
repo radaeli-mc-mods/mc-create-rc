@@ -7,22 +7,26 @@ package com.radaeli.create_rc.fpv;
  * <p>The tracked area is the player's {@code ChunkTrackingView.Positioned}: the vanilla server sends every chunk
  * within {@code viewDistance} of its center chunk, and that area is a rounded square. Its corners are cut, so the
  * rule measures the euclidean distance, in chunks, from the center to the camera's chunk, and not the Chebyshev
- * one: a circle of radius {@code viewDistance - 2} fits inside the tracked area however vanilla rounds it, while a
+ * one: a circle of radius {@code viewDistance - 1} fits inside the tracked area however vanilla rounds it, while a
  * square of that half-width would reach its cut corners.
+ *
+ * <p>Leaving local starts the remote stream while the camera is still well inside the player's area: the client keeps
+ * drawing the local view until the remote level holds and has compiled the camera's surroundings, then switches in
+ * one frame (client/fpv/RemoteView). The leave margin is that head start, about three chunks of travel.
  *
  * <p>Hysteresis, so a camera drifting along the edge does not flip every tick:
  * <ul>
  *     <li>enter local only when the camera chunk is at least {@link #ENTER_MARGIN} chunks inside the edge:
- *     {@code distance <= viewDistance - 2}, and only if {@code viewDistance - 2 >= 1};</li>
- *     <li>stay local until it is within {@link #LEAVE_MARGIN} chunk of the edge or beyond:
- *     {@code distance > viewDistance - 1} leaves;</li>
+ *     {@code distance <= viewDistance - 6}, and only if {@code viewDistance - 6 >= 1};</li>
+ *     <li>stay local until it is within {@link #LEAVE_MARGIN} chunks of the edge or beyond:
+ *     {@code distance > viewDistance - 4} leaves;</li>
  *     <li>a camera in another dimension than the player is always remote.</li>
  * </ul>
  * Between the two thresholds the current mode is kept.
  */
 public final class LocalViewRule {
-    public static final int ENTER_MARGIN = 2;
-    public static final int LEAVE_MARGIN = 1;
+    public static final int ENTER_MARGIN = 6;
+    public static final int LEAVE_MARGIN = 4;
 
     private LocalViewRule() {
     }

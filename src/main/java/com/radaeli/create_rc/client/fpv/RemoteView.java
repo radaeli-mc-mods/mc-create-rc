@@ -10,6 +10,7 @@ import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.integration.voxy.VoxyRemoteGate;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
 import com.radaeli.create_rc.mixin.client.ClientPacketListenerAccessor;
+import com.radaeli.create_rc.mixin.client.LevelRendererInvoker;
 import com.radaeli.create_rc.mixin.client.MinecraftAccessor;
 import com.radaeli.create_rc.mixin.client.SableRenderDataAccessor;
 import com.radaeli.create_rc.mixin.client.SectionRenderDispatcherAccessor;
@@ -28,6 +29,9 @@ import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -53,6 +57,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.joml.Vector3d;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -127,6 +132,20 @@ public final class RemoteView {
 
     @Nullable
     private static Active active;
+    /**
+     * A remote view of the same session being filled behind the local one, which stays on screen until this one
+     * holds and has compiled the camera's surroundings ({@link #warmPending}); then it takes over in one frame.
+     */
+    @Nullable
+    private static Active pending;
+    /** Set while the remote renderer prepares its sections for the pending view (render distance clamps apply). */
+    private static boolean warming;
+    /** Chunks around the camera's that must have arrived before the pending view takes over. */
+    private static final int READY_CHUNKS = 2;
+    /** Sections compiled before it takes over: the camera's and this many more ahead along its look direction. */
+    private static final int READY_AHEAD = 2;
+    /** After this long the pending view takes over as soon as its camera can be placed, compiled or not. */
+    private static final long PENDING_PATIENCE_NANOS = 4_000_000_000L;
     /** The remote renderer, kept between views; {@code null} until first needed or warmed. */
     @Nullable
     private static LevelRenderer renderer;
@@ -201,6 +220,17 @@ public final class RemoteView {
         return current != null && !current.local && level == current.level;
     }
 
+    /** Whether the section grid follows the camera: a frame drawn from it, or the pending view preparing. */
+    public static boolean followsCamera() {
+        return warming || isRendering();
+    }
+
+    /** Whether {@code level} is the remote level being filled behind the local view: it is not heard yet. */
+    public static boolean isPendingLevel(Object level) {
+        Active waiting = pending;
+        return waiting != null && level == waiting.level;
+    }
+
     /** Whether the open view is a local one: drawn by the player's own level and renderer. */
     public static boolean isLocal() {
         Active current = active;
@@ -253,7 +283,7 @@ public final class RemoteView {
      * For code that cannot tell which {@code LevelRenderer} it serves (Sodium's world renderer).
      */
     public static boolean isRemoteContext() {
-        return installing || isRendering() && !isLocalRendering();
+        return installing || warming || isRendering() && !isLocalRendering();
     }
 
     /** Builds the remote renderer ahead of the first view. Does nothing when it already exists. */
@@ -310,7 +340,14 @@ public final class RemoteView {
             LOGGER.info("Remote view start ignored: the view was cancelled locally");
             return;
         }
-        discard();
+        Active shown = active;
+        // The camera is leaving the player's area: the local view stays up while the remote one fills behind it.
+        boolean behind = !start.local() && shown != null && shown.local && shown.session.equals(start.session());
+        if (behind) {
+            discardPending();
+        } else {
+            discard();
+        }
         Minecraft minecraft = Minecraft.getInstance();
         ClientPacketListener connection = minecraft.getConnection();
         ClientLevel physical = minecraft.level;
@@ -344,15 +381,25 @@ public final class RemoteView {
             installing = false;
         }
         long installed = System.nanoTime();
-        active = new Active(start.session(), level, false, start.camera());
-        LOGGER.info("Remote view {} opened: level installed in {} ms, {} ms since the start", start.session(),
-                (installed - installStart) / 1_000_000L, (installed - received) / 1_000_000L);
+        Active opened = new Active(start.session(), level, false, start.camera());
+        if (behind) {
+            pending = opened;
+        } else {
+            active = opened;
+        }
+        LOGGER.info("Remote view {} opened{}: level installed in {} ms, {} ms since the start", start.session(),
+                behind ? " behind the local view" : "", (installed - installStart) / 1_000_000L,
+                (installed - received) / 1_000_000L);
     }
 
     public static void camera(FpvPayloads.Camera camera) {
         Active current = active;
         if (current != null && current.session.equals(camera.session())) {
             current.camera = camera.camera();
+        }
+        Active waiting = pending;
+        if (waiting != null && waiting.session.equals(camera.session())) {
+            waiting.camera = camera.camera();
         }
     }
 
@@ -367,7 +414,10 @@ public final class RemoteView {
     /** Applies a batch of remote packets to the remote level. Batches of other sessions are ignored. */
     public static void apply(RemoteBatchPayload batch) {
         Active current = active;
-        if (current == null || current.local || !current.session.equals(batch.session())) {
+        if (current == null || current.local) {
+            current = pending;
+        }
+        if (current == null || !current.session.equals(batch.session())) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -466,8 +516,11 @@ public final class RemoteView {
             return;
         }
         if (current.local) {
-            // The player's own level ticks itself.
-            return;
+            // The player's own level ticks itself; a remote view filling behind it is ticked as if shown.
+            current = pending;
+            if (current == null) {
+                return;
+            }
         }
         releaseMainCompileBuffers(minecraft);
         ClientLevel physical = minecraft.level;
@@ -502,6 +555,102 @@ public final class RemoteView {
         if (broken) {
             giveUp(current);
         }
+    }
+
+    /**
+     * Prepares the remote view filling behind the local one, before the frame: its renderer finds and compiles the
+     * sections the camera sees, from the camera pose of the last local frame, without drawing. Once the camera's
+     * surroundings are compiled, or the local view can no longer place the camera, it takes over, and this very
+     * frame is drawn by it: no signal screen, no empty world. Called at the start of every frame.
+     */
+    public static void warmPending() {
+        Active waiting = pending;
+        Active shown = active;
+        LevelRenderer levelRenderer = renderer;
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientPacketListener connection = minecraft.getConnection();
+        if (waiting == null || shown == null || levelRenderer == null || swap != null || minecraft.level == null
+                || connection == null || minecraft.player == null) {
+            return;
+        }
+        Pose pose = pose(waiting, 0.0F);
+        if (pose == null) {
+            return;
+        }
+        // The last frame was drawn from the camera: its culling frustum is the camera's.
+        Frustum frustum = minecraft.levelRenderer.getFrustum();
+        Camera camera = minecraft.gameRenderer.getMainCamera();
+        boolean ready = false;
+        if (frustum != null && camera.isInitialized()) {
+            ClientLevel physical = minecraft.level;
+            ClientLevel listening = connection.getLevel();
+            LevelRenderer main = minecraft.levelRenderer;
+            minecraft.level = waiting.level;
+            ((ClientPacketListenerAccessor) connection).createRc$setLevel(waiting.level);
+            ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(levelRenderer);
+            warming = true;
+            try {
+                LevelRendererInvoker invoker = (LevelRendererInvoker) levelRenderer;
+                invoker.createRc$setupRender(camera, frustum, false, minecraft.player.isSpectator());
+                invoker.createRc$compileSections(camera);
+                ready = surroundingsReady(waiting.level, levelRenderer, pose);
+            } catch (RuntimeException failure) {
+                if (!waiting.warned) {
+                    waiting.warned = true;
+                    LOGGER.warn("The remote view could not prepare its sections behind the local view", failure);
+                }
+            } finally {
+                warming = false;
+                ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(main);
+                ((ClientPacketListenerAccessor) connection).createRc$setLevel(listening);
+                minecraft.level = physical;
+            }
+        }
+        boolean stranded = shown.local && pose(shown, 0.0F) == null;
+        boolean patient = System.nanoTime() - waiting.startedAt > PENDING_PATIENCE_NANOS;
+        if (ready || stranded || patient) {
+            takeOver(waiting, ready ? "ready" : stranded ? "local view out of reach" : "waited too long");
+        }
+    }
+
+    /**
+     * Whether the remote view can be shown without anything popping in: the chunks around the camera have arrived,
+     * and the sections at the lens and ahead of it are compiled. Only what the camera sees is compiled (Sodium
+     * builds the sections in its frustum), so the check looks forward, not around.
+     */
+    private static boolean surroundingsReady(ClientLevel level, LevelRenderer levelRenderer, Pose pose) {
+        Vec3 position = pose.position();
+        int chunkX = net.minecraft.util.Mth.floor(position.x) >> 4;
+        int chunkZ = net.minecraft.util.Mth.floor(position.z) >> 4;
+        for (int dx = -READY_CHUNKS; dx <= READY_CHUNKS; dx++) {
+            for (int dz = -READY_CHUNKS; dz <= READY_CHUNKS; dz++) {
+                if (!level.getChunkSource().hasChunk(chunkX + dx, chunkZ + dz)) {
+                    return false;
+                }
+            }
+        }
+        Vector3f forward = new Vector3f(0.0F, 0.0F, -1.0F).rotate(pose.rotation());
+        for (int step = 0; step <= READY_AHEAD; step++) {
+            BlockPos at = BlockPos.containing(position.add(forward.x * 16.0 * step, forward.y * 16.0 * step,
+                    forward.z * 16.0 * step));
+            if (!level.isOutsideBuildHeight(at) && !levelRenderer.isSectionCompiled(at)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The pending remote view replaces the local one, which closes. */
+    private static void takeOver(Active waiting, String why) {
+        Active shown = active;
+        pending = null;
+        active = waiting;
+        if (shown != null && shown.local) {
+            LOGGER.info("Local view {} handed over after {} ms", shown.session,
+                    (System.nanoTime() - shown.startedAt) / 1_000_000L);
+        }
+        LOGGER.info("Remote view {} took over ({}) {} ms after its start", waiting.session, why,
+                (System.nanoTime() - waiting.startedAt) / 1_000_000L);
     }
 
     /** A view that keeps failing is closed rather than shown frozen; the server is told, as for the FPV key. */
@@ -663,6 +812,7 @@ public final class RemoteView {
      * Safe to call at any time.
      */
     public static void discard() {
+        discardPending();
         Active current = active;
         active = null;
         if (current == null) {
@@ -677,6 +827,20 @@ public final class RemoteView {
                     (System.nanoTime() - current.startedAt) / 1_000_000L, current.shown);
             return;
         }
+        releaseRemote(current);
+    }
+
+    /** Drops the remote view filling behind the local one, if any. */
+    private static void discardPending() {
+        Active waiting = pending;
+        pending = null;
+        if (waiting != null) {
+            releaseRemote(waiting);
+        }
+    }
+
+    /** Releases a remote view's level from the kept renderer. */
+    private static void releaseRemote(Active current) {
         releaseSubLevels(current);
         LevelRenderer levelRenderer = renderer;
         long releaseStart = System.nanoTime();

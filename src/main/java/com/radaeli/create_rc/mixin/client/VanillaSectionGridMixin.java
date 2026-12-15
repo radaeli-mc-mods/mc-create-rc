@@ -28,18 +28,18 @@ abstract class VanillaSectionGridMixin {
     @ModifyExpressionValue(method = "setupRender",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
     private double createRc$sectionGridX(double original, @Local(argsOnly = true) Camera camera) {
-        return RemoteView.isRendering() ? camera.getPosition().x : original;
+        return RemoteView.followsCamera() ? camera.getPosition().x : original;
     }
 
     @ModifyExpressionValue(method = "setupRender",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
     private double createRc$sectionGridY(double original, @Local(argsOnly = true) Camera camera) {
-        return RemoteView.isRendering() ? camera.getPosition().y : original;
+        return RemoteView.followsCamera() ? camera.getPosition().y : original;
     }
 
     @ModifyExpressionValue(method = "setupRender",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
     private double createRc$sectionGridZ(double original, @Local(argsOnly = true) Camera camera) {
-        return RemoteView.isRendering() ? camera.getPosition().z : original;
+        return RemoteView.followsCamera() ? camera.getPosition().z : original;
     }
 }

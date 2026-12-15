@@ -24,6 +24,8 @@ abstract class GameRendererMixin {
 
     @WrapMethod(method = "renderLevel")
     private void createRc$renderRemote(DeltaTracker deltaTracker, Operation<Void> original) {
+        // A remote view filling behind the local one prepares its sections, and may take over for this frame.
+        RemoteView.warmPending();
         if (!RemoteView.beginRender()) {
             original.call(deltaTracker);
             return;

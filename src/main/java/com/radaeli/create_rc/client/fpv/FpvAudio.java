@@ -43,6 +43,10 @@ public final class FpvAudio {
 
     /** What to do with a sound {@code level} plays at a position. */
     public static Route route(ClientLevel level, double x, double y, double z) {
+        if (RemoteView.isPendingLevel(level)) {
+            // Filled behind the local view, whose own level already plays the same sounds.
+            return Route.SILENCE;
+        }
         if (!filters(level)) {
             return Route.PLAY;
         }
@@ -54,6 +58,9 @@ public final class FpvAudio {
 
     /** What to do with a sound {@code level} plays on {@code entity}. */
     public static Route route(ClientLevel level, Entity entity) {
+        if (RemoteView.isPendingLevel(level)) {
+            return Route.SILENCE;
+        }
         if (!filters(level)) {
             return Route.PLAY;
         }

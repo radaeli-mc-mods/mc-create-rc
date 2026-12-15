@@ -73,8 +73,9 @@ abstract class CameraMixin {
         setPosition(pose.position());
         if (RemoteView.isLocalRendering()) {
             // The player's own level draws the view, and vanilla skips the camera entity unless the camera is
-            // detached: with it the body shows (the first-person hand is cancelled separately).
-            detached = true;
+            // detached: with it the body shows (the first-person hand is cancelled separately). The field, not the
+            // handler's parameter of the same name.
+            this.detached = true;
         }
     }
 }

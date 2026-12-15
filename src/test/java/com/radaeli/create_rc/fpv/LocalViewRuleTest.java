@@ -12,57 +12,60 @@ class LocalViewRuleTest {
 
     @Test
     void aCameraAtTheCenterIsLocal() {
-        assertTrue(LocalViewRule.local(true, true, 5, 5, 5, 5, 10, false));
+        assertTrue(LocalViewRule.local(true, true, 5, 5, 5, 5, 12, false));
     }
 
     @Test
-    void enteringNeedsTwoChunksOfMarginFromTheEdge() {
-        assertTrue(local(100 + 8, -50, 10, false));
-        assertFalse(local(100 + 9, -50, 10, false));
-        assertFalse(local(100 + 10, -50, 10, false));
+    void enteringNeedsSixChunksOfMarginFromTheEdge() {
+        assertTrue(local(100 + 6, -50, 12, false));
+        assertFalse(local(100 + 7, -50, 12, false));
+        assertFalse(local(100 + 12, -50, 12, false));
     }
 
     @Test
     void theTrackedAreaIsACircleSoTheCornersAreRemote() {
-        // Chebyshev 8 would pass a square, but the corner is 11.3 chunks away.
-        assertFalse(local(100 + 8, -50 + 8, 10, false));
-        assertTrue(local(100 + 5, -50 + 5, 10, false));
+        // Chebyshev 6 would pass a square, but the corner is 8.5 chunks away.
+        assertFalse(local(100 + 6, -50 + 6, 12, false));
+        assertTrue(local(100 + 4, -50 + 4, 12, false));
     }
 
     @Test
-    void leavingNeedsTheCameraBeyondOneChunkOfMargin() {
-        assertTrue(local(100 + 9, -50, 10, true));
-        assertFalse(local(100 + 10, -50, 10, true));
-        assertFalse(local(100 - 12, -50, 10, true));
+    void leavingStartsFourChunksBeforeTheEdge() {
+        assertTrue(local(100 + 8, -50, 12, true));
+        assertFalse(local(100 + 9, -50, 12, true));
+        assertFalse(local(100 - 14, -50, 12, true));
     }
 
     @Test
     void betweenTheThresholdsTheCurrentModeIsKept() {
-        assertTrue(local(100 + 9, -50, 10, true));
-        assertFalse(local(100 + 9, -50, 10, false));
+        assertTrue(local(100 + 7, -50, 12, true));
+        assertFalse(local(100 + 7, -50, 12, false));
+        assertTrue(local(100 + 8, -50, 12, true));
+        assertFalse(local(100 + 8, -50, 12, false));
     }
 
     @Test
     void anotherDimensionIsAlwaysRemote() {
-        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 10, true));
-        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 10, false));
+        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 12, true));
+        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 12, false));
     }
 
     @Test
     void theSwitchTurnsItOff() {
-        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 10, true));
-        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 10, false));
+        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 12, true));
+        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 12, false));
     }
 
     @Test
-    void aTinyViewDistanceNeverEntersLocal() {
-        assertFalse(local(100, -50, 2, false));
-        assertTrue(local(100, -50, 3, false));
-        assertFalse(local(100 + 2, -50, 3, false));
+    void aShortViewDistanceNeverEntersLocal() {
+        assertFalse(local(100, -50, 6, false));
+        assertTrue(local(100, -50, 7, false));
+        assertFalse(local(100 + 2, -50, 7, false));
     }
 
     @Test
-    void aTinyViewDistanceNeverStaysLocal() {
-        assertFalse(local(100, -50, 1, true));
+    void aShortViewDistanceNeverStaysLocal() {
+        assertFalse(local(100, -50, 4, true));
+        assertTrue(local(100, -50, 5, true));
     }
 }

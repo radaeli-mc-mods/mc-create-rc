@@ -22,6 +22,7 @@
     "client.GameRendererMixin",
     "client.HumanoidModelMixin",
     "client.ItemInHandLayerMixin",
+    "client.LevelRendererInvoker",
     "client.LevelRendererMixin",
     "client.MinecraftAccessor",
     "client.SableRenderDataAccessor",
