@@ -25,6 +25,10 @@ public final class FpvClientPayloads {
         });
     }
 
+    public static void island(FpvPayloads.Island payload, IPayloadContext context) {
+        context.enqueueWork(() -> ChunkIsland.apply(payload));
+    }
+
     public static void camera(FpvPayloads.Camera payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             FpvPayloads.CameraView previous = RemoteView.camera();

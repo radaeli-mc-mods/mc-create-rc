@@ -29,6 +29,8 @@ public final class FpvNetworking {
         boolean client = FMLEnvironment.dist.isClient();
         registrar.playToClient(FpvPayloads.Start.TYPE, FpvPayloads.Start.STREAM_CODEC,
                 client ? FpvClientPayloads::start : ignored());
+        registrar.playToClient(FpvPayloads.Island.TYPE, FpvPayloads.Island.STREAM_CODEC,
+                client ? FpvClientPayloads::island : ignored());
         registrar.playToClient(FpvPayloads.Camera.TYPE, FpvPayloads.Camera.STREAM_CODEC,
                 client ? FpvClientPayloads::camera : ignored());
         registrar.playToClient(FpvPayloads.Stop.TYPE, FpvPayloads.Stop.STREAM_CODEC,

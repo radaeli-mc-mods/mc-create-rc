@@ -98,6 +98,33 @@ public final class FpvPayloads {
         }
     }
 
+    /**
+     * The island of chunks around the camera that the server adds to the player's own chunk tracking while a local
+     * view is open (docs/ANALISE-FPV-MODPACK.md, A1 step P2). Sent before any chunk of a new or moved island, so the
+     * client's chunk storage already covers it when the chunks arrive; {@code active == false} removes it.
+     *
+     * @param centerX chunk X of the island's center (the camera's chunk)
+     * @param centerZ chunk Z of the island's center
+     * @param radius  the island's view distance, in chunks, as a {@code ChunkTrackingView.Positioned} radius
+     */
+    public record Island(boolean active, int centerX, int centerZ, int radius) implements CustomPacketPayload {
+        public static final Type<Island> TYPE = new Type<>(id("fpv_island"));
+        public static final Island NONE = new Island(false, 0, 0, 0);
+        public static final StreamCodec<RegistryFriendlyByteBuf, Island> STREAM_CODEC = StreamCodec.of(
+                (buf, island) -> {
+                    buf.writeBoolean(island.active());
+                    buf.writeVarInt(island.centerX());
+                    buf.writeVarInt(island.centerZ());
+                    buf.writeVarInt(island.radius());
+                },
+                buf -> new Island(buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** The session now observes another camera of the same installation. */
     public record Camera(UUID session, CameraView camera) implements CustomPacketPayload {
         public static final Type<Camera> TYPE = new Type<>(id("fpv_camera"));
