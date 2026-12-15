@@ -68,9 +68,12 @@ public final class FpvPayloads {
      * @param dimensionType its dimension type, to build the remote level
      * @param seedHash      the obfuscated biome seed of that dimension
      * @param radius        the streamed radius around the camera, in chunks
+     * @param local         the camera is inside what the player's own client already holds: the client draws the view
+     *                      with its own level and renderer from the camera pose, and no remote stream follows
+     *                      (docs/ANALISE-FPV-MODPACK.md, A1). A new {@code Start} switches mode
      */
     public record Start(UUID session, ResourceKey<Level> dimension, ResourceKey<DimensionType> dimensionType,
-                        long seedHash, int radius, CameraView camera) implements CustomPacketPayload {
+                        long seedHash, int radius, CameraView camera, boolean local) implements CustomPacketPayload {
         public static final Type<Start> TYPE = new Type<>(id("fpv_start"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Start> STREAM_CODEC = StreamCodec.of(
                 (buf, start) -> {
@@ -80,10 +83,11 @@ public final class FpvPayloads {
                     buf.writeLong(start.seedHash());
                     buf.writeVarInt(start.radius());
                     CameraView.STREAM_CODEC.encode(buf, start.camera());
+                    buf.writeBoolean(start.local());
                 },
                 buf -> new Start(buf.readUUID(), buf.readResourceKey(Registries.DIMENSION),
                         buf.readResourceKey(Registries.DIMENSION_TYPE), buf.readLong(), buf.readVarInt(),
-                        CameraView.STREAM_CODEC.decode(buf)));
+                        CameraView.STREAM_CODEC.decode(buf), buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

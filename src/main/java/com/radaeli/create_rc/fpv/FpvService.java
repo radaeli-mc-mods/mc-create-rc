@@ -525,7 +525,7 @@ public final class FpvService {
         sendStatus(current, player, session);
         PacketDistributor.sendToPlayer(player, new FpvPayloads.Start(id, level.dimension(),
                 level.dimensionTypeRegistration().unwrapKey().orElseThrow(),
-                BiomeManager.obfuscateSeed(level.getSeed()), radius, shown));
+                BiomeManager.obfuscateSeed(level.getSeed()), radius, shown, false));
         SHOWN.put(id, shown);
         // Only a camera on a sublevel may load chunks around itself; a static installation never is (PRD 8.7).
         RemoteViewTracker.INSTANCE.open(id, player, level, worldLens(level, camera), radius, camera.sublevel() != null);
