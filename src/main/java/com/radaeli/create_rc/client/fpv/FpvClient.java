@@ -190,6 +190,7 @@ public final class FpvClient {
     /** A new connection starts without a remote view; nothing from the previous server survives. */
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         RemoteView.release();
+        ChunkIsland.reset();
         RemoteView.expectView();
         ReachHud.clear();
         FpvHud.clear();

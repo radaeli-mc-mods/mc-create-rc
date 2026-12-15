@@ -197,6 +197,7 @@ public final class SessionRecoveryTests {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         LifecycleScene.reset(server);
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         PilotScene.Rig rig = PilotScene.Rig.at(level, new BlockPos(6200, 100, 8000));
         ServerPlayer pilot = PilotScene.pilot(level, rig.origin().offset(0, 0, PilotScene.STANDOFF));
         RcuScene.Vehicle[] vehicle = new RcuScene.Vehicle[1];

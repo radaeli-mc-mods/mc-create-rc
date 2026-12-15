@@ -7,7 +7,10 @@
   "mixins": [
     "LinkedControllerServerHandlerMixin",
     "RedstoneLinkNetworkHandlerMixin",
+    "ServerLevelMixin",
+    "SubLevelTrackingSystemMixin",
     "ChunkHolderMixin",
+    "ChunkMapMixin",
     "ChunkMapAccessor",
     "PlayerListMixin",
     "TrackedEntityAccessor",
@@ -16,6 +19,7 @@
   ],
   "client": [
     "client.CameraMixin",
+    "client.ClientChunkCacheMixin",
     "client.ClientLevelSoundMixin",
     "client.ClientPacketListenerAccessor",
     "client.CustomHeadLayerMixin",

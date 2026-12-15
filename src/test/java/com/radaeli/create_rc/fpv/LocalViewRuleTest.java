@@ -1,71 +1,71 @@
 package com.radaeli.create_rc.fpv;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 class LocalViewRuleTest {
-    private static boolean local(int x, int z, int view, boolean now) {
-        return LocalViewRule.local(true, true, x, z, 100, -50, view, now);
+    private static boolean local(int dx, int dz, int max, boolean now) {
+        return LocalViewRule.local(true, true, 100 + dx, -50 + dz, 100, -50, max, now);
     }
 
     @Test
-    void aCameraAtTheCenterIsLocal() {
-        assertTrue(LocalViewRule.local(true, true, 5, 5, 5, 5, 12, false));
+    void aCameraAtThePlayerIsLocal() {
+        assertTrue(local(0, 0, 256, false));
     }
 
     @Test
-    void enteringNeedsSixChunksOfMarginFromTheEdge() {
-        assertTrue(local(100 + 6, -50, 12, false));
-        assertFalse(local(100 + 7, -50, 12, false));
-        assertFalse(local(100 + 12, -50, 12, false));
+    void enteringStopsSixteenChunksShortOfTheLimit() {
+        assertTrue(local(240, 0, 256, false));
+        assertFalse(local(241, 0, 256, false));
+        assertFalse(local(256, 0, 256, false));
     }
 
     @Test
-    void theTrackedAreaIsACircleSoTheCornersAreRemote() {
-        // Chebyshev 6 would pass a square, but the corner is 8.5 chunks away.
-        assertFalse(local(100 + 6, -50 + 6, 12, false));
-        assertTrue(local(100 + 4, -50 + 4, 12, false));
+    void theDistanceIsEuclidean() {
+        // 170,170 is 240.4 chunks away: Chebyshev would pass it, the circle does not.
+        assertFalse(local(170, 170, 256, false));
+        assertTrue(local(169, 169, 256, false));
     }
 
     @Test
-    void leavingStartsFourChunksBeforeTheEdge() {
-        assertTrue(local(100 + 8, -50, 12, true));
-        assertFalse(local(100 + 9, -50, 12, true));
-        assertFalse(local(100 - 14, -50, 12, true));
+    void leavingNeedsToPassTheLimit() {
+        assertTrue(local(256, 0, 256, true));
+        assertFalse(local(257, 0, 256, true));
+        assertFalse(local(-300, 0, 256, true));
     }
 
     @Test
     void betweenTheThresholdsTheCurrentModeIsKept() {
-        assertTrue(local(100 + 7, -50, 12, true));
-        assertFalse(local(100 + 7, -50, 12, false));
-        assertTrue(local(100 + 8, -50, 12, true));
-        assertFalse(local(100 + 8, -50, 12, false));
+        assertTrue(local(250, 0, 256, true));
+        assertFalse(local(250, 0, 256, false));
     }
 
     @Test
     void anotherDimensionIsAlwaysRemote() {
-        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 12, true));
-        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 12, false));
+        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 256, true));
+        assertFalse(LocalViewRule.local(true, false, 100, -50, 100, -50, 256, false));
     }
 
     @Test
     void theSwitchTurnsItOff() {
-        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 12, true));
-        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 12, false));
+        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 256, true));
+        assertFalse(LocalViewRule.local(false, true, 100, -50, 100, -50, 256, false));
     }
 
     @Test
-    void aShortViewDistanceNeverEntersLocal() {
-        assertFalse(local(100, -50, 6, false));
-        assertTrue(local(100, -50, 7, false));
-        assertFalse(local(100 + 2, -50, 7, false));
+    void aZeroLimitIsNeverLocal() {
+        assertFalse(LocalViewRule.local(true, true, 0, 0, 0, 0, 0, true));
     }
 
     @Test
-    void aShortViewDistanceNeverStaysLocal() {
-        assertFalse(local(100, -50, 4, true));
-        assertTrue(local(100, -50, 5, true));
+    void aShortLimitEntersAtHalfOfIt() {
+        assertEquals(4, LocalViewRule.enterLimit(8));
+        assertEquals(240, LocalViewRule.enterLimit(256));
+        assertTrue(local(4, 0, 8, false));
+        assertFalse(local(5, 0, 8, false));
+        assertTrue(local(8, 0, 8, true));
     }
 }

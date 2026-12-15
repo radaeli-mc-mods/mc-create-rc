@@ -358,6 +358,7 @@ public final class StructureChangeTests {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         LifecycleScene.reset(server);
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         LoadingConfig.override("gracePeriodTicks", 20);
         PilotScene.Rig rig = PilotScene.Rig.at(level, new BlockPos(5300, 100, 8000));
         ServerPlayer pilot = PilotScene.pilot(level, rig.origin().offset(0, 0, PilotScene.STANDOFF));
@@ -412,6 +413,7 @@ public final class StructureChangeTests {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         LifecycleScene.reset(server);
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         LoadingConfig.override("gracePeriodTicks", 20);
         PilotScene.Rig rig = PilotScene.Rig.at(level, new BlockPos(5400, 100, 8000));
         BlockPos cameraPos = rig.origin().offset(0, 1, 1);

@@ -27,6 +27,7 @@ public final class LoadingConfig {
     private static final ModConfigSpec.IntValue LOAD_TIMEOUT_TICKS;
     private static final ModConfigSpec.IntValue FPV_VIEW_DISTANCE;
     private static final ModConfigSpec.BooleanValue FPV_LOCAL_VIEW;
+    private static final ModConfigSpec.IntValue FPV_LOCAL_VIEW_MAX_DISTANCE;
     private static final ModConfigSpec.IntValue MAX_FPV_SESSIONS;
     private static final ModConfigSpec.IntValue FPV_BYTES_PER_TICK;
     private static final ModConfigSpec.IntValue RANGE_TIER1;
@@ -67,9 +68,13 @@ public final class LoadingConfig {
         FPV_VIEW_DISTANCE = builder.comment("Maximum radius, in chunks, streamed around a remote camera.",
                         "The client's own render distance also limits it.")
                 .defineInRange("viewDistance", 8, 2, 32);
-        FPV_LOCAL_VIEW = builder.comment("A camera inside the area the observing player's client already holds is drawn",
-                        "with the player's own world, with no stream. Off: every view is streamed.")
+        FPV_LOCAL_VIEW = builder.comment("A camera in the observing player's dimension is drawn with the player's own world:",
+                        "the server adds an island of chunks around the camera to what the player's client receives.",
+                        "Off: every view is streamed.")
                 .define("localView", true);
+        FPV_LOCAL_VIEW_MAX_DISTANCE = builder.comment("Farthest a camera may be from its observer, in chunks, for the view to be local.",
+                        "Beyond it (or in another dimension) the view is streamed. A view enters local mode 16 chunks inside it.")
+                .defineInRange("localViewMaxDistance", 256, 2, 4096);
         MAX_FPV_SESSIONS = builder.comment("Simultaneous FPV sessions on the server.")
                 .defineInRange("maxSessions", 16, 0, 256);
         FPV_BYTES_PER_TICK = builder.comment("Chunk data, in bytes before compression, sent to one FPV viewer per tick.",
@@ -153,6 +158,10 @@ public final class LoadingConfig {
 
     public static boolean fpvLocalView() {
         return read("fpvLocalView", FPV_LOCAL_VIEW::get, true);
+    }
+
+    public static int fpvLocalViewMaxDistance() {
+        return read("fpvLocalViewMaxDistance", FPV_LOCAL_VIEW_MAX_DISTANCE::get, 256);
     }
 
     public static int fpvBytesPerTick() {

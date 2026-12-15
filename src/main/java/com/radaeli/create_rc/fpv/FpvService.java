@@ -8,6 +8,7 @@ import com.radaeli.create_rc.fpv.camera.CameraRegistry;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.goggles.GogglesPoseService;
+import com.radaeli.create_rc.fpv.island.FpvIslands;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
 import com.radaeli.create_rc.loading.LoadingConfig;
@@ -36,8 +37,8 @@ import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.server.level.ChunkTrackingView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
@@ -88,6 +89,14 @@ public final class FpvService {
     private static final Map<UUID, UUID> SELECTED = new HashMap<>();
     /** The camera view each client was last told about, by session; resent when it changes (FOV, count). */
     private static final Map<UUID, FpvPayloads.CameraView> SHOWN = new HashMap<>();
+
+    /**
+     * Players whose camera island outlives their local view, by player, until this server tick: the view went remote
+     * and the client keeps drawing the local one while the remote level fills behind it.
+     */
+    private static final Map<UUID, Long> LINGER = new HashMap<>();
+    /** Ticks an island stays after the view goes from local to remote. */
+    public static final int ISLAND_LINGER_TICKS = 60;
 
     /** Streaming failures of each session; entries leave with their session. */
     private static final Map<UUID, FailureBudget> FAILURES = new HashMap<>();
@@ -270,6 +279,8 @@ public final class FpvService {
             }
         }
         RemoteViewTracker.INSTANCE.tick(current).forEach(id -> trackingFailed(current, id));
+        // Safety net for a transition that missed its island: it lives only with a live session or its linger.
+        FpvIslands.retainOnly(player -> LINGER.containsKey(player) || isObserving(player));
         if (now % FpvPayloads.Status.INTERVAL_TICKS == 0) {
             for (Session session : SessionRegistry.fpv().sessions()) {
                 ServerPlayer player = playerOf(current, session);
@@ -353,6 +364,8 @@ public final class FpvService {
 
     public static void onServerStopping(MinecraftServer current) {
         RemoteViewTracker.INSTANCE.clear(current);
+        FpvIslands.clear(current);
+        LINGER.clear();
         SELECTED.clear();
         SHOWN.clear();
         LOCAL.clear();
@@ -476,6 +489,11 @@ public final class FpvService {
             return;
         }
         ServerPlayer player = playerOf(current, session);
+        if (closed || wasActive && !isActive) {
+            UUID observer = session.intent().playerId();
+            LINGER.remove(observer);
+            FpvIslands.remove(observer, closed ? "the session closed" : "the view ended");
+        }
         if (isActive && !wasActive) {
             if (player != null && openView(current, player, session)) {
                 return;
@@ -548,6 +566,10 @@ public final class FpvService {
         // Before the view, so the transition is already up when the first remote frame could be drawn.
         sendStatus(current, player, session);
         boolean local = decideLocal(player, session, level, camera, false);
+        if (local) {
+            // The island first: its chunks are on their way before the client is told to draw them.
+            keepIsland(player, level, camera, current.getTickCount());
+        }
         sendStart(player, id, level, radius, shown, local);
         SHOWN.put(id, shown);
         if (local) {
@@ -571,34 +593,36 @@ public final class FpvService {
 
     /**
      * Whether the view of this camera is local now (see {@link LocalViewRule}), with one INFO line when the mode
-     * is decided for the first time or changes. The player's own tracking view is the area their client holds.
+     * is decided for the first time or changes. A local view draws the camera with the player's own level, through
+     * the island of chunks the server adds around the camera.
      */
     private static boolean decideLocal(ServerPlayer player, Session session, ServerLevel level,
                                        CameraRegistry.CameraRef camera, boolean currentlyLocal) {
         Vec3 lens = worldLens(level, camera);
         int cameraX = Mth.floor(lens.x) >> 4;
         int cameraZ = Mth.floor(lens.z) >> 4;
+        ChunkPos body = player.chunkPosition();
         boolean enabled = LoadingConfig.fpvLocalView();
         boolean sameDimension = level.dimension().equals(player.level().dimension());
-        boolean local = false;
-        String center = "-";
-        int viewDistance = 0;
-        if (enabled && player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned positioned) {
-            viewDistance = positioned.viewDistance();
-            center = positioned.center().x + "," + positioned.center().z;
-            local = LocalViewRule.local(true, sameDimension, cameraX, cameraZ, positioned.center().x,
-                    positioned.center().z, viewDistance, currentlyLocal);
-        }
+        int maxDistance = LoadingConfig.fpvLocalViewMaxDistance();
+        boolean local = LocalViewRule.local(enabled, sameDimension, cameraX, cameraZ, body.x, body.z, maxDistance,
+                currentlyLocal);
         UUID id = session.id();
         // Logged when it changes, and once when the view opens (the caller passes false then, so a first remote
-        // decision is logged too through the LOGGED guard below).
+        // decision is logged too through the DECIDED guard).
         if (local != currentlyLocal || !DECIDED.contains(id)) {
             DECIDED.add(id);
-            LOGGER.info("FPV session {} view is {}: camera chunk {},{} player center {} view distance {}{}",
-                    id, local ? "local" : "remote", cameraX, cameraZ, center, viewDistance,
+            LOGGER.info("FPV session {} view is {}: camera chunk {},{} player chunk {},{} limit {} chunks{}",
+                    id, local ? "local" : "remote", cameraX, cameraZ, body.x, body.z, maxDistance,
                     enabled ? "" : " (fpv.localView off)");
         }
         return local;
+    }
+
+    /** Opens or moves the camera island of a local view (and holds its loading ticket, on a sublevel). */
+    private static void keepIsland(ServerPlayer player, ServerLevel level, CameraRegistry.CameraRef camera, long tick) {
+        int radius = Math.max(2, Math.min(LoadingConfig.fpvViewDistance(), player.requestedViewDistance()));
+        FpvIslands.update(player, level, worldLens(level, camera), radius, camera.sublevel() != null, tick);
     }
 
     /** Sessions whose mode was logged at least once. */
@@ -611,22 +635,43 @@ public final class FpvService {
     private static void follow(ServerPlayer player, Session session, ServerLevel level,
                                CameraRegistry.CameraRef camera, FpvPayloads.CameraView view) {
         UUID id = session.id();
+        UUID observer = player.getUUID();
+        long tick = level.getServer().getTickCount();
         boolean wasLocal = LOCAL.contains(id);
         boolean local = decideLocal(player, session, level, camera, wasLocal);
-        if (local != wasLocal) {
-            int radius = Math.max(2, Math.min(LoadingConfig.fpvViewDistance(), player.requestedViewDistance()));
-            sendStart(player, id, level, radius, view, local);
-            SHOWN.put(id, view);
-            if (local) {
+        int radius = Math.max(2, Math.min(LoadingConfig.fpvViewDistance(), player.requestedViewDistance()));
+        if (local) {
+            LINGER.remove(observer);
+            // Before the Start, so the client knows the island when it is told to draw it.
+            keepIsland(player, level, camera, tick);
+            if (!wasLocal) {
+                sendStart(player, id, level, radius, view, true);
+                SHOWN.put(id, view);
                 LOCAL.add(id);
                 RemoteViewTracker.INSTANCE.close(id);
-            } else {
-                LOCAL.remove(id);
-                RemoteViewTracker.INSTANCE.open(id, player, level, worldLens(level, camera), radius,
-                        camera.sublevel() != null);
             }
-        } else if (!local) {
+            return;
+        }
+        if (wasLocal) {
+            sendStart(player, id, level, radius, view, false);
+            SHOWN.put(id, view);
+            LOCAL.remove(id);
+            RemoteViewTracker.INSTANCE.open(id, player, level, worldLens(level, camera), radius,
+                    camera.sublevel() != null);
+            if (level.dimension().equals(player.level().dimension())) {
+                LINGER.put(observer, tick + ISLAND_LINGER_TICKS);
+            }
+        } else {
             RemoteViewTracker.INSTANCE.move(id, level, worldLens(level, camera), camera.sublevel() != null);
+        }
+        Long until = LINGER.get(observer);
+        if (until != null) {
+            if (tick >= until || !level.dimension().equals(player.level().dimension())) {
+                LINGER.remove(observer);
+                FpvIslands.remove(observer, "the remote view took over");
+            } else {
+                keepIsland(player, level, camera, tick);
+            }
         }
     }
 

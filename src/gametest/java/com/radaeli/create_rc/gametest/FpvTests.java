@@ -2,6 +2,8 @@ package com.radaeli.create_rc.gametest;
 
 import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.camera.CameraRegistry;
+import com.radaeli.create_rc.fpv.island.FpvIslands;
+import com.radaeli.create_rc.fpv.island.UnionTrackingView;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.fpv.stream.RemoteViewTracker;
@@ -72,6 +74,7 @@ public final class FpvTests {
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_static_view", timeoutTicks = 400)
     public static void aDiagnosticViewOfAStaticInstallationStreamsWithoutLoadingAndReleasesOnStop(GameTestHelper helper) {
         RcuScene.releaseAll();
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         BlockPos origin = new BlockPos(3000, 100, 5000);
@@ -142,6 +145,7 @@ public final class FpvTests {
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_camera_loss", timeoutTicks = 600)
     public static void aLostCameraIsReplacedThenTheSessionWaitsAndComesBack(GameTestHelper helper) {
         RcuScene.releaseAll();
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         BlockPos origin = new BlockPos(3040, 100, 5000);
@@ -215,6 +219,7 @@ public final class FpvTests {
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_sublevel_view", timeoutTicks = 600)
     public static void aViewOfAVehicleFollowsItsSublevelAndEndsWhenTheRcuIsDestroyed(GameTestHelper helper) {
         RcuScene.releaseAll();
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         BlockPos origin = new BlockPos(3080, 100, 5000);
@@ -271,11 +276,13 @@ public final class FpvTests {
     }
 
     /**
-     * A camera inside the player's tracked area opens no stream and the view is local; leaving the area switches
-     * to the stream, coming back well inside switches back, and the config switch turns the local path off.
+     * A camera in the player's dimension within {@code fpv.localViewMaxDistance} of their chunk opens no stream and
+     * the view is local, with an island around the camera; past the limit the view switches to the stream and the
+     * island lingers a little, then goes; coming back inside switches again, and the config switch turns the local
+     * path off.
      */
-    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_local_view", timeoutTicks = 400)
-    public static void aCameraInsideThePlayersAreaIsLocalAndSwitchesWithHysteresis(GameTestHelper helper) {
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_local_view", timeoutTicks = 600)
+    public static void aCameraWithinTheLimitIsLocalAndSwitchesWithHysteresis(GameTestHelper helper) {
         RcuScene.releaseAll();
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
@@ -284,8 +291,6 @@ public final class FpvTests {
         RcuScene.force(level, origin, 1);
         ServerPlayer observer = RcuScene.placer(level);
         observer.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + 2.5);
-        ChunkPos near = new ChunkPos(origin);
-        ChunkPos far = new ChunkPos(near.x + 100, near.z);
         UUID[] ids = new UUID[2];
         Session[] session = new Session[1];
         helper.onEachTick(() -> heartbeat(server, observer));
@@ -302,7 +307,6 @@ public final class FpvTests {
                 })
                 .thenExecute(() -> {
                     link(level, cameraPos, ids[0]);
-                    observer.setChunkTrackingView(ChunkTrackingView.of(near, 10));
                     check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
                             "the view did not open");
                     session[0] = sessionOf(observer);
@@ -310,22 +314,31 @@ public final class FpvTests {
                     check(FpvService.isLocalView(session[0].id()), "a camera next to the player is not local");
                     check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "a local view opened a stream");
                     check(RemoteViewTracker.INSTANCE.viewerCount() == 0, "a local view left a viewer");
+                    check(FpvIslands.of(observer.getUUID()) != null, "a local view opened no island");
+                    check(FpvIslands.ticketCount() == 0, "a static camera's island loaded chunks");
                 })
                 .thenExecuteAfter(5, () -> {
                     check(session[0].state() == SessionState.ACTIVE, "the local view ended: " + session[0].closeReason());
                     check(FpvService.isLocalView(session[0].id()), "the local view did not hold");
                     check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream opened by itself");
-                    // The player's area moves away: the camera is outside it now.
-                    observer.setChunkTrackingView(ChunkTrackingView.of(far, 10));
+                    // The player goes past the limit: 300 chunks away.
+                    observer.setPos(origin.getX() + 0.5 + 16 * 300, origin.getY(), origin.getZ() + 2.5);
                 })
                 .thenExecuteAfter(3, () -> {
-                    check(!FpvService.isLocalView(session[0].id()), "a camera outside the area stayed local");
-                    check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "leaving the area did not open the stream");
-                    observer.setChunkTrackingView(ChunkTrackingView.of(near, 10));
+                    check(session[0].state() == SessionState.ACTIVE, "the view ended: " + session[0].closeReason());
+                    check(!FpvService.isLocalView(session[0].id()), "a camera past the limit stayed local");
+                    check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "leaving the limit did not open the stream");
+                    check(FpvIslands.of(observer.getUUID()) != null, "the island did not linger behind the switch");
+                })
+                .thenWaitUntil(() -> check(FpvIslands.of(observer.getUUID()) == null, "the island never went"))
+                .thenExecute(() -> {
+                    check(FpvIslands.isEmpty(), "an island is left");
+                    observer.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + 2.5);
                 })
                 .thenExecuteAfter(3, () -> {
                     check(FpvService.isLocalView(session[0].id()), "coming back inside did not switch to local");
                     check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream stayed open in local mode");
+                    check(FpvIslands.of(observer.getUUID()) != null, "coming back opened no island");
                     LoadingConfig.override("fpvLocalView", false);
                 })
                 .thenExecuteAfter(3, () -> {
@@ -333,11 +346,118 @@ public final class FpvTests {
                     check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream did not open with the switch off");
                     FpvService.stop(observer);
                     check(!FpvService.isLocalView(session[0].id()), "the mode outlived the session");
+                    check(FpvIslands.of(observer.getUUID()) == null, "the island outlived the session");
                 })
                 .thenExecute(() -> {
                     LoadingConfig.clearOverrides();
                     RcuScene.releaseAll();
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A camera far from its observer, in the same dimension, is local: the player's tracking view becomes the union
+     * of the circle around the body and the island around the camera, whose chunks the player's chunk sender is
+     * asked to send, and the body's view is restored when the view ends.
+     */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_island_view", timeoutTicks = 400)
+    public static void aDistantCameraAddsItsIslandToThePlayersTrackingView(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos origin = new BlockPos(5000, 100, 11000);
+        BlockPos cameraPos = origin.offset(4, 0, 0);
+        RcuScene.force(level, origin, 2);
+        ServerPlayer observer = RcuScene.placer(level);
+        BlockPos bodyPos = origin.offset(16 * 120, 0, 0);
+        observer.setPos(bodyPos.getX() + 0.5, bodyPos.getY(), bodyPos.getZ() + 0.5);
+        ChunkPos body = observer.chunkPosition();
+        ChunkPos camera = new ChunkPos(cameraPos);
+        UUID[] ids = new UUID[2];
+        Session[] session = new Session[1];
+        helper.onEachTick(() -> heartbeat(server, observer));
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.placeUnit(level, origin, observer);
+                    placeCamera(level, cameraPos, Direction.NORTH);
+                    observer.setChunkTrackingView(ChunkTrackingView.of(body, 8));
+                })
+                .thenWaitUntil(() -> {
+                    ids[0] = RcuScene.unitId(level, origin);
+                    ids[1] = cameraId(level, cameraPos);
+                    check(ids[0] != null && ids[1] != null, "identities not assigned yet");
+                })
+                .thenExecute(() -> {
+                    link(level, cameraPos, ids[0]);
+                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
+                            "the view did not open");
+                    session[0] = sessionOf(observer);
+                    check(FpvService.isLocalView(session[0].id()), "a camera 120 chunks away is not local");
+                    FpvIslands.Island island = FpvIslands.of(observer.getUUID());
+                    check(island != null, "no island");
+                    check(island.area().center().equals(camera), "the island is not centred on the camera");
+                    check(observer.getChunkTrackingView() instanceof UnionTrackingView,
+                            "the player's view is " + observer.getChunkTrackingView());
+                    ChunkTrackingView view = observer.getChunkTrackingView();
+                    check(view.contains(camera.x, camera.z), "the camera's chunk is not tracked");
+                    check(view.contains(body.x, body.z), "the body's chunk is not tracked");
+                    check(!view.contains((body.x + camera.x) / 2, camera.z), "the gap between them is tracked");
+                    check(observer.connection.chunkSender.isPending(camera.toLong()),
+                            "the camera's chunk was not marked to be sent");
+                    int[] chunks = {0};
+                    view.forEach(pos -> chunks[0]++);
+                    check(chunks[0] > count(((UnionTrackingView) view).body()),
+                            "the union holds no more than the body");
+                    check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "a local view opened a stream");
+                })
+                .thenExecuteAfter(3, () -> {
+                    check(observer.getChunkTrackingView() instanceof UnionTrackingView, "the union did not hold");
+                    FpvService.stop(observer);
+                })
+                .thenExecuteAfter(1, () -> {
+                    check(FpvIslands.of(observer.getUUID()) == null, "the island outlived the view");
+                    check(observer.getChunkTrackingView().equals(ChunkTrackingView.of(body,
+                                    ((com.radaeli.create_rc.mixin.ChunkMapAccessor) level.getChunkSource().chunkMap)
+                                            .createRc$playerViewDistance(observer))),
+                            "the body's view was not restored: " + observer.getChunkTrackingView());
+                    check(!observer.connection.chunkSender.isPending(camera.toLong()), "the island's chunk is still pending");
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    private static long count(ChunkTrackingView.Positioned view) {
+        long[] count = {0};
+        view.forEach(pos -> count[0]++);
+        return count[0];
+    }
+
+    /** The union of two circles holds each chunk once, either circle's, and equal unions are equal. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_union_view")
+    public static void theUnionViewHoldsEveryChunkOfBothCirclesOnce(GameTestHelper helper) {
+        ChunkTrackingView.Positioned a = new ChunkTrackingView.Positioned(new ChunkPos(0, 0), 4);
+        ChunkTrackingView.Positioned b = new ChunkTrackingView.Positioned(new ChunkPos(3, 0), 4);
+        ChunkTrackingView.Positioned far = new ChunkTrackingView.Positioned(new ChunkPos(500, 500), 4);
+        UnionTrackingView overlapping = new UnionTrackingView(a, b);
+        java.util.Set<ChunkPos> seen = new java.util.HashSet<>();
+        int[] total = {0};
+        overlapping.forEach(pos -> {
+            total[0]++;
+            seen.add(pos);
+        });
+        check(total[0] == seen.size(), "a chunk was visited twice");
+        java.util.Set<ChunkPos> expected = new java.util.HashSet<>();
+        a.forEach(expected::add);
+        b.forEach(expected::add);
+        check(seen.equals(expected), "the union is not the two circles");
+        check(overlapping.contains(0, 0) && overlapping.contains(7, 0) && !overlapping.contains(0, 50),
+                "contains disagrees with the circles");
+        check(new UnionTrackingView(a, far).contains(500, 500), "the far circle is not held");
+        check(overlapping.equals(new UnionTrackingView(a, b)), "equal unions differ");
+        check(!overlapping.equals(new UnionTrackingView(a, far)), "different unions are equal");
+        check(UnionTrackingView.circlesOf(overlapping).size() == 2, "circles of a union");
+        check(UnionTrackingView.circlesOf(ChunkTrackingView.EMPTY).isEmpty(), "circles of nothing");
+        helper.succeed();
     }
 }

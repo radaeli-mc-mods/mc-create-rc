@@ -165,3 +165,41 @@ Implementado, falta validar em jogo.
 | 7 | Sons | Passos e sons do próprio corpo sem posição; sons perto da câmera posicionados nela |
 | 8 | `fpv.localView = false` | Tudo como antes (vista remota sempre) |
 | 9 | Câmera em outra dimensão | Vista remota, como antes |
+
+## 9. POC A1, passo P2: ilha de chunks em volta da câmera (2026-12-15)
+
+Implementado e testado no cliente de desenvolvimento (Sodium e Iris, shaders desligados), sem modpack.
+
+- **Regra:** a vista é local em toda a mesma dimensão até `fpv.localViewMaxDistance` chunks entre a câmera e o jogador (padrão 256, em `create_rc-server.toml`). Entra a até `max(máx - 16, máx / 2)` e sai acima do máximo. A vista remota fica para outra dimensão, para além desse limite e para `fpv.localView = false`.
+- **Servidor (`fpv/island`):**
+  - Em vista local, o `ChunkTrackingView` do jogador vira a união do círculo do corpo com o círculo da câmera (`UnionTrackingView`), de raio `min(fpv.viewDistance, view distance do jogador)`.
+  - `mixin/ChunkMapMixin` refaz o `applyChunkTrackingView` do vanilla para essa união, com diferença incremental (`AreaDiff`, puro e testado) e os mesmos eventos de watch e unwatch do NeoForge. Por esse caminho chegam, pela via vanilla, os chunks, os blocos, a luz e os pacotes por chunk de qualquer mod.
+  - As entidades usam a mais próxima entre o corpo e a câmera (`TrackedEntityMixin`). Os sons e eventos de nível saem por `PlayerListMixin` e as partículas por `ServerLevelMixin`. Os sublevels do Sable perto da câmera continuam rastreados (`SubLevelTrackingSystemMixin`).
+  - A ilha segura um ticket de região só para câmera em sublevel com `loading.remoteLoading` ligado, como o stream remoto. O raio é o da ilha mais 2, porque o vanilla só envia chunks em ticking (`ChunkHolder.getChunkToSend`), e um ticket de raio r só deixa em ticking até r − 1. Com o raio igual ao da ilha, o anel de fora nunca chegava.
+- **Cliente (`client/fpv/ChunkIsland`, `mixin/client/ClientChunkCacheMixin`):**
+  - O servidor manda `FpvPayloads.Island` antes dos chunks. O cliente então centraliza o armazenamento de chunks entre o corpo e a câmera e o aumenta em degraus de 8, só enquanto a ilha existe. Os valores de centro e raio que o servidor pede são guardados e devolvidos quando a ilha some.
+  - Os chunks que saem de todas as áreas são esquecidos pelo próprio handler vanilla, porque o redimensionamento do vanilla os descartaria sem `unload`.
+- **Trocas:**
+  - **Local → remoto** (passou do limite): como no P1, a remota abre por trás e assume quando pronta. A ilha fica mais 60 ticks e depois some.
+  - **Remoto → local:** a local abre por trás da remota (`pendingLocal`) e assume quando os chunks em volta da câmera chegaram e a seção da lente compilou, ou 1,5 s depois de os chunks chegarem.
+- **Teste automático** (jogador a 600, 4800 e 300 blocos da câmera):
+  - A 600 blocos a vista fica local com terreno completo e `LINK 100%`.
+  - A 4800 blocos vira remota: assumiu em 366 a 396 ms e a ilha fechou depois.
+  - De volta a 300 blocos, a local assumiu em cerca de 1,5 s, sem tela de sinal.
+- **Achado no caminho remoto:** um aldeão na frente do RCU aparece na vista local e falta na remota. Era o "objeto marrom" do vídeo do teste. O `RemoteViewTracker` não entrega essa entidade, e isso ficou em aberto.
+- **Riscos:**
+  - Mods que mexem no `ClientChunkCache` (Bobby, por exemplo) ou que contam com o centro do armazenamento no jogador.
+  - O `WrapOperation` em `TrackedEntity.updatePlayer`.
+  - O custo de reavaliar todas as entidades rastreadas quando a ilha muda de chunk.
+  - A ilha enche por último, porque o vanilla envia primeiro os chunks mais perto do corpo.
+
+### Validação em jogo do P2
+
+| # | Passo | Esperado |
+|---|---|---|
+| 1 | Modpack com Voxy e shaders, câmera a uns 100 chunks, `Y` | `view is local`, `FPV island of ... opened`, `Chunk island applied`; terreno em volta da câmera completo, LOD do Voxy em volta dela, shaders ligados |
+| 2 | Voar com o veículo da câmera para longe do corpo | `FPV island of ... moved` de tempos em tempos; terreno chegando à frente sem buracos |
+| 3 | Mobs e jogadores perto da câmera | Visíveis e se mexendo; sons posicionados na câmera |
+| 4 | Ir além de 256 chunks (ou mudar o limite) | `view is remote`, `took over (ready)`, depois `FPV island of ... closed` |
+| 5 | Voltar | `Local view ... opened behind the remote view` e `took over`, sem tela de sinal |
+| 6 | Fechar o FPV | `FPV island of ... closed` e `Chunk island removed`; nada de chunks presos longe do corpo (F3: contagem de chunks volta ao normal) |

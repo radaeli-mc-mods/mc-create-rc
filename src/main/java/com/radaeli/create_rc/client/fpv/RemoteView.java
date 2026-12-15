@@ -138,8 +138,25 @@ public final class RemoteView {
      */
     @Nullable
     private static Active pending;
+    /**
+     * A local view of the same session being made ready behind the remote one (the camera came back inside what
+     * the player's own client holds): the remote view stays on screen until the camera's chunks have arrived in the
+     * player's own level and their sections are compiled by the player's renderer, then this one takes over.
+     */
+    @Nullable
+    private static Active pendingLocal;
+    /** The streamed radius the pending local view was started with. */
+    private static int pendingLocalRadius = 2;
     /** Set while the remote renderer prepares its sections for the pending view (render distance clamps apply). */
     private static boolean warming;
+    /** Set while the player's own renderer prepares the sections of the pending local view. */
+    private static boolean warmingLocal;
+    /** Chunks around the camera's that must be present before the pending local view takes over. */
+    private static final int LOCAL_READY_CHUNKS = 1;
+    /** The pending local view waits this long for its camera's section to compile, once its chunks are there. */
+    private static final long LOCAL_COMPILE_NANOS = 1_500_000_000L;
+    /** After this long the pending local view takes over whatever is missing. */
+    private static final long LOCAL_PATIENCE_NANOS = 8_000_000_000L;
     /** Share of the streamed square that must have arrived before the pending view takes over. */
     private static final float READY_COVERAGE = 0.97F;
     /** Sections compiled before it takes over: the camera's and this many more ahead along its look direction. */
@@ -222,7 +239,7 @@ public final class RemoteView {
 
     /** Whether the section grid follows the camera: a frame drawn from it, or the pending view preparing. */
     public static boolean followsCamera() {
-        return warming || isRendering();
+        return warming || warmingLocal || isRendering();
     }
 
     /** Whether {@code level} is the remote level being filled behind the local view: it is not heard yet. */
@@ -255,6 +272,13 @@ public final class RemoteView {
         }
         int chunkX = net.minecraft.util.Mth.floor(pose.position().x) >> 4;
         int chunkZ = net.minecraft.util.Mth.floor(pose.position().z) >> 4;
+        if (current.local) {
+            // A local view's chunks come from the player's own tracking: the body's area and the camera island,
+            // both vanilla's rounded squares, so the coverage is counted in that shape.
+            int radius = ChunkIsland.isActive() ? Math.min(viewRadius, ChunkIsland.radius()) : viewRadius;
+            return StreamCoverage.fractionTracked(chunkX, chunkZ, Math.max(1, radius),
+                    (x, z) -> current.level.getChunkSource().hasChunk(x, z));
+        }
         return StreamCoverage.fraction(chunkX, chunkZ, viewRadius,
                 (x, z) -> current.level.getChunkSource().hasChunk(x, z));
     }
@@ -343,7 +367,9 @@ public final class RemoteView {
         Active shown = active;
         // The camera is leaving the player's area: the local view stays up while the remote one fills behind it.
         boolean behind = !start.local() && shown != null && shown.local && shown.session.equals(start.session());
-        if (behind) {
+        // The camera is back inside the player's area: the remote view stays up until the local one can show it.
+        boolean ahead = start.local() && shown != null && !shown.local && shown.session.equals(start.session());
+        if (behind || ahead) {
             discardPending();
         } else {
             discard();
@@ -363,8 +389,17 @@ public final class RemoteView {
                 physical.getLevelData().isHardcore(), start.flat());
         if (start.local()) {
             // The camera is inside what this client already holds: its own level and renderer draw the view.
+            Active opened = new Active(start.session(), physical, true, start.camera());
+            if (ahead) {
+                // The remote view keeps its own radius (it still draws); the local one needs none until it shows.
+                pendingLocal = opened;
+                pendingLocalRadius = Math.max(2, start.radius());
+                LOGGER.info("Local view {} opened behind the remote view: {} ms since the start", start.session(),
+                        (System.nanoTime() - received) / 1_000_000L);
+                return;
+            }
             viewRadius = Math.max(2, start.radius());
-            active = new Active(start.session(), physical, true, start.camera());
+            active = opened;
             LOGGER.info("Local view {} opened (own level and renderer, no remote level): {} ms since the start",
                     start.session(), (System.nanoTime() - received) / 1_000_000L);
             return;
@@ -402,6 +437,10 @@ public final class RemoteView {
         Active waiting = pending;
         if (waiting != null && waiting.session.equals(camera.session())) {
             waiting.camera = camera.camera();
+        }
+        Active local = pendingLocal;
+        if (local != null && local.session.equals(camera.session())) {
+            local.camera = camera.camera();
         }
     }
 
@@ -566,6 +605,10 @@ public final class RemoteView {
      * frame is drawn by it: no signal screen, no empty world. Called at the start of every frame.
      */
     public static void warmPending() {
+        if (pendingLocal != null) {
+            warmLocal();
+            return;
+        }
         Active waiting = pending;
         Active shown = active;
         LevelRenderer levelRenderer = renderer;
@@ -613,6 +656,78 @@ public final class RemoteView {
         if (ready || stranded || patient) {
             takeOver(waiting, ready ? "ready" : stranded ? "local view out of reach" : "waited too long");
         }
+    }
+
+    /**
+     * Prepares the local view filling behind the remote one: once the camera's chunk and its neighbours are in the
+     * player's own level, the player's renderer finds and compiles the sections the camera sees (from the pose of
+     * the last remote frame, which is the camera's), without drawing. When the section at the lens is compiled, or
+     * a short while has passed, the local view takes over in one frame and the remote level is released.
+     */
+    private static void warmLocal() {
+        Active waiting = pendingLocal;
+        Active shown = active;
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientPacketListener connection = minecraft.getConnection();
+        if (waiting == null || swap != null || minecraft.level == null || connection == null
+                || minecraft.player == null) {
+            return;
+        }
+        if (shown == null || shown.local) {
+            pendingLocal = null;
+            return;
+        }
+        long waited = System.nanoTime() - waiting.startedAt;
+        Pose pose = pose(waiting, 0.0F);
+        boolean ready = false;
+        boolean compiled = false;
+        if (pose != null && chunksAround(waiting.level, pose, LOCAL_READY_CHUNKS)) {
+            LevelRenderer main = minecraft.levelRenderer;
+            Camera camera = minecraft.gameRenderer.getMainCamera();
+            // The last frame was drawn by the remote renderer from the camera: its frustum is the camera's.
+            LevelRenderer remote = renderer;
+            Frustum frustum = remote == null ? null : remote.getFrustum();
+            if (frustum != null && camera.isInitialized() && main != remote) {
+                warmingLocal = true;
+                try {
+                    LevelRendererInvoker invoker = (LevelRendererInvoker) main;
+                    invoker.createRc$setupRender(camera, frustum, false, minecraft.player.isSpectator());
+                    invoker.createRc$compileSections(camera);
+                    compiled = main.isSectionCompiled(BlockPos.containing(pose.position()));
+                } catch (RuntimeException failure) {
+                    if (!waiting.warned) {
+                        waiting.warned = true;
+                        LOGGER.warn("The local view could not prepare its sections behind the remote view", failure);
+                    }
+                } finally {
+                    warmingLocal = false;
+                }
+            }
+            ready = compiled || waited > LOCAL_COMPILE_NANOS;
+        }
+        if (ready || waited > LOCAL_PATIENCE_NANOS) {
+            pendingLocal = null;
+            active = waiting;
+            viewRadius = pendingLocalRadius;
+            LOGGER.info("Local view {} took over ({}) {} ms after its start; the remote view closes", waiting.session,
+                    compiled ? "ready" : ready ? "chunks in, lens section not compiled" : "waited too long",
+                    waited / 1_000_000L);
+            releaseRemote(shown);
+        }
+    }
+
+    /** Whether the chunks within {@code reach} of the camera's own are all present in the level. */
+    private static boolean chunksAround(ClientLevel level, Pose pose, int reach) {
+        int chunkX = net.minecraft.util.Mth.floor(pose.position().x) >> 4;
+        int chunkZ = net.minecraft.util.Mth.floor(pose.position().z) >> 4;
+        for (int dz = -reach; dz <= reach; dz++) {
+            for (int dx = -reach; dx <= reach; dx++) {
+                if (!level.getChunkSource().hasChunk(chunkX + dx, chunkZ + dz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -831,6 +946,7 @@ public final class RemoteView {
 
     /** Drops the remote view filling behind the local one, if any. */
     private static void discardPending() {
+        pendingLocal = null;
         Active waiting = pending;
         pending = null;
         if (waiting != null) {

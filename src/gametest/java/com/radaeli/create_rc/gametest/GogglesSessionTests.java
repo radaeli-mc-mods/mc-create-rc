@@ -120,6 +120,7 @@ public final class GogglesSessionTests {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         reset(server);
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         BlockPos rcuPos = new BlockPos(3000, 100, 7000);
         BlockPos cameraPos = rcuPos.offset(4, 0, 0);
         RcuScene.force(level, rcuPos, 1);
@@ -200,6 +201,7 @@ public final class GogglesSessionTests {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         reset(server);
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         BlockPos origin = new BlockPos(3040, 100, 7000);
         BlockPos cameraPos = origin.offset(-1, 1, 0);
         ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
@@ -270,6 +272,7 @@ public final class GogglesSessionTests {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
         reset(server);
+        LoadingConfig.override("fpvLocalView", false); // this test is about the stream
         BlockPos origin = new BlockPos(3080, 100, 7000);
         BlockPos rcuPos = origin.above();
         BlockPos cameraPos = origin.offset(1, 1, 0);
@@ -300,7 +303,10 @@ public final class GogglesSessionTests {
                             "the index has not recorded the sublevel's chunk yet");
                 })
                 // Nothing keeps the vehicle loaded any more.
-                .thenExecute(RcuScene::releaseAll)
+                .thenExecute(() -> {
+                    RcuScene.releaseAll();
+                    LoadingConfig.override("fpvLocalView", false); // releaseAll cleared it
+                })
                 .thenWaitUntil(() -> check(!loaded(level, vehicle[0]), "waiting for the vehicle to unload"))
                 .thenExecute(() -> {
                     level.save(null, true, false);

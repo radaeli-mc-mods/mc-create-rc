@@ -17,6 +17,18 @@ class HudMeasuresTest {
     }
 
     @Test
+    void aLocalViewCountsTheShapeVanillaTracks() {
+        // Radius 1 is the 3x3 square, as vanilla's view distance 1.
+        assertEquals(1F / 9F, StreamCoverage.fractionTracked(0, 0, 1, (x, z) -> x == 0 && z == 0), 1e-6);
+        // The corners of the square are not tracked: a full island reads 100% without them.
+        assertEquals(1F, StreamCoverage.fractionTracked(4, -7, 8,
+                (x, z) -> Math.abs(x - 4) + Math.abs(z + 7) < 14));
+        assertEquals(false, StreamCoverage.inViewDistance(0, 0, 8, 8, 8));
+        assertEquals(true, StreamCoverage.inViewDistance(0, 0, 8, 8, 0));
+        assertEquals(false, StreamCoverage.inViewDistance(0, 0, 8, 10, 0));
+    }
+
+    @Test
     void anIncompleteStreamNeverShowsAHundredPercent() {
         assertEquals(100, StreamCoverage.percent(1F));
         assertEquals(99, StreamCoverage.percent(0.999F));
