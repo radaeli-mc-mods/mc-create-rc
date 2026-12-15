@@ -71,4 +71,4 @@
 .\gradlew.bat runGameTest
 ```
 
-Em jogo: vincule os óculos ao RCU, coloque-os no capacete e aperte `O`. Com duas ou mais câmeras, `←`/`→` trocam de câmera; `-`/`=` mudam o seu FOV e `0` volta ao da câmera. O FOV padrão da câmera é ajustado com a chave inglesa na face de trás do bloco. O HUD de alcance antigo pode ser ligado em `config/create_rc-client.toml` (`debug.reachHud = true`).
+Em jogo: vincule os óculos ao RCU, coloque-os no capacete e aperte `Y`. Com duas ou mais câmeras, `←`/`→` trocam de câmera; `-`/`=` mudam o seu FOV e `0` volta ao da câmera. O FOV padrão da câmera é ajustado com a chave inglesa na face de trás do bloco. O HUD de alcance antigo pode ser ligado em `config/create_rc-client.toml` (`debug.reachHud = true`).

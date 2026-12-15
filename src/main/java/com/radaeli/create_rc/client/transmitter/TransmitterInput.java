@@ -26,16 +26,16 @@ import java.util.Set;
  * the FPV key and the transmitter's own keys still work. What the keys mean is {@link TransmitterController}'s.
  *
  * <p>The configure key opens the configuration of the worn transmitter while it is down; while it is up it does
- * nothing, because its default (K) is also a default key of the T2 and T3. Binding a Redstone Link is not done with
+ * nothing, because its default (I) is also a default key of the T2 and T3. Binding a Redstone Link is not done with
  * a key: it is a right-click on the link with the transmitter in hand (TransmitterLearnScreen).
  */
 public final class TransmitterInput {
     /** The interaction key: brings the worn transmitter up and opens the antenna, or puts it back. */
     public static final KeyMapping TOGGLE = new KeyMapping("key.create_rc.transmitter_toggle",
-            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, FpvKeys.CATEGORY);
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, FpvKeys.CATEGORY);
     /** Opens the configuration of the worn transmitter. */
     public static final KeyMapping CONFIGURE = new KeyMapping("key.create_rc.transmitter_config",
-            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, FpvKeys.CATEGORY);
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, FpvKeys.CATEGORY);
 
     private TransmitterInput() {
     }

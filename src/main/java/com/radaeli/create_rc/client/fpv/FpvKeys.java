@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
 public final class FpvKeys {
     public static final String CATEGORY = "key.categories.create_rc";
 
-    public static final KeyMapping TOGGLE = key("fpv_toggle", GLFW.GLFW_KEY_O);
+    public static final KeyMapping TOGGLE = key("fpv_toggle", GLFW.GLFW_KEY_Y);
     public static final KeyMapping CAMERA_PREVIOUS = key("camera_previous", GLFW.GLFW_KEY_LEFT);
     public static final KeyMapping CAMERA_NEXT = key("camera_next", GLFW.GLFW_KEY_RIGHT);
     public static final KeyMapping FOV_DECREASE = key("fov_decrease", GLFW.GLFW_KEY_MINUS);

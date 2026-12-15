@@ -46,12 +46,12 @@
 
 ## Conferido em jogo
 
-Cliente `runClient -Pintegrations=curios`, mundo `zz-sodium-check`, óculos no capacete, sessão aberta por `/create_rc fpv view` e fechada com `O`. Nenhum erro de mixin do Create: RC no log.
+Cliente `runClient -Pintegrations=curios`, mundo `zz-sodium-check`, óculos no capacete, sessão aberta por `/create_rc fpv view` e fechada com `Y`. Nenhum erro de mixin do Create: RC no log.
 
 | Cenário | Resultado |
 |---|---|
 | Descanso (F5, de frente) | A ótica fica levantada sobre a testa, as lentes para cima e para a frente |
-| `O` com óculos sem vínculo (F5) | A mão esquerda (livre) sobe até o lado do óculos e volta (`TAP`) |
+| `Y` com óculos sem vínculo (F5) | A mão esquerda (livre) sobe até o lado do óculos e volta (`TAP`) |
 | Descida (F5) | A mão alcança, a ótica desce até os olhos, depois a tela de sinal |
 | Subida (F5) | A cortina sobe com o aro e a ponte do nariz, e a mão leva a ótica até a testa |
 | Descida em primeira pessoa | O braço entra pela borda esquerda e sai pelo topo, a cortina desce até cobrir a tela, depois o HUD e a tela de sinal |
@@ -69,15 +69,15 @@ Rode com `runClient -Pintegrations=curios` e, para a terceira pessoa vista por o
 | 1 | Equipar o óculos no capacete | Ótica levantada sobre a testa, faixa na altura dos olhos |
 | 2 | Equipar no slot `fpv_goggles` do Curios, sem capacete | Igual ao 1 |
 | 3 | Curios com capacete de ferro | Óculos por fora do capacete, sem atravessar |
-| 4 | Apertar `O` com óculos vinculado (primeira pessoa) | Braço sobe e sai pelo topo, a cortina desce com a mão na borda, clique ao travar, sinal, depois a imagem |
-| 5 | Apertar `O` de novo | A cortina sobe com a mão empurrando a borda, depois o braço desce |
+| 4 | Apertar `Y` com óculos vinculado (primeira pessoa) | Braço sobe e sai pelo topo, a cortina desce com a mão na borda, clique ao travar, sinal, depois a imagem |
+| 5 | Apertar `Y` de novo | A cortina sobe com a mão empurrando a borda, depois o braço desce |
 | 6 | O mesmo em F5 (terceira pessoa) | A mão vai à testa, solta, baixa a ótica e volta; ao levantar, o inverso |
 | 7 | Outro player olhando | Vê a mesma animação; se chegar depois, vê o óculos já baixado |
-| 8 | `O` com óculos sem vínculo | Toque no óculos, leve empurrão, o óculos não desce; aparece a mensagem de sempre |
+| 8 | `Y` com óculos sem vínculo | Toque no óculos, leve empurrão, o óculos não desce; aparece a mensagem de sempre |
 | 9 | Quebrar a RCU durante o FPV | A ótica sobe sozinha, sem o braço |
 | 10 | Canhoto (opção do jogo) | O braço direito é o que mexe no óculos |
 | 11 | Segurando item nas duas mãos | O item da mão livre some só durante o movimento |
-| 12 | Apertar `O` várias vezes rápido | Só uma ação por vez; nada fica preso |
+| 12 | Apertar `Y` várias vezes rápido | Só uma ação por vez; nada fica preso |
 | 13 | Ver o próprio corpo pela câmera FPV | Óculos baixado na cabeça |
 
 ## Pontos a afinar em jogo

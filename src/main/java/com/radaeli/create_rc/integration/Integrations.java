@@ -14,6 +14,7 @@ public final class Integrations {
     public static final String TWEAKED = "create_tweaked_controllers";
     public static final String CURIOS = "curios";
     public static final String FTB_CHUNKS = "ftbchunks";
+    public static final String VOXY = "voxy";
 
     private Integrations() {
     }
@@ -28,6 +29,10 @@ public final class Integrations {
 
     public static boolean ftbChunks() {
         return isLoaded(FTB_CHUNKS);
+    }
+
+    public static boolean voxy() {
+        return isLoaded(VOXY);
     }
 
     /** Works before the mods are constructed too, when only the loading list exists. */

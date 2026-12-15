@@ -22,6 +22,8 @@ public final class ClientHooks {
         NeoForge.EVENT_BUS.addListener(PilotActivityTracker::onLoggingOut);
         FpvClient.register(modBus);
         TransmitterClient.register(modBus);
+        NeoForge.EVENT_BUS.addListener(KeyConflictWarning::onLoggingIn);
+        NeoForge.EVENT_BUS.addListener(KeyConflictWarning::onClientTick);
         RcuClient.register(modBus);
         modBus.addListener(TransmitterHud::register);
         modBus.addListener(EquipmentIndicators::register);

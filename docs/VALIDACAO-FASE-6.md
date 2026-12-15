@@ -73,4 +73,4 @@ A tecla é simulada chamando `FpvService.toggle`, que é o que o `TOGGLE` do cli
 .\gradlew.bat runGameTest
 ```
 
-Em jogo: vincule os óculos ao RCU (Shift + botão direito no RCU), coloque-os no slot de capacete e aperte a tecla "Ligar/desligar FPV" (padrão `O`, em Controles > Create: RC).
+Em jogo: vincule os óculos ao RCU (Shift + botão direito no RCU), coloque-os no slot de capacete e aperte a tecla "Ligar/desligar FPV" (padrão `Y`, em Controles > Create: RC).

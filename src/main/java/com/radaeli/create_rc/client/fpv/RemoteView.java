@@ -7,6 +7,7 @@ import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteGear;
+import com.radaeli.create_rc.integration.voxy.VoxyRemoteGate;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
 import com.radaeli.create_rc.mixin.client.ClientPacketListenerAccessor;
 import com.radaeli.create_rc.mixin.client.MinecraftAccessor;
@@ -98,6 +99,9 @@ public final class RemoteView {
         private final RemotePacketContext context;
         private FpvPayloads.CameraView camera;
         private boolean warned;
+        /** When the Start arrived, and whether a frame of this view has been shown yet (for the log). */
+        private final long startedAt = System.nanoTime();
+        private boolean shown;
         /** What the server said each player copy wears, by entity id ({@link RemoteGear}). */
         private final Int2ObjectMap<RemoteGear.Worn> gear = new Int2ObjectOpenHashMap<>();
         /** Ticks in a row the remote level may fail before the view is given up on (about five seconds). */
@@ -238,6 +242,7 @@ public final class RemoteView {
     private static LevelRenderer renderer(Minecraft minecraft) {
         LevelRenderer current = renderer;
         if (current == null) {
+            long built = System.nanoTime();
             current = new LevelRenderer(minecraft, minecraft.getEntityRenderDispatcher(),
                     minecraft.getBlockEntityRenderDispatcher(), minecraft.renderBuffers());
             current.onResourceManagerReload(minecraft.getResourceManager());
@@ -245,7 +250,7 @@ public final class RemoteView {
             rendererWidth = window.getWidth();
             rendererHeight = window.getHeight();
             renderer = current;
-            LOGGER.debug("Remote renderer built");
+            LOGGER.info("Remote renderer built in {} ms", (System.nanoTime() - built) / 1_000_000L);
         }
         return current;
     }
@@ -275,7 +280,11 @@ public final class RemoteView {
     /* Payloads. */
 
     public static void start(FpvPayloads.Start start) {
+        long received = System.nanoTime();
+        LOGGER.info("Remote view start received: session {}, {}, radius {}, renderer {}", start.session(),
+                start.dimension().location(), start.radius(), renderer != null ? "warm" : "cold");
         if (cancelled) {
+            LOGGER.info("Remote view start ignored: the view was cancelled locally");
             return;
         }
         discard();
@@ -283,6 +292,7 @@ public final class RemoteView {
         ClientPacketListener connection = minecraft.getConnection();
         ClientLevel physical = minecraft.level;
         if (connection == null || physical == null) {
+            LOGGER.info("Remote view start dropped: no connection or level");
             return;
         }
         Holder<DimensionType> type = connection.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE)
@@ -295,13 +305,17 @@ public final class RemoteView {
         ClientLevel level = new ClientLevel(connection, data, start.dimension(), type, start.radius(), start.radius(),
                 minecraft::getProfiler, levelRenderer, false, start.seedHash());
         installing = true;
+        long installStart = System.nanoTime();
         try {
-            levelRenderer.setLevel(level);
+            // Voxy would build a second render system and break the player's Iris pipeline.
+            VoxyRemoteGate.withoutVoxy(() -> levelRenderer.setLevel(level));
         } finally {
             installing = false;
         }
+        long installed = System.nanoTime();
         active = new Active(start.session(), level, start.camera());
-        LOGGER.debug("Remote view {} opened in {}", start.session(), start.dimension().location());
+        LOGGER.info("Remote view {} opened: level installed in {} ms, {} ms since the start", start.session(),
+                (installed - installStart) / 1_000_000L, (installed - received) / 1_000_000L);
     }
 
     public static void camera(FpvPayloads.Camera camera) {
@@ -492,6 +506,11 @@ public final class RemoteView {
         // The frame polls the level's queued light, whose tasks read the connection's level.
         ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
         ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(levelRenderer);
+        if (!current.shown) {
+            current.shown = true;
+            LOGGER.info("Remote view {} first frame shown {} ms after the start", current.session,
+                    (System.nanoTime() - current.startedAt) / 1_000_000L);
+        }
         return true;
     }
 
@@ -601,6 +620,7 @@ public final class RemoteView {
         }
         releaseSubLevels(current);
         LevelRenderer levelRenderer = renderer;
+        long releaseStart = System.nanoTime();
         if (levelRenderer != null) {
             try {
                 levelRenderer.setLevel(null);
@@ -611,7 +631,9 @@ public final class RemoteView {
             }
         }
         NeoForge.EVENT_BUS.post(new LevelEvent.Unload(current.level));
-        LOGGER.debug("Remote view {} closed", current.session);
+        long closedAt = System.nanoTime();
+        LOGGER.info("Remote view {} closed after {} ms (shown: {}); releasing the level took {} ms", current.session,
+                (closedAt - current.startedAt) / 1_000_000L, current.shown, (closedAt - releaseStart) / 1_000_000L);
     }
 
     /**

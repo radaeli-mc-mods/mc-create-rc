@@ -14,17 +14,17 @@ Primeira entrega do controle próprio (fases 11 e 12 de `PROPOSTA-ALCANCE-E-CONT
   - Senão: troca com o peitoral, como uma armadura.
   - Na mão, o transmissor pende de pé, preso pela lateral, com a face para a perna: é exatamente o primeiro quadro da animação de equipar, em terceira e em primeira pessoa (as transformações de exibição saem de `blockbench/transmitter-held-display.mjs intermediate`, que as calcula a partir de `TransmitterRig.inHand` e `viewInHand` e confere que coincidem).
   - Vínculo e modo aprender, que usariam o clique, ficam para quando existirem (provavelmente com shift).
-- **Usar:** a tecla `R` (configurável, "Transmissor: segurar e usar") levanta o transmissor e abre a antena, ou guarda. Com ele em uso, todo o input vai para ele: o jogador não anda, não pula, não agacha, não ataca, não usa, não troca de slot, não larga item e não abre o inventário. O mouse continua virando a cabeça, e chat, Esc, F5, `O` e `R` continuam funcionando.
+- **Usar:** a tecla `U` (configurável, "Transmissor: segurar e usar") levanta o transmissor e abre a antena, ou guarda. Com ele em uso, todo o input vai para ele: o jogador não anda, não pula, não agacha, não ataca, não usa, não troca de slot, não larga item e não abre o inventário. O mouse continua virando a cabeça, e chat, Esc, F5, `Y` e `U` continuam funcionando.
 - **Sticks de teste:** WASD movem o stick esquerdo, as setas o direito. As teclas de trocar câmera (setas, por padrão) cedem lugar ao stick enquanto o transmissor está em uso.
-- **Óculos:** com o transmissor em uso, `O` faz a mão direita soltar o stick, baixar (ou levantar) os óculos e voltar. A esquerda continua segurando o transmissor.
+- **Óculos:** com o transmissor em uso, `Y` faz a mão direita soltar o stick, baixar (ou levantar) os óculos e voltar. A esquerda continua segurando o transmissor.
 
 ### Animações
 
 | Movimento | Quando | Duração | O que acontece |
 |---|---|---|---|
 | `EQUIP` | Uso com o item na mão | 44 ticks | A mão que segurava o item leva o transmissor ao peito. A cabeça se inclina para a frente e para o lado oposto à mão da alça; a outra mão pega a alça, passa por cima da cabeça e assenta na nuca (som de couro), e a cabeça volta. Em primeira pessoa a câmera faz um aceno leve (9° e 2,5° de rolagem). A primeira solta, o transmissor cai na barriga e balança até parar (som de corrente). |
-| `ACTIVATE` | `R` com ele pendurado | 30 ticks | A esquerda pega e levanta até o peito, com a face virada para os olhos. A direita puxa a antena até o fim (clique), depois vai para o stick direito. |
-| `DEACTIVATE` | `R` com ele em uso | 30 ticks | A direita sai do stick e empurra a antena (clique). A esquerda abaixa e solta, e ele balança um pouco. |
+| `ACTIVATE` | `U` com ele pendurado | 30 ticks | A esquerda pega e levanta até o peito, com a face virada para os olhos. A direita puxa a antena até o fim (clique), depois vai para o stick direito. |
+| `DEACTIVATE` | `U` com ele em uso | 30 ticks | A direita sai do stick e empurra a antena (clique). A esquerda abaixa e solta, e ele balança um pouco. |
 | `SET_HANG` / `SET_ACTIVE` | Jogador entra no campo de visão, ou o transmissor sai do corpo em uso | — | Sem animação |
 
 - **Em uso:** as duas mãos ficam sobre os sticks, e o polegar acompanha a inclinação de cada um (até 20°, com suavização).
@@ -51,7 +51,7 @@ Primeira entrega do controle próprio (fases 11 e 12 de `PROPOSTA-ALCANCE-E-CONT
 
 - **Servidor:** `TransmitterPoseService` guarda quem está com o transmissor em uso e envia `TransmitterPayloads.Pose` ao próprio jogador e a quem o vê.
 - **Sticks:** só são enviados quando mudam (1 byte, 2 bits por eixo), e o servidor os repassa a quem vê o jogador.
-- **Previsão no cliente:** o próprio cliente prevê o `R`. Se o servidor recusar (transmissor ainda em movimento), ele responde com a posição real.
+- **Previsão no cliente:** o próprio cliente prevê o `U`. Se o servidor recusar (transmissor ainda em movimento), ele responde com a posição real.
 - **Tirar o transmissor em uso** (ou morrer) encerra o uso sem animação.
 - **Protocolo:** canal novo `create_rc_transmitter`, versão 1.
 
@@ -77,7 +77,7 @@ Primeira entrega do controle próprio (fases 11 e 12 de `PROPOSTA-ALCANCE-E-CONT
 | Verificação | Comando | Resultado |
 |---|---|---|
 | Build e testes unitários | `build --console=plain` | Passou. Novos: `TransmitterMotionTest` (8), `TransmitterRigTest` (10), `StickInputTest` (3); `AssetsTest` cobre as partes do T2 (UV 1:1, `_bound` só troca textura, limites -16..32, orçamento de 30 cubos, tag e slot do Curios) |
-| GameTests | `runGameTest` e `runGameTest -Pintegrations=tweaked,curios,ftbchunks` | "All 78 required tests passed" nos dois. Novos em `TransmitterTests`: equipar com o uso, segundo transmissor recusado, mão secundária, peitoral (Curios ou troca), `R` só com o item vestido e não durante o movimento, fim do uso ao tirar o item |
+| GameTests | `runGameTest` e `runGameTest -Pintegrations=tweaked,curios,ftbchunks` | "All 78 required tests passed" nos dois. Novos em `TransmitterTests`: equipar com o uso, segundo transmissor recusado, mão secundária, peitoral (Curios ou troca), `U` só com o item vestido e não durante o movimento, fim do uso ao tirar o item |
 | Cliente sobe | `runClient -Pintegrations=tweaked,curios,ftbchunks` | Modelos carregam sem erro (a primeira tentativa revelou o limite -16..32, corrigido) |
 
 Uma execução com integrações falhou uma vez em `avehicleflownfarawaystaysundercontrol` (voo, sem relação com o T2) e passou na seguinte.
@@ -92,19 +92,19 @@ Rode com `runClient -Pintegrations=tweaked,curios,ftbchunks`; para o item 12, ta
 | 2 | Botão direito com a mão principal (F5, de frente) | Antes, segurando: pende de pé da mão, sem salto quando a animação começa. A direita leva o transmissor ao peito; a cabeça inclina; a esquerda passa a alça pela cabeça até a nuca e a cabeça volta; a direita solta; ele cai na barriga e balança |
 | 3 | O mesmo com a mão secundária | Os papéis dos braços se invertem |
 | 4 | Pendurado, andando | Balança de leve; alça no pescoço e nas costas, como na foto "solto" |
-| 5 | `R` (F5) | A esquerda levanta, a direita puxa a antena (clique) e vai para o stick, como na foto "mãos no transmissor" |
+| 5 | `U` (F5) | A esquerda levanta, a direita puxa a antena (clique) e vai para o stick, como na foto "mãos no transmissor" |
 | 6 | Em uso: WASD e setas | Sticks inclinam e os polegares acompanham; o jogador não anda; o mouse vira a cabeça |
 | 7 | Em uso: clicar, rolar o mouse, `E`, `Q`, teclas 1–9 | Nada acontece |
-| 8 | `R` de novo | A direita empurra a antena e a esquerda abaixa e solta |
+| 8 | `U` de novo | A direita empurra a antena e a esquerda abaixa e solta |
 | 9 | Primeira pessoa, passos 2, 5 e 8 | Transmissor embaixo no centro com os dois braços; antena abrindo para a frente; sem itens nas mãos |
-| 10 | Óculos vestidos e vinculados, transmissor em uso, `O` | A direita solta o stick, baixa os óculos e volta; em primeira pessoa, o braço direito vai para a cortina |
+| 10 | Óculos vestidos e vinculados, transmissor em uso, `Y` | A direita solta o stick, baixa os óculos e volta; em primeira pessoa, o braço direito vai para a cortina |
 | 11 | Curios com peitoral de ferro | Uso põe no slot `body`; desenhado por fora do peitoral |
 | 12 | Outro jogador olhando | Vê as mesmas animações e os sticks; quem chega depois vê a pose certa |
 | 13 | Tirar o transmissor (inventário) em uso | Volta ao controle normal; nada fica preso |
-| 14 | `R` várias vezes rápido | Só uma ação por vez |
+| 14 | `U` várias vezes rápido | Só uma ação por vez |
 | 15 | Alça, de frente e de lado (F5), pendurado e em uso | Ganchos nas quinas de trás da borda de cima; mosquetão, fivela e acolchoado com volume; nada atravessa o corpo nem fica na frente da face |
-| 16 | `R` e depois `R` de novo | A HUD desce (hotbar primeiro) ao ativar e volta (fileira de cima primeiro) ao desativar, pixel a pixel |
-| 17 | Transmissor em uso, `O` para o FPV, depois `R` para guardar o transmissor | A HUD continua escondida; só volta ao sair do FPV |
+| 16 | `U` e depois `U` de novo | A HUD desce (hotbar primeiro) ao ativar e volta (fileira de cima primeiro) ao desativar, pixel a pixel |
+| 17 | Transmissor em uso, `Y` para o FPV, depois `U` para guardar o transmissor | A HUD continua escondida; só volta ao sair do FPV |
 | 18 | FPV ativo: trocar de slot, levar dano | A HUD sobe, fica 2,5 s e desce de novo |
 
 ## Não feito / para depois

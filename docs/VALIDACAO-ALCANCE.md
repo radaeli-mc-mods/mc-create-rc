@@ -47,7 +47,7 @@ O cenário 3 reproduz o relato no servidor e passa. Até agora não se confirmou
 1. Veículo com RCU, câmera FPV e Redstone Link receptor; Linked Controller e óculos vinculados ao RCU.
 2. Com os óculos na cabeça (sem FPV), o HUD mostra a distância, "Alcance: nativo (256 blocos)" e "Link: só nativo".
 3. Pilotar perto, sem FPV: funciona pelo alcance nativo. Afastar o veículo além de 256 blocos com uma tecla apertada e soltar: a saída do receptor deve desligar.
-4. Abrir o FPV (tecla `O`): o HUD mostra "Alcance: ilimitado" e "Link: estendido" enquanto o controller está ativo. Pilotar a qualquer distância.
+4. Abrir o FPV (tecla `Y`): o HUD mostra "Alcance: ilimitado" e "Link: estendido" enquanto o controller está ativo. Pilotar a qualquer distância.
 5. Com uma tecla apertada e o veículo longe, fechar o FPV: o input remoto deve sumir na hora.
 6. Voar para além do alcance nativo e da distância de visão com o FPV aberto. Se o controle cair, anotar o HUD (distância, "Link", contagem de receptores) e procurar no log por `extended link off`.
 

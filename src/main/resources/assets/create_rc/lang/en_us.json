@@ -485,5 +485,6 @@
   "upgrade.create_rc.gps.shows": "Compass, coordinates and distance",
   "upgrade.create_rc.gps.none": "No FPV navigation",
   "subtitles.create_rc.transmitter_connect": "Transmitter links",
-  "subtitles.create_rc.transmitter_disconnect": "Transmitter unlinks"
+  "subtitles.create_rc.transmitter_disconnect": "Transmitter unlinks",
+  "message.create_rc.key_conflict": "[Create: RC] The key %1$s for \"%2$s\" is also used by \"%3$s\" (%4$s). Change it in Controls."
 }

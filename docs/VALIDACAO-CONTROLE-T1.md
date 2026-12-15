@@ -3,7 +3,7 @@
 **Estado:** implementado; falta conferir em jogo
 **Data:** 2026-12-10
 
-Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`): mesmo item vestível, mesma alça, mesmo equipar, mesma tecla `R`, mesma HUD retrátil e mesma rede. Só o visual e as animações; ainda não vincula nem pilota.
+Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`): mesmo item vestível, mesma alça, mesmo equipar, mesma tecla `U`, mesma HUD retrátil e mesma rede. Só o visual e as animações; ainda não vincula nem pilota.
 
 ## O que mudou
 
@@ -46,10 +46,10 @@ Rode com `runClient -Pintegrations=tweaked,curios,ftbchunks`.
 |---|---|---|
 | 1 | Item no inventário e na mão | Ícone com o mastro deitado na traseira; na mão, pende pela lateral sem salto quando o equipar começa |
 | 2 | Botão direito com a mão principal e com a secundária (F5) | Mesmo equipar do T2; a alça termina nas quinas traseiras do T1 |
-| 3 | `R` (F5) | A esquerda levanta; a direita pega o mastro perto da ponta e o leva para cima, a mão acompanhando o arco; clique; a direita vai para o lado do d-pad |
+| 3 | `U` (F5) | A esquerda levanta; a direita pega o mastro perto da ponta e o leva para cima, a mão acompanhando o arco; clique; a direita vai para o lado do d-pad |
 | 4 | Em uso: WASD | O stick e o polegar esquerdo acompanham; a mão direita fica parada |
-| 5 | `R` de novo | A direita sobe ao alto do mastro e o deita para a esquerda; clique; a esquerda abaixa e solta |
+| 5 | `U` de novo | A direita sobe ao alto do mastro e o deita para a esquerda; clique; a esquerda abaixa e solta |
 | 6 | Primeira pessoa, passos 3 e 5 | Mastro subindo e descendo atrás do controle; braços vindo das laterais |
 | 7 | Alça de frente e de lado, pendurado e em uso | Nada atravessa o corpo; orelhas nas quinas de trás |
-| 8 | Óculos, `O` com o T1 em uso | A direita sai do d-pad, baixa os óculos e volta |
+| 8 | Óculos, `Y` com o T1 em uso | A direita sai do d-pad, baixa os óculos e volta |
 | 9 | Outro jogador olhando (`runClient2`) | Vê o mastro girar e as mãos certas |

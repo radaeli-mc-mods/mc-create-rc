@@ -3,7 +3,7 @@
 **Estado:** implementado; falta conferir em jogo
 **Data:** 2026-12-10
 
-Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`) e a generalização por tier do T1 (`VALIDACAO-CONTROLE-T1.md`): mesmo item vestível, mesma alça, mesmo equipar, mesma tecla `R`, mesma HUD retrátil e mesma rede. Só o visual e as animações; ainda não vincula nem pilota.
+Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`) e a generalização por tier do T1 (`VALIDACAO-CONTROLE-T1.md`): mesmo item vestível, mesma alça, mesmo equipar, mesma tecla `U`, mesma HUD retrátil e mesma rede. Só o visual e as animações; ainda não vincula nem pilota.
 
 ## O que mudou
 
@@ -46,14 +46,14 @@ Rode com `runClient -Pintegrations=tweaked,curios,ftbchunks`.
 |---|---|---|
 | 1 | Item no inventário e na mão | Ícone com as duas antenas recolhidas e o keypad fechado embaixo (2 unidades a mais de altura) |
 | 2 | Equipar com cada mão (F5) | Mesmo equipar do T2; o keypad não aparece aberto |
-| 3 | `R` (F5) | Levanta; antena direita, depois a esquerda, cada uma pela mão do seu lado enquanto a outra segura a borda; o keypad abre sozinho por baixo; por último as mãos vão aos sticks |
+| 3 | `U` (F5) | Levanta; antena direita, depois a esquerda, cada uma pela mão do seu lado enquanto a outra segura a borda; o keypad abre sozinho por baixo; por último as mãos vão aos sticks |
 | 4 | Em uso: WASD e setas | Os dois sticks e os polegares acompanham |
-| 5 | `R` de novo | Mãos para a borda; keypad fecha; antena esquerda, depois a direita; abaixa e solta |
+| 5 | `U` de novo | Mãos para a borda; keypad fecha; antena esquerda, depois a direita; abaixa e solta |
 | 6 | Primeira pessoa, passos 3 e 5 | O keypad cabe na tela aberto; as mãos não atravessam as metades durante o giro |
 | 7 | Alça de frente e de lado, pendurado e em uso | Nada atravessa o corpo nem o keypad aberto |
-| 8 | Óculos, `O` com o T3 em uso | A direita sai do stick, baixa os óculos e volta |
+| 8 | Óculos, `Y` com o T3 em uso | A direita sai do stick, baixa os óculos e volta |
 | 9 | Outro jogador olhando | Vê antenas e keypad abrindo, na ordem |
-| 10 | `R` no meio da abertura | Ignorado até terminar (60 ticks) |
+| 10 | `U` no meio da abertura | Ignorado até terminar (60 ticks) |
 
 ## Para conferir no jogo
 

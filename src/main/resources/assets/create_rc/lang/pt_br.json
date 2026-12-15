@@ -485,5 +485,6 @@
   "upgrade.create_rc.gps.shows": "Bússola, coordenadas e distância",
   "upgrade.create_rc.gps.none": "Sem navegação no FPV",
   "subtitles.create_rc.transmitter_connect": "Transmissor conecta",
-  "subtitles.create_rc.transmitter_disconnect": "Transmissor desconecta"
+  "subtitles.create_rc.transmitter_disconnect": "Transmissor desconecta",
+  "message.create_rc.key_conflict": "[Create: RC] A tecla %1$s de \"%2$s\" também é usada por \"%3$s\" (%4$s). Mude em Controles."
 }

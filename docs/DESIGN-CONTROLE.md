@@ -55,7 +55,7 @@ Os studios exportam o modelo (`.json` no formato do Minecraft, UV por face) e as
   - Luva de cobre 2 × 2, 4 seções 1 × 1 alternando grafite e andesito, ponta de latão.
   - Estendida: 24 de comprimento, o dobro da do T1.
   - Recolhida: cada seção mostra só 1 unidade, como seções guardadas.
-  - Abre quando o jogador entra em modo de interação com o controle (tecla `R`, a mão direita puxa a ponta) e recolhe quando sai. A textura `_bound` (LED e barras acesas) acompanha o uso por enquanto, até existir vínculo.
+  - Abre quando o jogador entra em modo de interação com o controle (tecla `U`, a mão direita puxa a ponta) e recolhe quando sai. A textura `_bound` (LED e barras acesas) acompanha o uso por enquanto, até existir vínculo.
 
 ## 4. T3 · avançado
 
