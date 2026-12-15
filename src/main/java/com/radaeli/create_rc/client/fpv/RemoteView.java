@@ -95,7 +95,11 @@ public final class RemoteView {
 
     private static final class Active {
         private final UUID session;
+        /** The remote level, or, in local mode, the player's own level (never owned, never closed here). */
         private final ClientLevel level;
+        /** The camera is inside what the player's own client holds: its own level and renderer draw the view. */
+        private final boolean local;
+        @Nullable
         private final RemotePacketContext context;
         private FpvPayloads.CameraView camera;
         private boolean warned;
@@ -107,17 +111,18 @@ public final class RemoteView {
         /** Ticks in a row the remote level may fail before the view is given up on (about five seconds). */
         private final FailureBudget failures = new FailureBudget(100);
 
-        private Active(UUID session, ClientLevel level, FpvPayloads.CameraView camera) {
+        private Active(UUID session, ClientLevel level, boolean local, FpvPayloads.CameraView camera) {
             this.session = session;
             this.level = level;
-            this.context = new RemotePacketContext(level);
+            this.local = local;
+            this.context = local ? null : new RemotePacketContext(level);
             this.camera = camera;
         }
     }
 
     /** What a frame swapped, to put it back. */
-    private record Swap(@Nullable ClientLevel level, @Nullable ClientLevel listening, LevelRenderer renderer,
-                        @Nullable HitResult hit, @Nullable Entity picked) {
+    private record Swap(@Nullable ClientLevel level, @Nullable ClientLevel listening, @Nullable LevelRenderer renderer,
+                        @Nullable HitResult hit, @Nullable Entity picked, boolean local) {
     }
 
     @Nullable
@@ -142,7 +147,9 @@ public final class RemoteView {
     @Nullable
     static RemoteGear.Worn gearOf(Player player) {
         Active current = active;
-        return current != null && player.level() == current.level ? current.gear.get(player.getId()) : null;
+        // Local mode: the players are real ones and carry their own Curios sync.
+        return current != null && !current.local && player.level() == current.level
+                ? current.gear.get(player.getId()) : null;
     }
 
     /** Whether a remote view is open, whether or not it is ready to be shown yet. */
@@ -191,7 +198,19 @@ public final class RemoteView {
     /** Whether {@code level} is the remote one (not the player's own). */
     public static boolean isRemoteLevel(Object level) {
         Active current = active;
-        return current != null && level == current.level;
+        return current != null && !current.local && level == current.level;
+    }
+
+    /** Whether the open view is a local one: drawn by the player's own level and renderer. */
+    public static boolean isLocal() {
+        Active current = active;
+        return current != null && current.local;
+    }
+
+    /** Whether the frame being rendered right now is a local-mode one (own level, own renderer, camera pose). */
+    public static boolean isLocalRendering() {
+        Swap current = swap;
+        return current != null && current.local();
     }
 
     /**
@@ -223,6 +242,9 @@ public final class RemoteView {
      * its GPU buffers) cost seconds and gigabytes for chunks that never arrive.
      */
     public static int clampRenderDistance(int renderDistance) {
+        if (isLocal()) {
+            return renderDistance;
+        }
         return Math.min(renderDistance, viewRadius);
     }
 
@@ -231,7 +253,7 @@ public final class RemoteView {
      * For code that cannot tell which {@code LevelRenderer} it serves (Sodium's world renderer).
      */
     public static boolean isRemoteContext() {
-        return installing || isRendering();
+        return installing || isRendering() && !isLocalRendering();
     }
 
     /** Builds the remote renderer ahead of the first view. Does nothing when it already exists. */
@@ -281,8 +303,9 @@ public final class RemoteView {
 
     public static void start(FpvPayloads.Start start) {
         long received = System.nanoTime();
-        LOGGER.info("Remote view start received: session {}, {}, radius {}, renderer {}", start.session(),
-                start.dimension().location(), start.radius(), renderer != null ? "warm" : "cold");
+        LOGGER.info("Remote view start received: session {}, {}, radius {}, {}, renderer {}", start.session(),
+                start.dimension().location(), start.radius(), start.local() ? "local" : "remote",
+                renderer != null ? "warm" : "cold");
         if (cancelled) {
             LOGGER.info("Remote view start ignored: the view was cancelled locally");
             return;
@@ -299,6 +322,14 @@ public final class RemoteView {
                 .getHolderOrThrow(start.dimensionType());
         ClientLevel.ClientLevelData data = new ClientLevel.ClientLevelData(physical.getDifficulty(),
                 physical.getLevelData().isHardcore(), false);
+        if (start.local()) {
+            // The camera is inside what this client already holds: its own level and renderer draw the view.
+            viewRadius = Math.max(2, start.radius());
+            active = new Active(start.session(), physical, true, start.camera());
+            LOGGER.info("Local view {} opened (own level and renderer, no remote level): {} ms since the start",
+                    start.session(), (System.nanoTime() - received) / 1_000_000L);
+            return;
+        }
         LevelRenderer levelRenderer = renderer(minecraft);
         // Set before the level, whose installation sizes the section grid from it.
         viewRadius = Math.max(2, start.radius());
@@ -313,7 +344,7 @@ public final class RemoteView {
             installing = false;
         }
         long installed = System.nanoTime();
-        active = new Active(start.session(), level, start.camera());
+        active = new Active(start.session(), level, false, start.camera());
         LOGGER.info("Remote view {} opened: level installed in {} ms, {} ms since the start", start.session(),
                 (installed - installStart) / 1_000_000L, (installed - received) / 1_000_000L);
     }
@@ -336,7 +367,7 @@ public final class RemoteView {
     /** Applies a batch of remote packets to the remote level. Batches of other sessions are ignored. */
     public static void apply(RemoteBatchPayload batch) {
         Active current = active;
-        if (current == null || !current.session.equals(batch.session())) {
+        if (current == null || current.local || !current.session.equals(batch.session())) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -378,7 +409,7 @@ public final class RemoteView {
                 packet.handle(connection);
             }
             case RemoteBatchPayload.Sable sable -> {
-                if (sable.payload() instanceof SableTCPPacket packet) {
+                if (current.context != null && sable.payload() instanceof SableTCPPacket packet) {
                     packet.handle(current.context);
                 }
             }
@@ -432,6 +463,10 @@ public final class RemoteView {
         ClientPacketListener connection = minecraft.getConnection();
         if (minecraft.level == null || connection == null) {
             discard();
+            return;
+        }
+        if (current.local) {
+            // The player's own level ticks itself.
             return;
         }
         releaseMainCompileBuffers(minecraft);
@@ -488,6 +523,22 @@ public final class RemoteView {
         LevelRenderer levelRenderer = renderer;
         Minecraft minecraft = Minecraft.getInstance();
         ClientPacketListener connection = minecraft.getConnection();
+        if (current != null && current.local) {
+            if (swap != null || minecraft.level == null || connection == null || GogglesPoses.holdsOwnView()
+                    || pose(current, 0.0F) == null) {
+                return false;
+            }
+            // Own level, own renderer: only the pose changes (CameraMixin) and the block target is hidden.
+            swap = new Swap(null, null, null, minecraft.hitResult, minecraft.crosshairPickEntity, true);
+            minecraft.hitResult = null;
+            minecraft.crosshairPickEntity = null;
+            if (!current.shown) {
+                current.shown = true;
+                LOGGER.info("Local view {} first frame shown {} ms after the start", current.session,
+                        (System.nanoTime() - current.startedAt) / 1_000_000L);
+            }
+            return true;
+        }
         // While the goggles come down, the player still sees their own surroundings below them.
         if (current == null || levelRenderer == null || swap != null || minecraft.level == null || connection == null
                 || GogglesPoses.holdsOwnView() || pose(current, 0.0F) == null) {
@@ -501,7 +552,7 @@ public final class RemoteView {
             levelRenderer.resize(rendererWidth, rendererHeight);
         }
         swap = new Swap(minecraft.level, connection.getLevel(), minecraft.levelRenderer, minecraft.hitResult,
-                minecraft.crosshairPickEntity);
+                minecraft.crosshairPickEntity, false);
         minecraft.level = current.level;
         // The frame polls the level's queued light, whose tasks read the connection's level.
         ((ClientPacketListenerAccessor) connection).createRc$setLevel(current.level);
@@ -540,13 +591,15 @@ public final class RemoteView {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.level = previous.level();
-        ClientPacketListener connection = minecraft.getConnection();
-        if (connection != null) {
-            ((ClientPacketListenerAccessor) connection).createRc$setLevel(previous.listening());
+        if (!previous.local()) {
+            minecraft.level = previous.level();
+            ClientPacketListener connection = minecraft.getConnection();
+            if (connection != null) {
+                ((ClientPacketListenerAccessor) connection).createRc$setLevel(previous.listening());
+            }
+            ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(previous.renderer());
         }
-        ((MinecraftAccessor) minecraft).createRc$setLevelRenderer(previous.renderer());
-        // Picking ran against the remote level for this frame; the player's own target is restored.
+        // The player's own target (hidden for a local frame, picked against the remote level otherwise) is restored.
         minecraft.hitResult = previous.hit();
         minecraft.crosshairPickEntity = previous.picked();
         swap = null;
@@ -617,6 +670,12 @@ public final class RemoteView {
         }
         if (swap != null) {
             endRender();
+        }
+        if (current.local) {
+            // The level and renderer are the player's own: nothing to release, no Unload event.
+            LOGGER.info("Local view {} closed after {} ms (shown: {})", current.session,
+                    (System.nanoTime() - current.startedAt) / 1_000_000L, current.shown);
+            return;
         }
         releaseSubLevels(current);
         LevelRenderer levelRenderer = renderer;

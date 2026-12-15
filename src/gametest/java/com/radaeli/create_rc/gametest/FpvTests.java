@@ -14,9 +14,12 @@ import com.radaeli.create_rc.session.SessionService;
 import com.radaeli.create_rc.session.SessionState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.ChunkPos;
+import com.radaeli.create_rc.loading.LoadingConfig;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
@@ -100,8 +103,8 @@ public final class FpvTests {
                             "a static RCU with no linked camera must refuse with NO_CAMERA");
                     check(sessionOf(observer) == null, "a refused start left a session");
                     link(level, cameraPos, ids[0]);
-                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
-                            "the diagnostic view did not open");
+                    SessionService.Outcome opened = FpvService.start(server, observer, ids[0], null, true);
+                    check(opened == SessionService.Outcome.OPENED, "the diagnostic view did not open: " + opened);
                     session[0] = sessionOf(observer);
                     check(session[0] != null && session[0].state() == SessionState.ACTIVE,
                             "a ready installation must be active at once");
@@ -262,6 +265,77 @@ public final class FpvTests {
                             "closed for " + session[0].closeReason().orElse(null));
                     check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream outlived the RCU");
                     check(RemoteViewTracker.INSTANCE.viewTicketCount() == 0, "the view ticket was not released");
+                    RcuScene.releaseAll();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A camera inside the player's tracked area opens no stream and the view is local; leaving the area switches
+     * to the stream, coming back well inside switches back, and the config switch turns the local path off.
+     */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "fpv_local_view", timeoutTicks = 400)
+    public static void aCameraInsideThePlayersAreaIsLocalAndSwitchesWithHysteresis(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos origin = new BlockPos(7000, 100, 9000);
+        BlockPos cameraPos = origin.offset(4, 0, 0);
+        RcuScene.force(level, origin, 1);
+        ServerPlayer observer = RcuScene.placer(level);
+        observer.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + 2.5);
+        ChunkPos near = new ChunkPos(origin);
+        ChunkPos far = new ChunkPos(near.x + 100, near.z);
+        UUID[] ids = new UUID[2];
+        Session[] session = new Session[1];
+        helper.onEachTick(() -> heartbeat(server, observer));
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    RcuScene.placeUnit(level, origin, observer);
+                    placeCamera(level, cameraPos, Direction.NORTH);
+                })
+                .thenWaitUntil(() -> {
+                    ids[0] = RcuScene.unitId(level, origin);
+                    ids[1] = cameraId(level, cameraPos);
+                    check(ids[0] != null && ids[1] != null, "identities not assigned yet");
+                })
+                .thenExecute(() -> {
+                    link(level, cameraPos, ids[0]);
+                    observer.setChunkTrackingView(ChunkTrackingView.of(near, 10));
+                    check(FpvService.start(server, observer, ids[0], null, true) == SessionService.Outcome.OPENED,
+                            "the view did not open");
+                    session[0] = sessionOf(observer);
+                    check(session[0].state() == SessionState.ACTIVE, "the view is not active");
+                    check(FpvService.isLocalView(session[0].id()), "a camera next to the player is not local");
+                    check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "a local view opened a stream");
+                    check(RemoteViewTracker.INSTANCE.viewerCount() == 0, "a local view left a viewer");
+                })
+                .thenExecuteAfter(5, () -> {
+                    check(session[0].state() == SessionState.ACTIVE, "the local view ended: " + session[0].closeReason());
+                    check(FpvService.isLocalView(session[0].id()), "the local view did not hold");
+                    check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream opened by itself");
+                    // The player's area moves away: the camera is outside it now.
+                    observer.setChunkTrackingView(ChunkTrackingView.of(far, 10));
+                })
+                .thenExecuteAfter(3, () -> {
+                    check(!FpvService.isLocalView(session[0].id()), "a camera outside the area stayed local");
+                    check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "leaving the area did not open the stream");
+                    observer.setChunkTrackingView(ChunkTrackingView.of(near, 10));
+                })
+                .thenExecuteAfter(3, () -> {
+                    check(FpvService.isLocalView(session[0].id()), "coming back inside did not switch to local");
+                    check(!RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream stayed open in local mode");
+                    LoadingConfig.override("fpvLocalView", false);
+                })
+                .thenExecuteAfter(3, () -> {
+                    check(!FpvService.isLocalView(session[0].id()), "the switch did not turn the local path off");
+                    check(RemoteViewTracker.INSTANCE.isOpen(session[0].id()), "the stream did not open with the switch off");
+                    FpvService.stop(observer);
+                    check(!FpvService.isLocalView(session[0].id()), "the mode outlived the session");
+                })
+                .thenExecute(() -> {
+                    LoadingConfig.clearOverrides();
                     RcuScene.releaseAll();
                 })
                 .thenSucceed();

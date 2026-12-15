@@ -48,6 +48,8 @@ abstract class CameraMixin {
     private float xRot;
     @Shadow
     private float yRot;
+    @Shadow
+    private boolean detached;
 
     @Shadow
     protected abstract void setPosition(Vec3 position);
@@ -69,5 +71,10 @@ abstract class CameraMixin {
         xRot = (float) Math.toDegrees(Math.asin(-Math.max(-1.0F, Math.min(1.0F, forwards.y))));
         yRot = (float) Math.toDegrees(Math.atan2(-forwards.x, forwards.z));
         setPosition(pose.position());
+        if (RemoteView.isLocalRendering()) {
+            // The player's own level draws the view, and vanilla skips the camera entity unless the camera is
+            // detached: with it the body shows (the first-person hand is cancelled separately).
+            detached = true;
+        }
     }
 }

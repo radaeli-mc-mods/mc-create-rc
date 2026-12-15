@@ -26,6 +26,7 @@ public final class LoadingConfig {
     private static final ModConfigSpec.IntValue GRACE_TICKS;
     private static final ModConfigSpec.IntValue LOAD_TIMEOUT_TICKS;
     private static final ModConfigSpec.IntValue FPV_VIEW_DISTANCE;
+    private static final ModConfigSpec.BooleanValue FPV_LOCAL_VIEW;
     private static final ModConfigSpec.IntValue MAX_FPV_SESSIONS;
     private static final ModConfigSpec.IntValue FPV_BYTES_PER_TICK;
     private static final ModConfigSpec.IntValue RANGE_TIER1;
@@ -66,6 +67,9 @@ public final class LoadingConfig {
         FPV_VIEW_DISTANCE = builder.comment("Maximum radius, in chunks, streamed around a remote camera.",
                         "The client's own render distance also limits it.")
                 .defineInRange("viewDistance", 8, 2, 32);
+        FPV_LOCAL_VIEW = builder.comment("A camera inside the area the observing player's client already holds is drawn",
+                        "with the player's own world, with no stream. Off: every view is streamed.")
+                .define("localView", true);
         MAX_FPV_SESSIONS = builder.comment("Simultaneous FPV sessions on the server.")
                 .defineInRange("maxSessions", 16, 0, 256);
         FPV_BYTES_PER_TICK = builder.comment("Chunk data, in bytes before compression, sent to one FPV viewer per tick.",
@@ -145,6 +149,10 @@ public final class LoadingConfig {
 
     public static int fpvViewDistance() {
         return read("fpvViewDistance", FPV_VIEW_DISTANCE::get, 8);
+    }
+
+    public static boolean fpvLocalView() {
+        return read("fpvLocalView", FPV_LOCAL_VIEW::get, true);
     }
 
     public static int fpvBytesPerTick() {

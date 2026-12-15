@@ -23,6 +23,9 @@ import net.minecraft.world.entity.Entity;
  *     <li>sounds without a position (music, interface, ambience around the player) are left alone.</li>
  * </ul>
  *
+ * In local mode the player's level is also the camera's, so only the body's own sounds are rerouted and every
+ * other sound plays normally.
+ *
  * Leaving the view gives everything back at once: the listener returns with the main camera on the next frame.
  */
 public final class FpvAudio {
@@ -44,8 +47,9 @@ public final class FpvAudio {
             return Route.PLAY;
         }
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && player.level() == level && player.distanceToSqr(x, y, z) <= BODY_RADIUS_SQR
-                ? Route.BODY : Route.SILENCE;
+        boolean body = player != null && player.level() == level && player.distanceToSqr(x, y, z) <= BODY_RADIUS_SQR;
+        // In local mode the body's level is the camera's: the listener already follows the camera.
+        return body ? Route.BODY : RemoteView.isLocal() ? Route.PLAY : Route.SILENCE;
     }
 
     /** What to do with a sound {@code level} plays on {@code entity}. */
@@ -53,7 +57,7 @@ public final class FpvAudio {
         if (!filters(level)) {
             return Route.PLAY;
         }
-        return entity == Minecraft.getInstance().player ? Route.BODY : Route.SILENCE;
+        return entity == Minecraft.getInstance().player ? Route.BODY : RemoteView.isLocal() ? Route.PLAY : Route.SILENCE;
     }
 
     /** Plays a sound of the player's own body without a position. */

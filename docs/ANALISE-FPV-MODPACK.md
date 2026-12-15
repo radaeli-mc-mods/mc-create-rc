@@ -136,3 +136,25 @@ Descartada no estudo de 2026-12-07: o corpo sai do lugar e não dá para pilotar
 - **Shaders depois do FPV:** o testador reparou que os shaders ficaram desligados depois da terceira abertura? O log diz que sim.
 - **Distant Horizons:** algum modpack-alvo usa DH em vez do Voxy? Ele tem a mesma classe de problema e entra na lista do H0-2.
 - **Outra dimensão:** qual o peso real de câmera em outra dimensão no jogo? Se for raro, aceitar a A0 endurecida ali é razoável. Se for central, a A3 sobe de prioridade.
+
+## 8. POC A1, passo P1 (2026-12-15)
+
+Implementado, falta validar em jogo.
+
+- **Servidor:** a regra pura `fpv/LocalViewRule` decide o modo. A área é um círculo em chunks em volta do centro de rastreamento do jogador. A vista entra em modo local com distância até `viewDistance - 2` e sai acima de `viewDistance - 1`. Outra dimensão, ou `fpv.localView = false` em `create_rc-server.toml`, deixa a vista remota. `FpvService` decide o modo ao abrir a vista e de novo a cada tick e a cada troca de câmera. Quando o modo muda, manda um novo `Start` com `local` e abre ou fecha o `RemoteViewTracker`. Cada decisão sai em `INFO` (`FPV session ... view is local|remote`).
+- **Cliente:** com `local`, `RemoteView` não cria `ClientLevel` nem usa o segundo `LevelRenderer`. O nível e o renderer do jogador desenham o quadro, só com a pose da câmera (`CameraMixin`, câmera destacada para o corpo aparecer). Não há limite de render distance, `setLevel` nem `Unload`. No áudio, os sons do corpo continuam sem posição e o resto toca normal.
+- **Ainda não feito:** o renderer remoto continua pré-aquecido com os óculos vestidos (`FpvClient.warmRenderer`), mesmo quando a vista vai ser local. Os passos P2 (união de rastreamento no servidor e ilha de chunks no cliente) e P3 continuam abertos.
+
+### Validação em jogo
+
+| # | Passo | Esperado |
+|---|---|---|
+| 1 | Modpack com Voxy e shaders, câmera a menos de `render distance - 2` chunks, `Y` | Log `view is local` e `Local view ... opened`, nenhuma linha `Voxy render system created`, shaders continuam ligados, LOD do Voxy não recarrega |
+| 2 | Medir a transição | `Local view ... first frame shown N ms` bem menor que o da vista remota, sem queda de FPS perceptível |
+| 3 | Olhar o próprio corpo pela câmera | Corpo visível, com óculos e transmissor; nenhuma mão em primeira pessoa; nenhum contorno de bloco |
+| 4 | Pilotar o veículo da câmera até sair da área | Log `view is remote`, vista remota abre (estática curta), câmera segue |
+| 5 | Voltar para perto | Log `view is local`, volta sem recarregar o nível do jogador |
+| 6 | Câmera num sublevel em modo local | Sublevel desenhado e a câmera acompanhando o movimento dele |
+| 7 | Sons | Passos e sons do próprio corpo sem posição; sons perto da câmera posicionados nela |
+| 8 | `fpv.localView = false` | Tudo como antes (vista remota sempre) |
+| 9 | Câmera em outra dimensão | Vista remota, como antes |
