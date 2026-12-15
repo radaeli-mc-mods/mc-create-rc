@@ -4,6 +4,7 @@ import com.radaeli.create_rc.client.transmitter.TransmitterArms;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.registry.ModContent;
@@ -36,6 +37,7 @@ public final class FpvClient {
     }
 
     public static void register(IEventBus modBus) {
+        RemoteGear.source(RemoteView::gearOf);
         modBus.addListener(FpvClient::onClientSetup);
         modBus.addListener(FpvKeys::onRegisterKeyMappings);
         modBus.addListener(FpvClient::onRegisterReloadListeners);

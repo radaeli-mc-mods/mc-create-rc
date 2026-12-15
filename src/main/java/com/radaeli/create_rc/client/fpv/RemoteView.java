@@ -6,6 +6,7 @@ import com.radaeli.create_rc.fpv.FailureBudget;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
+import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
 import com.radaeli.create_rc.mixin.client.ClientPacketListenerAccessor;
 import com.radaeli.create_rc.mixin.client.MinecraftAccessor;
@@ -19,6 +20,8 @@ import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.render.vanilla.VanillaChunkedSubLevelRenderData;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.HashSet;
@@ -37,6 +40,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -94,6 +98,8 @@ public final class RemoteView {
         private final RemotePacketContext context;
         private FpvPayloads.CameraView camera;
         private boolean warned;
+        /** What the server said each player copy wears, by entity id ({@link RemoteGear}). */
+        private final Int2ObjectMap<RemoteGear.Worn> gear = new Int2ObjectOpenHashMap<>();
         /** Ticks in a row the remote level may fail before the view is given up on (about five seconds). */
         private final FailureBudget failures = new FailureBudget(100);
 
@@ -126,6 +132,13 @@ public final class RemoteView {
     private static boolean cancelled;
 
     private RemoteView() {
+    }
+
+    /** What a player of the remote level wears, or {@code null} for any other player. */
+    @Nullable
+    static RemoteGear.Worn gearOf(Player player) {
+        Active current = active;
+        return current != null && player.level() == current.level ? current.gear.get(player.getId()) : null;
     }
 
     /** Whether a remote view is open, whether or not it is ready to be shown yet. */
@@ -355,6 +368,7 @@ public final class RemoteView {
                     packet.handle(current.context);
                 }
             }
+            case RemoteBatchPayload.Gear gear -> current.gear.put(gear.entityId(), gear.worn());
             case RemoteBatchPayload.CopyChunk copy -> {
                 if (!copyChunk(connection, physical, current, copy.chunk())) {
                     missing.add(copy.chunk());

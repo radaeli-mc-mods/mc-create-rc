@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.fpv.goggles;
 
+import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.integration.curios.CuriosGoggles;
 import com.radaeli.create_rc.pairing.RcuBinding;
@@ -49,6 +50,10 @@ public final class FpvGoggles {
     }
 
     private static ItemStack worn(Player player, boolean visibleOnly) {
+        RemoteGear.Worn copy = RemoteGear.of(player);
+        if (copy != null) {
+            return copy.goggles();
+        }
         ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
         if (isGoggles(head)) {
             return head;

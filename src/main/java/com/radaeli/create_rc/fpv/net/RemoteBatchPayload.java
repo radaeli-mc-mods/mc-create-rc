@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.fpv.net;
 
+import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import dev.ryanhcode.sable.network.packets.ClientboundSableSnapshotDualPacket;
 import dev.ryanhcode.sable.network.packets.ClientboundSableSnapshotInfoDualPacket;
@@ -18,6 +19,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import java.util.ArrayList;
@@ -41,7 +43,8 @@ import java.util.UUID;
  *     codecs. Sable resolves the level of these from the packet context, which the client points at the
  *     remote level;</li>
  *     <li>copy orders: a world chunk that the player's own client level already holds, which the client copies
- *     from there instead of receiving it again.</li>
+ *     from there instead of receiving it again;</li>
+ *     <li>the gear of a player copy, which vanilla packets do not fully describe.</li>
  * </ul>
  */
 public record RemoteBatchPayload(UUID session, List<Message> messages) implements CustomPacketPayload {
@@ -49,7 +52,7 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
             new Type<>(ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "fpv_remote_batch"));
 
     /** One wrapped packet. */
-    public sealed interface Message permits Vanilla, Sable, CopyChunk {
+    public sealed interface Message permits Vanilla, Sable, CopyChunk, Gear {
     }
 
     public record Vanilla(Packet<? super ClientGamePacketListener> packet) implements Message {
@@ -62,9 +65,14 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
     public record CopyChunk(long chunk) implements Message {
     }
 
+    /** What the player copy {@code entityId} of the remote level wears ({@link RemoteGear}). */
+    public record Gear(int entityId, RemoteGear.Worn worn) implements Message {
+    }
+
     private static final int VANILLA = 0;
     private static final int SABLE = 1;
     private static final int COPY_CHUNK = 2;
+    private static final int GEAR = 3;
 
     /** The Sable payloads a remote view needs, with their own codecs. */
     private static final Map<ResourceLocation, StreamCodec<RegistryFriendlyByteBuf, ? extends CustomPacketPayload>> SABLE_CODECS =
@@ -124,6 +132,12 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
                     buf.writeByte(COPY_CHUNK);
                     buf.writeLong(copy.chunk());
                 }
+                case Gear gear -> {
+                    buf.writeByte(GEAR);
+                    buf.writeVarInt(gear.entityId());
+                    ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, gear.worn().goggles());
+                    ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, gear.worn().transmitter());
+                }
             }
         }
     }
@@ -146,6 +160,10 @@ public record RemoteBatchPayload(UUID session, List<Message> messages) implement
                 messages.add(new Sable(codec.decode(buf)));
             } else if (kind == COPY_CHUNK) {
                 messages.add(new CopyChunk(buf.readLong()));
+            } else if (kind == GEAR) {
+                int entityId = buf.readVarInt();
+                messages.add(new Gear(entityId, new RemoteGear.Worn(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
+                        ItemStack.OPTIONAL_STREAM_CODEC.decode(buf))));
             } else {
                 throw new IllegalStateException("Unknown remote message kind " + kind);
             }

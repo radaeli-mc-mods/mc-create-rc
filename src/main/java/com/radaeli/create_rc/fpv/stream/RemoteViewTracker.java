@@ -43,6 +43,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
@@ -107,6 +108,8 @@ public final class RemoteViewTracker {
     static final int MAX_BATCH_BYTES = 512 * 1024;
     /** Ticks between entity range checks. */
     static final int ENTITY_SCAN_INTERVAL = 5;
+    /** Ticks between time packets, as vanilla does. */
+    static final int TIME_SYNC_INTERVAL = 20;
     /** Entities paired with one viewer at most. */
     static final int MAX_ENTITIES = 256;
     /** Messages after which a batch is flushed even without a chunk in it. */
@@ -136,7 +139,10 @@ public final class RemoteViewTracker {
         private final IntSet entities = new IntOpenHashSet();
         private final List<RemoteBatchPayload.Message> pending = new ArrayList<>();
         private int pendingBytes;
-        private long lastTimeSync = Long.MIN_VALUE;
+        /** Game time of the last time packet; far enough back for the first tick to send one, without overflowing. */
+        private long lastTimeSync = -TIME_SYNC_INTERVAL;
+        /** What was last told about the gear of each paired player, by entity id. */
+        private final Map<Integer, RemoteGear.Worn> gear = new HashMap<>();
 
         private Viewer(UUID session, ServerPlayer player, ResourceKey<Level> dimension, Vec3 camera, int radius,
                        boolean ticketed) {
@@ -278,7 +284,7 @@ public final class RemoteViewTracker {
         if (server.getTickCount() % ENTITY_SCAN_INTERVAL == 0) {
             updateEntities(level, viewer);
         }
-        if (level.getGameTime() - viewer.lastTimeSync >= 20) {
+        if (level.getGameTime() - viewer.lastTimeSync >= TIME_SYNC_INTERVAL) {
             viewer.lastTimeSync = level.getGameTime();
             queue(viewer, new ClientboundSetTimePacket(level.getGameTime(), level.getDayTime(),
                     level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)));
@@ -620,6 +626,7 @@ public final class RemoteViewTracker {
         for (Entity entity : found) {
             present.add(entity.getId());
             if (viewer.entities.contains(entity.getId())) {
+                updateGear(viewer, entity);
                 continue;
             }
             Object trackedEntity = tracked.get(entity.getId());
@@ -631,13 +638,29 @@ public final class RemoteViewTracker {
                     .sendPairingData(viewer.player, new PacketAndPayloadAcceptor<>(pairing::add));
             pairing.forEach(packet -> queue(viewer, packet));
             viewer.entities.add(entity.getId());
+            updateGear(viewer, entity);
         }
         IntSet gone = new IntOpenHashSet(viewer.entities);
         gone.removeAll(present);
         if (!gone.isEmpty()) {
             viewer.entities.removeAll(gone);
+            gone.forEach(viewer.gear::remove);
             queue(viewer, new ClientboundRemoveEntitiesPacket(gone.toIntArray()));
         }
+    }
+
+    /** Tells the viewer what a paired player wears, on pairing and whenever it changes ({@link RemoteGear}). */
+    private void updateGear(Viewer viewer, Entity entity) {
+        if (!(entity instanceof Player player)) {
+            return;
+        }
+        RemoteGear.Worn worn = RemoteGear.wornBy(player);
+        RemoteGear.Worn told = viewer.gear.get(entity.getId());
+        if (told != null && told.matches(worn)) {
+            return;
+        }
+        viewer.gear.put(entity.getId(), worn);
+        viewer.pending.add(new RemoteBatchPayload.Gear(entity.getId(), worn));
     }
 
     /* Weather. */

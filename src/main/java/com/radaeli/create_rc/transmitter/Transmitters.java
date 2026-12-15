@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.transmitter;
 
+import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.integration.curios.CuriosTransmitter;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -37,6 +38,10 @@ public final class Transmitters {
     }
 
     private static ItemStack worn(Player player, boolean visibleOnly) {
+        RemoteGear.Worn copy = RemoteGear.of(player);
+        if (copy != null) {
+            return copy.transmitter();
+        }
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         if (isTransmitter(chest)) {
             return chest;
