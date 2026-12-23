@@ -17,6 +17,7 @@ from antenna_study import AND, BRA, COP, IRON, SIDES, back, collar, cube, dish, 
 
 DIR = Path(__file__).resolve().parents[2] / 'blockbench/remote-control-unit'
 SIZE = 64
+TINTED = ('led', 'crystal')  # the parts the renderer dims: the game only tints faces that carry an index
 ENDER = ['0B4D42', '105E51', '258474', '349988', '2CCDB1', '8CF4E2']  # the ender pearl's own tones, dark to light
 
 
@@ -61,8 +62,8 @@ def parts(t):
                 crystal=[gem('core', (6, 24, 6), (10, 27, 10)), gem('spindle', (7, 22, 7), (9, 29, 9))])
 
 
-def model(t):
-    name = f'new_rcu_antenna_t{t}'; groups = {**parts(t), 'led': leds()}
+def bbmodel(name, groups):
+    """The .bbmodel of the named groups of cubes, their paintings packed in one texture."""
     uid = lambda n: str(uuid.uuid5(uuid.NAMESPACE_URL, f'create_rc/{name}/{n}'))
     faces = sorted(((n, f, a) for els in groups.values() for n, _, _, fs, _ in els for f, a in fs.items()), key=lambda v: (-v[2].shape[0], -v[2].shape[1]))
     sheet = Image.new('RGBA', (SIZE, SIZE)); x = y = row = 0; seen, uv = {}, {}
@@ -75,7 +76,7 @@ def model(t):
         uv[n, f] = seen[key]
     b = io.BytesIO(); sheet.save(b, 'PNG', optimize=True)
     elements = [dict(name=n, box_uv=False, rescale=False, locked=False, **{'from': list(p), 'to': list(q)}, autouv=0, color=0, origin=[8, 8, 8],
-                     faces={f: dict(uv=uv[n, f], texture=0) for f in fs}, type='cube', uuid=uid(n)) for els in groups.values() for n, p, q, fs, _ in els]
+                     faces={f: dict(uv=uv[n, f], texture=0, **({'tint': 0} if g in TINTED else {})) for f in fs}, type='cube', uuid=uid(n)) for g, els in groups.items() for n, p, q, fs, _ in els]
     outliner = [dict(name=g, origin=[8, 27, 8] if g == 'dish' else [8, 8, 8], color=0, uuid=uid('group ' + g), export=True, isOpen=True, visibility=True, autouv=0,
                      children=[uid(e[0]) for e in els]) for g, els in groups.items()]
     texture = dict(name=name + '.png', folder='block', namespace='create_rc', id='0', particle=True, render_mode='default', visible=True, internal=True, saved=False,
@@ -98,4 +99,4 @@ if __name__ == '__main__':
     files = {t: DIR / f'new_rcu_antenna_t{t}.bbmodel' for t in (1, 2, 3, 4)}
     old = [f.name for f in files.values() if f.exists()]
     if old and '--force' not in sys.argv: sys.exit(f'{old} exist; edit them in Blockbench, or pass --force to start over')
-    for t, f in files.items(): f.write_text(json.dumps(model(t)), encoding='utf8', newline='\n')
+    for t, f in files.items(): f.write_text(json.dumps(bbmodel(f'new_rcu_antenna_t{t}', {**parts(t), 'led': leds()})), encoding='utf8', newline='\n')

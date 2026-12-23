@@ -21,7 +21,7 @@
         "gps": "true"
       },
       "apply": {
-        "model": "create_rc:block/rcu_gps"
+        "model": "create_rc:block/new_rcu_gps"
       }
     }
   ]

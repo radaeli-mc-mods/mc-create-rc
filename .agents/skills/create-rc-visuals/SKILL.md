@@ -31,7 +31,7 @@ Controles são exportados com `node blockbench/export-transmitter.mjs <arquivo.b
 ## Verificar
 
 1. Percentuais de cor contam só texels visíveis (`shares` em `rcu_study.py`). Medidas e pranchas offline: `python blockbench/tools/review_sheets.py`. `CREATE_JARS` aponta os jars do Create usados como referência.
-2. No jogo: `python blockbench/tools/compare_in_game.py <id>` para controles, `remote_control_unit` e `rcu_antennas`, `blocks` para a bancada. Abre uma janela por cerca de um minuto. O carregamento do Create falha às vezes com "unused register callbacks": repita.
+2. No jogo: `python blockbench/tools/compare_in_game.py <id>` para controles, `remote_control_unit`, `rcu_antennas` e `rcu_gps`, `blocks` para a bancada. Abre uma janela por cerca de um minuto. O carregamento do Create falha às vezes com "unused register callbacks": repita.
 3. `gradlew test`. `AssetsTest` cobra densidade, partes iguais, planos compartilhados e orçamento de cubos.
 4. Abra as imagens e olhe antes de concluir. Métrica boa não substitui a leitura a quatro blocos, na mão e em primeira pessoa.
 

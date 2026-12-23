@@ -77,6 +77,10 @@ Regras em `rcu/AntennaMotion` (puro, com testes); desenho em `RcuAntennaRenderer
 - **T4, cristal.** Cresce depois do encaixe, flutua 0,45 px e gira ao contrário do aro, com um brilho leve que acompanha a subida.
 - **Custo.** A T4 desenha 4 modelos por quadro. A atual desenha 5.
 
+### Correção na segunda rodada
+
+O LED aparecia aceso sem piloto e o brilho do cristal não variava: o jogo só tinge faces com `tintindex`, e elas não tinham. As prévias foram corrigidas e o teste de modelos agora cobra isso. As antenas originais têm o mesmo defeito no LED e ficam como estão até a promoção.
+
 ### Visto no jogo
 
 As quatro lado a lado com as atuais, a quatro blocos, mira de três posições, varredura de meia volta, mira em um veículo girado e inclinado de dois lados, instalação da T4, giro em repouso e com piloto, e a tela de melhorias. [Capturas](../../runs/visual-review/jogo/rcu_antennas/comparacao.png), arquivo local. O estado com piloto foi aceso só no cliente.
