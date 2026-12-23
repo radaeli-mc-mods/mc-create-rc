@@ -264,7 +264,8 @@ public final class CameraTests {
                 .thenExecute(() -> {
                     RcuScene.placeUnit(level, rcuPos, owner);
                     RcuScene.placeUnit(level, farRcuPos, owner);
-                    placeCamera(level, near, Direction.NORTH);
+                    // The preview block must link like the original.
+                    level.setBlock(near, ModContent.NEW_FPV_CAMERA.get().defaultBlockState(), 3);
                     placeCamera(level, far, Direction.NORTH);
                 })
                 .thenWaitUntil(() -> {

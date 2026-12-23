@@ -16,7 +16,7 @@ package com.radaeli.create_rc.fpv.goggles;
  *
  * <p>The optic part (both barrels and the bridge) turns about a hinge along x at the top of its back edge, where
  * the straps meet it; the straps, the transceiver and the battery stay on the head. At rest the optic is turned
- * {@link #REST_ANGLE_DEGREES} up, onto the forehead.
+ * {@link #REST_ANGLE_DEGREES} up, onto the forehead. The preview's optic slides up instead ({@link Fit#SLIDING}).
  */
 public final class GogglesRig {
     /** The hinge axis, in goggles space. */
@@ -50,20 +50,71 @@ public final class GogglesRig {
     private GogglesRig() {
     }
 
-    /** The optic's angle about the hinge for a hinge value (0 rest, 1 over the eyes), in degrees. */
-    public static float opticAngleDegrees(float hinge) {
-        return REST_ANGLE_DEGREES * (1F - hinge);
+    /**
+     * How the optic goes from the forehead (hinge 0) to the eyes (hinge 1), in goggles space: turned about an axis
+     * along x, then moved up and forward. Every fit is the modelled pose at hinge 1.
+     */
+    public enum Fit {
+        /** Swings about the hinge; at rest the lenses face the sky. */
+        HINGED(HINGE_Y, HINGE_Z, REST_ANGLE_DEGREES, 0F, 0F, 0F),
+        /**
+         * Slides up the forehead, leaning back, with the lenses still facing forward; on the way it stands off the
+         * brow. The rest is far enough forward for the back to clear the straps' ends, which start at z 4.
+         */
+        SLIDING(6F, 4F, 18F, 3F, 0.4F, 1F);
+
+        private final float pivotY;
+        private final float pivotZ;
+        private final float restAngle;
+        private final float restLift;
+        private final float restForward;
+        private final float standOff;
+
+        Fit(float pivotY, float pivotZ, float restAngle, float restLift, float restForward, float standOff) {
+            this.pivotY = pivotY;
+            this.pivotZ = pivotZ;
+            this.restAngle = restAngle;
+            this.restLift = restLift;
+            this.restForward = restForward;
+            this.standOff = standOff;
+        }
+
+        public float pivotY() {
+            return pivotY;
+        }
+
+        public float pivotZ() {
+            return pivotZ;
+        }
+
+        /** The angle about the pivot, in degrees: the top goes back. */
+        public float angleDegrees(float hinge) {
+            return restAngle * (1F - hinge);
+        }
+
+        public float lift(float hinge) {
+            return restLift * (1F - hinge);
+        }
+
+        /** How far off the face, towards low z; a hinge below 0, lifted off the forehead, stands off too. */
+        public float forward(float hinge) {
+            return restForward * (1F - hinge) + standOff * (float) Math.abs(Math.sin(Math.PI * hinge));
+        }
+
+        /** Where a point of the optic is, as {y, z} of goggles space. */
+        public float[] place(float hinge, float y, float z) {
+            double angle = Math.toRadians(angleDegrees(hinge));
+            double dy = y - pivotY;
+            double dz = z - pivotZ;
+            return new float[]{(float) (pivotY + lift(hinge) + dy * Math.cos(angle) - dz * Math.sin(angle)),
+                    (float) (pivotZ - forward(hinge) + dy * Math.sin(angle) + dz * Math.cos(angle))};
+        }
     }
 
     /** Where the hand holds the optic, in head space, for the arm on the player's right or left. */
-    public static float[] gripInHead(float hinge, boolean rightArm) {
-        double angle = Math.toRadians(opticAngleDegrees(hinge));
-        float x = rightArm ? GRIP_X_RIGHT : GRIP_X_LEFT;
-        double dy = GRIP_Y - HINGE_Y;
-        double dz = GRIP_Z - HINGE_Z;
-        double y = HINGE_Y + dy * Math.cos(angle) - dz * Math.sin(angle);
-        double z = HINGE_Z + dy * Math.sin(angle) + dz * Math.cos(angle);
-        return new float[]{8F - x, (float) (4D - y), (float) (z - 8D)};
+    public static float[] gripInHead(Fit fit, float hinge, boolean rightArm) {
+        float[] at = fit.place(hinge, GRIP_Y, GRIP_Z);
+        return new float[]{8F - (rightArm ? GRIP_X_RIGHT : GRIP_X_LEFT), 4F - at[0], at[1] - 8F};
     }
 
     /** {@code R(z, y, x) * v}: rotation about x first, then y, then z, as {@code ModelPart} does. */
@@ -109,9 +160,9 @@ public final class GogglesRig {
      * @param shoulder the arm's pivot, in root space
      * @return {xRot, yRot}
      */
-    public static float[] reachInThirdPerson(float hinge, boolean rightArm, float[] headRotation, float[] headPivot,
-                                             float[] shoulder) {
-        float[] grip = rotateZYX(headRotation[0], headRotation[1], headRotation[2], gripInHead(hinge, rightArm));
+    public static float[] reachInThirdPerson(Fit fit, float hinge, boolean rightArm, float[] headRotation,
+                                             float[] headPivot, float[] shoulder) {
+        float[] grip = rotateZYX(headRotation[0], headRotation[1], headRotation[2], gripInHead(fit, hinge, rightArm));
         return armAngles(headPivot[0] + grip[0] - shoulder[0], headPivot[1] + grip[1] - shoulder[1],
                 headPivot[2] + grip[2] - shoulder[2]);
     }

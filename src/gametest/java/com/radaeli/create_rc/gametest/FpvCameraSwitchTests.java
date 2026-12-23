@@ -84,6 +84,8 @@ public final class FpvCameraSwitchTests {
                     for (BlockPos pos : cameras) {
                         placeCamera(level, pos, Direction.NORTH);
                     }
+                    // One of them is the preview block, which must be shown and lit like the others.
+                    level.setBlock(cameras[2], ModContent.NEW_FPV_CAMERA.get().defaultBlockState(), 3);
                 })
                 .thenWaitUntil(() -> {
                     rcu[0] = RcuScene.unitId(level, origin);

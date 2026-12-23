@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.assets;
 
+import com.radaeli.create_rc.fpv.camera.CameraOutline;
 import com.radaeli.create_rc.rcu.RcuOutline;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import org.junit.jupiter.api.Test;
@@ -289,6 +290,48 @@ final class AssetsTest {
     private static java.util.Set<List<Double>> boxes(String model) throws IOException {
         List<Object> elements = (List<Object>) asObject(readJson(ASSETS.resolve("models/block/" + model + ".json"))).get("elements");
         return elements.stream().map(e -> bounds(List.of(e), (String) asObject(e).get("name"))).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** The camera under review keeps the lens clear, the FOV box's plate flat and the outline on the mesh. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void cameraPreviewKeepsTheContracts() throws IOException {
+        String id = "models/block/new_fpv_camera";
+        assertModel1to1(id + ".json", 64);
+        assertOnlySwapsTexture(id + ".json", id + "_observing.json");
+        List<Object> all = (List<Object>) asObject(readJson(ASSETS.resolve(id + ".json"))).get("elements");
+        assertTrue(all.size() <= 15, "cube budget (GUIA-VISUAL)");
+        assertNoSharedPlanes(all);
+        assertEquals(List.of(0.0, 0.0, 14.0, 16.0, 16.0, 16.0), bounds(all, "bulkhead"));
+        for (Object cube : all) {
+            assertTrue(at(asObject(cube), "from", 2) >= 0, "nothing in front of the view");
+        }
+        assertEquals(boxes("fpv_camera"), cameraBoxes(CameraOutline.ORIGINAL.selection()));
+        assertEquals(cameraBoxes(CameraOutline.ORIGINAL.selection()), cameraBoxes(CameraOutline.ORIGINAL.collision()));
+        assertEquals(boxes("new_fpv_camera"), cameraBoxes(CameraOutline.PREVIEW.selection()));
+        assertEquals(readJson(ASSETS.resolve("blockstates/new_fpv_camera.json")).toString(),
+                readJson(ASSETS.resolve("blockstates/fpv_camera.json")).toString().replace("block/fpv_camera", "block/new_fpv_camera"));
+    }
+
+    private static java.util.Set<List<Double>> cameraBoxes(List<int[]> boxes) {
+        return boxes(boxes.stream().map(b -> java.util.Arrays.stream(b).asDoubleStream().toArray()).toList());
+    }
+
+    /** The goggles under review: the parts FpvGogglesLayer draws, the lenses lit only by the live texture. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void gogglesPreviewIsOneToOneAndFlickerFree() throws IOException {
+        String id = "models/item/new_fpv_goggles_worn_";
+        List<Object> all = new ArrayList<>();
+        for (String part : List.of("strap", "optic", "lens")) {
+            assertModel1to1(id + part + ".json", 64);
+            assertOnlySwapsTexture(id + part + ".json", id + part + (part.equals("lens") ? "_live" : "_bound") + ".json");
+            all.addAll((List<Object>) asObject(readJson(ASSETS.resolve(id + part + ".json"))).get("elements"));
+        }
+        assertTrue(all.size() <= 15, "cube budget (GUIA-VISUAL)");
+        assertNoSharedPlanes(all);
+        assertEquals(List.of(4.0, 7.0, 2.0, 7.0, 9.0, 3.0), bounds(all, "lens_west"));
+        assertEquals(List.of(9.0, 7.0, 2.0, 12.0, 9.0, 3.0), bounds(all, "lens_east"));
     }
 
     /** How far from the mast's axis the part's farthest corner is. */

@@ -73,9 +73,9 @@ Mudou a geometria, muda junto:
 | GPS (prévia) | Anel de 4 a 12 px em X e Z, de 12 a 13 px de altura; marcas giram em torno do centro do bloco, `CompassMotion` |
 | Antena de prato (prévia) | Prato modelado de frente para o norte e sem inclinação; `RcuAntennaRenderer.DISH_PIVOT`, `AntennaMotion` |
 | Antena de éter | Atual: `RcuAntennaRenderer.RING_HEIGHTS`. Prévia: `CRYSTAL_MIDDLE`, `AntennaMotion`, 1 px livre entre cristal e aro |
-| Câmera | Nada em Z < 0 (`CameraPose.LENS_OFFSET`), placa traseira plana em Z = 16 (caixa de valor do FOV), `NORTH_BOXES` |
+| Câmera | Nada em Z < 0 (`CameraPose.LENS_OFFSET`), placa traseira plana em Z = 16 (caixa de valor do FOV), `CameraOutline` (comparado com os modelos no `AssetsTest`) |
 | Controles | `TransmitterShape` (pivôs, dobradiças, orelhas, mãos), `TransmitterRig`, `TransmitterSchematic`, nomes `btn_`, `stick_`, `trig_`, `ant_`, `keypad_` |
-| Óculos | `GogglesRig`, `GogglesArms`, partes `optic` e `strap` |
+| Óculos | `GogglesRig`, `GogglesArms`, partes `optic` e `strap`. Prévia: `GogglesRig.Fit.SLIDING` e a parte `lens`, desenhada com brilho total sobre os olhos |
 | Todos | `AssetsTest`, que hoje exige seis faces por cubo |
 
 ## 8. Fonte e licença

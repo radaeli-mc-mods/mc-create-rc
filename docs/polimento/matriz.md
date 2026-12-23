@@ -11,8 +11,8 @@ Diagnóstico de 23/12/2026, no commit `ed1622d`. Os originais continuam sem muda
 | Dish Antenna | [Relatório](dish_antenna.md) | Retextura e redução | 43% de rosa | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
 | Aether Antenna | [Relatório](aether_antenna.md) | Remodelagem | 1% nas rampas comuns, 25 cubos | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
 | GPS Module | [Relatório](gps_module.md) | Refazer a peça montada | Fora da grade, seis faces coplanares | 2 | Anel de rumo no jogo, aguarda avaliação |
-| FPV Camera | [Relatório](fpv_camera.md) | Remodelagem | Lente pequena, estado com 2 texels | 3 | Diagnóstico |
-| FPV Goggles e slot | [Relatório](fpv_goggles.md) | Remodelagem | Lê como orelhas, 87% neutro | 3 | Diagnóstico |
+| FPV Camera | [Relatório](fpv_camera.md) | Remodelagem | Lente pequena, estado com 2 texels | 3 | Opção C no jogo, aprovada em 23/12/2026 |
+| FPV Goggles e slot | [Relatório](fpv_goggles.md) | Remodelagem | Lê como orelhas, 87% neutro | 3 | Opção C no jogo, aprovada em 23/12/2026 |
 | RC Transmitter T2 | [Relatório](intermediate_controller.md) | Retextura | Latão sem brilho | 4 | Diagnóstico |
 | RC Transmitter T3 | [Relatório](advanced_controller.md) | Remodelagem parcial | Teclado fechado vira dentes, 53 cubos | 4 | Diagnóstico |
 
@@ -24,7 +24,6 @@ Diagnóstico de 23/12/2026, no commit `ed1622d`. Os originais continuam sem muda
 
 ## O que falta verificar
 
-- Óculos abaixados, teclado do T3 aberto e RCU `powered` no jogo.
-- Câmera voltada para oeste, sul e baixo.
+- Teclado do T3 aberto e RCU `powered` no jogo.
 - Veículo montado, shaders, noite e visão de um segundo jogador.
 - Contorno de seleção desenhado no jogo. As medidas de seleção vêm da comparação entre a forma no código e a malha.
