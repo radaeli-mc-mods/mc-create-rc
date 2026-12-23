@@ -1,0 +1,101 @@
+# RC Transmitter T1 · diagnóstico visual
+
+**Veredito: retextura completa e ajuste de malha.** O layout é bom e fica. Este relatório também cobre o que os três níveis têm em comum. O [T2](intermediate_controller.md) e o [T3](advanced_controller.md) tratam só do que é deles.
+
+![Prancha](img/basic_controller.png)
+
+## Primeira rodada da prévia · 23/12/2026
+
+![Prévia](img/new_basic_controller.png)
+
+`/give @s create_rc:basic_controller[custom_model_data=1]`. O original não mudou. Fonte: `blockbench/transmitter-t1/new_basic_controller.bbmodel`.
+
+| Medida | Original | Prévia | Linked Controller |
+| --- | ---: | ---: | ---: |
+| Contraste médio entre texels vizinhos | 31,9 | 15,3 | 18,9 |
+| Texels quentes visíveis | 44% | 68% | 71% |
+| Texels escuros visíveis | 31% | 9% | 28% |
+| Cubos | 16 | 16 | 10 |
+| Pares de faces coplanares | 2 | 0 | 1 |
+
+Os percentuais contam só o que se vê, com o mesmo critério nas três colunas: vermelho ao menos 20 acima do azul para quente, luminância abaixo de 48 para escuro. Por isso diferem da tabela do diagnóstico.
+
+Visto no jogo, com a mesma luz e câmera: na mão, vestido, abrindo, em uso, em primeira pessoa e em quadro de itens. [Comparação](../../runs/visual-review/jogo/basic_controller/comparacao.png), arquivo local.
+
+**Pendente:** seu olhar, teclas apertadas uma a uma, tela com barras de sinal em voo, shaders, noite, segundo jogador e ícone, que fica para a fase 5.
+
+## Evidências e limites
+
+[Primeira pessoa](../../runs/visual-review/jogo/t1-primeira-pessoa.png) · [Vestido](../../runs/visual-review/jogo/t1-vestido.png) · [Em uso](../../runs/visual-review/jogo/t1-em-uso.png) · [Barra rápida](../../runs/visual-review/jogo/barra.png) · [Ao lado do Linked Controller, offline](../../runs/visual-review/contexto-controles.png) · [Ícones](img/icones.png)
+
+| Medida | T1 | T2 | T3 | Linked Controller |
+| --- | ---: | ---: | ---: | ---: |
+| Cubos | 16 | 29 | 53 | 10 |
+| Contraste médio entre texels vizinhos | 31,9 | 30,6 | 36,7 | 18,9 |
+| Texels quentes | 38% | 40% | 33% | 78% |
+| Texels escuros | 28% | 27% | 27% | 26% |
+
+O tom escuro está no nível do Linked Controller. A diferença está no contraste, quase o dobro, e na falta de tons quentes.
+
+**Preservar:** posições de todas as teclas, pivôs, nomes das partes, 22,5° das chaves, cabeças de cobre com ponto creme e a pose das mãos. Em primeira pessoa, os sticks e a tela são o que melhor se lê.
+
+## Comum aos três níveis
+
+### 1 · Acalmar a tampa · alta
+
+**Evidência.** Em primeira pessoa, a tampa é um mosaico de cinzas soltos, com pixels isolados em quatro tons. As teclas creme de 1 px caem sobre esse fundo e perdem o contorno.
+
+- [x] Tampa em um tom de andesito, com um rebaixo escuro único por grupo de teclas.
+- **Aceite.** Contraste médio em 20 ou menos. Em primeira pessoa, cada grupo de teclas é uma forma só.
+
+### 2 · Aquecer a empunhadura · alta
+
+**Evidência.** O Linked Controller é madeira com pontas de andesito. O nosso é grafite com andesito. Vestido, ele lê como eletrônico moderno.
+
+- [x] Corpo de madeira escura com moldura de andesito. Grafite só no fundo e nas ranhuras.
+- **Aceite.** Texels quentes em 55% ou mais. Ao lado do Linked Controller, parece a evolução dele.
+
+### 3 · Levar a cor de nível para onde se vê · alta
+
+**Evidência.** A cor de nível está nas laterais. Em primeira pessoa, as mãos cobrem as laterais por inteiro.
+
+- [x] Repetir a marca na moldura da tela e na luva da antena, que ficam visíveis. Laterais com uma cor contínua, sem listras alternadas.
+- **Aceite.** O nível se reconhece em primeira pessoa e vestido.
+
+### 4 · Refazer os ícones · alta
+
+**Evidência.** Entre 64% e 73% dos pixels dos ícones são escuros. Na barra rápida, somem no fundo do slot. O estado vinculado muda 3 pixels no T1.
+
+- [ ] Contorno no tom do material, tampa clara e estado com pelo menos 8 pixels.
+- **Aceite.** Os três níveis e os dois estados se distinguem a 16 px, também em tons de cinza.
+
+### 5 · Alça de couro · média
+
+**Evidência.** A alça é cinza-escura e se confunde com o corpo e com roupas escuras.
+
+- [x] Couro na rampa de madeira escura. Orelhas de aço mantidas.
+- [ ] Usar a mesma textura na [tira dos óculos](fpv_goggles.md), na fase 3.
+
+## Só do T1
+
+### 6 · Corrigir o mastro · alta
+
+**Evidência.** O [projeto](../DESIGN-CONTROLE.md) pede mastro de cobre. O modelo tem mastro de grafite, e em primeira pessoa ele é uma barra preta. A dobradiça e o mastro também têm duas faces coplanares de 1 px², norte e sul. Não vi cintilação nas capturas paradas.
+
+- [x] Mastro de cobre com um reflexo contínuo, encaixado dentro da dobradiça sem dividir o plano.
+- **Aceite.** Nenhuma face coplanar entre 0° e 90° de abertura.
+- **Resultado.** A dobradiça passou a 2 px de profundidade e o mastro gira no meio dela, em Z 2,5 a 3,5. O giro é em torno de Z, então os planos não coincidem em ângulo nenhum.
+
+### 7 · Dar presença ao D-pad · média
+
+**Evidência.** Quatro cubos creme de 1 px se tocam pelas quinas e parecem um dado quebrado.
+
+- [x] Base escura de 3 × 3 px pintada sob o conjunto. Manter as quatro peças móveis.
+
+### 8 · Quadro de itens · média, achado na primeira rodada
+
+**Evidência.** No quadro de itens, o corpo afunda na parede e só aparecem as teclas e o stick. Ele também está de cabeça para baixo, com a antena para baixo. A posição `fixed` é a mesma nos três níveis.
+
+- [x] Prévia do T1 com deslocamento de -5 em vez de -2 e meia-volta.
+- [ ] Repetir no T2 e no T3, na fase 4.
+- **Aceite.** O controle inteiro aparece apoiado no quadro, com a antena para cima.
