@@ -27,6 +27,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,19 +42,17 @@ public final class FpvCameraBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
     public static final BooleanProperty OBSERVING = BooleanProperty.create("observing");
 
-    private static final int[][] NORTH_BOXES = {
-            {0, 0, 14, 16, 16, 16},  // rear_bulkhead (flat z=16 for FOV value box)
-            {2, 2, 5, 14, 14, 14},   // slate_body
-            {3, 3, 2, 13, 13, 5},    // copper_collar
-            {5, 5, 0, 11, 11, 2},    // lens_barrel (z >= 0; LENS_OFFSET is z = -1)
-            {4, 14, 7, 12, 16, 12},  // top_handle_rail
-            {14, 8, 9, 16, 15, 11}   // side_vtx_antenna
-    };
-
-    private static final Map<Direction, VoxelShape> SHAPES = buildShapes();
+    private final Map<Direction, VoxelShape> selection;
+    private final Map<Direction, VoxelShape> collision;
 
     public FpvCameraBlock(BlockBehaviour.Properties properties) {
+        this(properties, CameraOutline.ORIGINAL);
+    }
+
+    public FpvCameraBlock(BlockBehaviour.Properties properties, CameraOutline outline) {
         super(properties);
+        selection = shapes(outline.selection());
+        collision = shapes(outline.collision());
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OBSERVING, false));
     }
 
@@ -69,14 +68,19 @@ public final class FpvCameraBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.getOrDefault(state.getValue(FACING), Shapes.block());
+        return selection.get(state.getValue(FACING));
     }
 
-    private static Map<Direction, VoxelShape> buildShapes() {
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return collision.get(state.getValue(FACING));
+    }
+
+    private static Map<Direction, VoxelShape> shapes(List<int[]> boxes) {
         Map<Direction, VoxelShape> map = new EnumMap<>(Direction.class);
         for (Direction dir : Direction.values()) {
             VoxelShape shape = Shapes.empty();
-            for (int[] box : NORTH_BOXES) {
+            for (int[] box : boxes) {
                 shape = Shapes.or(shape, rotateBox(dir, box[0], box[1], box[2], box[3], box[4], box[5]));
             }
             map.put(dir, shape);

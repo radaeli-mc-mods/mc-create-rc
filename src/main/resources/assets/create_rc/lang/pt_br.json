@@ -61,6 +61,7 @@
   "command.create_rc.fpv.totals": "FPV: %s sessão(ões), %s visão(ões) transmitida(s), %s câmera(s) conhecida(s)",
   "command.create_rc.fpv.entry": "%s %s câmera %s: %s chunk(s), %s sublevel(s), %s entidade(s)",
   "block.create_rc.fpv_camera": "Câmera FPV",
+  "block.create_rc.new_fpv_camera": "Câmera FPV (prévia)",
   "message.create_rc.camera.linked": "Câmera associada à RCU %s",
   "message.create_rc.camera.unlinked": "Associação da câmera removida",
   "message.create_rc.camera.not_linked": "Esta câmera não está associada a uma RCU",

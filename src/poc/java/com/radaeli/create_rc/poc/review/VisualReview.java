@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.poc.review;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
@@ -10,6 +11,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomModelData;
@@ -40,14 +43,19 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+import com.radaeli.create_rc.client.fpv.GogglesPoses;
+import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
+import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.rcu.RcuUpgradeService;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.registry.ModContent;
 
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.function.Consumer;
@@ -57,7 +65,7 @@ import java.util.function.Consumer;
  * walks a list of steps at fixed ticks with a fixed camera and light, writes PNGs and quits. Started by
  * blockbench/tools/compare_in_game.py, or by {@code gradlew runVisualReview -Ppiece=<id>}:
  * {@code <controller id>} and
- * {@code remote_control_unit} compare the original with its preview, {@code blocks} takes the bench of blocks.
+ * {@code remote_control_unit}, {@code fpv_camera} and {@code fpv_goggles} compare the original with its preview, {@code blocks} takes the bench of blocks.
  */
 @EventBusSubscriber(modid = "create_rc_poc", value = Dist.CLIENT)
 public final class VisualReview {
@@ -92,12 +100,16 @@ public final class VisualReview {
     }
 
     private static void shot(String name) {
+        shot(name, 3);
+    }
+
+    private static void shot(String name, int ticks) {
         client(() -> {
             Minecraft mc = Minecraft.getInstance();
             Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), x -> { });
             System.out.println("REVIEW SHOT " + name);
         });
-        pause(3);
+        pause(ticks);
     }
 
     private static void script() {
@@ -121,6 +133,12 @@ public final class VisualReview {
             antennas();
         } else if (PIECE.equals("rcu_selection")) {
             selection();
+        } else if (PIECE.equals("fpv_camera")) {
+            fpvCamera();
+        } else if (PIECE.equals("fpv_goggles_helmets")) {
+            helmets();
+        } else if (PIECE.equals("fpv_goggles")) {
+            goggles();
         } else if (PIECE.equals("rcu_gps")) {
             gps();
         } else {
@@ -455,6 +473,178 @@ public final class VisualReview {
         ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(l, raft, blocks, new BoundingBox3i(
                 raft.getX() - 1, raft.getY(), raft.getZ() - 1, raft.getX() + 1, raft.getY() + 1, raft.getZ() + 1));
         RigidBodyHandle.of(subLevel).addLinearAndAngularVelocity(new Vector3d(), new Vector3d(0, 1.6, 0));
+    }
+
+    /** The camera and its preview: both states from every side, the six directions, the outline and the FOV box. */
+    private static void fpvCamera() {
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        String[] ids = {"create_rc:fpv_camera", "create_rc:new_fpv_camera"};
+        String[] suffixes = {"-original", "-previa"};
+        String[] ways = {"north", "south", "east", "west", "up", "down"};
+        server(p -> {
+            spectate(p);
+            ServerLevel l = p.serverLevel();
+            put(l, 0, 0, state("simulated:laser_sensor", "facing=north"));
+            for (int k = 0; k < 2; k++) {
+                put(l, 2 + 2 * k, 0, state(ids[k], "facing=north"));
+                put(l, 12 + 4 * k, 0, state(ids[k], "facing=north"));
+                put(l, 14 + 4 * k, 0, state(ids[k], "facing=north", "observing=true"));
+            }
+            put(l, 6, 0, state("create:mechanical_pump", "facing=north"));
+            for (int i = 0; i < ways.length; i++) {
+                put(l, 2 * i, 8, state(ids[1], "facing=" + ways[i], "observing=true"));
+            }
+        });
+        pause(20);
+        view("contexto", 3.5, Y + 2, -3.4, 3.5, Y + .5, .5);
+        view("seis-direcoes", 5.5, Y + 3.4, 3.2, 5.5, Y + .4, 8.5);
+        view("seis-direcoes-costas", 5.5, Y + 3.4, 13.8, 5.5, Y + .4, 8.5);
+        for (int k = 0; k < 2; k++) {
+            int x = 12 + 4 * k;
+            view("perto" + suffixes[k], x - .5, Y + 1.7, -1.3, x + .5, Y + .5, .5);
+            view("transmitindo" + suffixes[k], x + 1.5, Y + 1.7, -1.3, x + 2.5, Y + .5, .5);
+            view("quatro-blocos" + suffixes[k], x + 1.5, Y + 1.62, -3.5, x + 1.5, Y + .5, .5);
+            view("quatro-blocos-costas" + suffixes[k], x + 1.5, Y + 1.62, 4.5, x + 1.5, Y + .5, .5);
+            view("lado" + suffixes[k], x + 4.0, Y + 1.8, -1.0, x + 2.5, Y + .5, .5);
+        }
+        client(() -> Minecraft.getInstance().options.hideGui = false);
+        server(p -> {
+            fly(p);
+            p.getInventory().setItem(p.getInventory().selected, item("create:wrench"));
+        });
+        for (int k = 0; k < 2; k++) {
+            int x = 12 + 4 * k;
+            view("contorno" + suffixes[k], x - .6, Y + 1.8, -1.2, x + .5, Y + .5, .4);
+            view("caixa-fov" + suffixes[k], x + .9, Y + 1.63, 2.6, x + .5, Y + .5, 1);
+        }
+    }
+
+    /**
+     * The goggles on the player's head, original and preview, seen from an invisible armour stand. The poses are played
+     * on this client alone, without a session.
+     */
+    private static void goggles() {
+        watchPlayer();
+        for (boolean preview : new boolean[]{false, true}) {
+            String suffix = preview ? "-previa" : "-original";
+            server(p -> {
+                ItemStack stack = preview ? preview("fpv_goggles") : item("create_rc:fpv_goggles");
+                stack.set(ModContent.RCU_BINDING.get(), new RcuBinding(new UUID(1, 2)));
+                p.setItemSlot(EquipmentSlot.HEAD, stack);
+            });
+            pause(10);
+            from("repouso" + suffix, 7.5, 1.7, -1.3);
+            from("repouso-34" + suffix, 8.7, 1.9, -.9);
+            from("repouso-lado" + suffix, 9.3, 1.7, .5);
+            from("repouso-costas" + suffix, 8.6, 2.1, 2.0);
+            from("repouso-quatro-blocos" + suffix, 8.5, 1.62, -3.4);
+            eye(8.7, 1.9, -.9);
+            pause(8);
+            play(GogglesMotion.LOWER);
+            pause(30);
+            shot("sessao-34" + suffix);
+            from("sessao" + suffix, 7.5, 1.7, -1.3);
+            from("sessao-quatro-blocos" + suffix, 8.5, 1.62, -3.4);
+            server(p -> p.serverLevel().setDayTime(18000));
+            from("sessao-noite" + suffix, 7.5, 1.7, -1.3);
+            server(p -> p.serverLevel().setDayTime(5000));
+            play(GogglesMotion.RAISE);
+            pause(25);
+        }
+        server(p -> p.setItemSlot(EquipmentSlot.HEAD, preview("fpv_goggles")));
+        pause(10);
+        from("sem-vinculo", 8.7, 1.9, -.9);
+        // The local player's own screen comes down with the goggles, so the motion is seen on another player.
+        server(p -> look(p, 7.5, Y + 1.62, 6.5, 7.5, Y + 1.62, 9));
+        client(() -> {
+            RemotePlayer other = new RemotePlayer(Minecraft.getInstance().level, new GameProfile(new UUID(3, 4), "review"));
+            other.setId(-77);
+            other.moveTo(7.5, Y, .5, 180, 0);
+            other.setYHeadRot(180);
+            other.setYBodyRot(180);
+            other.setOldPosAndRot();
+            other.setItemSlot(EquipmentSlot.HEAD, preview("fpv_goggles"));
+            Minecraft.getInstance().level.addEntity(other);
+        });
+        pause(15);
+        client(() -> GogglesPoses.apply(new UUID(3, 4), GogglesMotion.LOWER));
+        pause(7);
+        for (int i = 0; i < 8; i++) {
+            shot("descendo-" + i, 1);
+        }
+        client(() -> Minecraft.getInstance().setCameraEntity(Minecraft.getInstance().player));
+    }
+
+    /** The goggles in the slot this mod adds to Curios, over each of Minecraft's helmets, at rest and over the eyes. */
+    private static void helmets() {
+        watchPlayer();
+        String[] all = {"leather", "chainmail", "iron", "golden", "diamond", "netherite", "turtle"};
+        for (boolean preview : new boolean[]{false, true}) {
+            String suffix = preview ? "-previa" : "-original";
+            server(p -> p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4),
+                    "curios replace fpv_goggles 0 @s with create_rc:fpv_goggles[create_rc:rcu_binding=[I;0,1,0,2]"
+                            + (preview ? ",custom_model_data=1]" : "]")));
+            for (String helmet : all) {
+                server(p -> p.setItemSlot(EquipmentSlot.HEAD, item("minecraft:" + helmet + "_helmet")));
+                play(GogglesMotion.SET_UP);
+                from(helmet + "-repouso" + suffix, 8.7, 1.9, -.9);
+                if (helmet.equals("iron") || helmet.equals("netherite")) {
+                    from(helmet + "-frente" + suffix, 7.5, 1.7, -1.3);
+                    from(helmet + "-lado" + suffix, 9.3, 1.7, .5);
+                }
+                play(GogglesMotion.SET_DOWN);
+                from(helmet + "-sessao" + suffix, 8.7, 1.9, -.9);
+                if (helmet.equals("iron") || helmet.equals("netherite")) {
+                    from(helmet + "-sessao-frente" + suffix, 7.5, 1.7, -1.3);
+                    from(helmet + "-sessao-costas" + suffix, 8.6, 2.1, 2.0);
+                }
+            }
+        }
+        client(() -> Minecraft.getInstance().setCameraEntity(Minecraft.getInstance().player));
+    }
+
+    /** Stands the player still and moves the view to an invisible armour stand. */
+    private static void watchPlayer() {
+        client(() -> {
+            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        });
+        server(p -> {
+            ServerLevel l = p.serverLevel();
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            look(p, 7.5, Y + 1.62, .5, 7.5, Y + 1.62, -9);
+            EYE = new ArmorStand(l, 7.5, Y, -2);
+            EYE.setInvisible(true);
+            EYE.setNoGravity(true);
+            l.addFreshEntity(EYE);
+        });
+        pause(20);
+        client(() -> Minecraft.getInstance().setCameraEntity(Minecraft.getInstance().level.getEntity(EYE.getId())));
+    }
+
+    private static ArmorStand EYE;
+
+    private static void play(GogglesMotion motion) {
+        client(() -> GogglesPoses.apply(Minecraft.getInstance().player.getUUID(), motion));
+    }
+
+    /** Moves the armour stand's eye to {@code height} above the floor, looking at the player's face. */
+    private static void eye(double x, double height, double z) {
+        server(p -> {
+            double dx = 7.5 - x;
+            double dy = 1.65 - height;
+            double dz = .3 - z;
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            EYE.moveTo(x, Y + height - EYE.getEyeHeight(), z, yaw, (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            EYE.setYHeadRot(yaw);
+        });
+    }
+
+    private static void from(String name, double x, double height, double z) {
+        eye(x, height, z);
+        pause(12);
+        shot(name);
     }
 
     private static void blocks() {

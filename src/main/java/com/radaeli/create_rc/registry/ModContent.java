@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.registry;
 
+import com.radaeli.create_rc.fpv.camera.CameraOutline;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.fpv.goggles.FpvGogglesItem;
@@ -95,10 +96,22 @@ public final class ModContent {
 
     public static final DeferredItem<BlockItem> FPV_CAMERA_ITEM = ITEMS.registerSimpleBlockItem(FPV_CAMERA);
 
+    /** The camera's remodel under review, like {@link #NEW_REMOTE_CONTROL_UNIT}: the same block, only by {@code /give}. */
+    public static final DeferredBlock<FpvCameraBlock> NEW_FPV_CAMERA = BLOCKS.register(
+            "new_fpv_camera",
+            () -> new FpvCameraBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(3.0F)
+                    .sound(SoundType.STONE)
+                    .noOcclusion(), CameraOutline.PREVIEW));
+
+    public static final DeferredItem<BlockItem> NEW_FPV_CAMERA_ITEM = ITEMS.registerSimpleBlockItem(NEW_FPV_CAMERA);
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FpvCameraBlockEntity>>
             FPV_CAMERA_ENTITY = BLOCK_ENTITY_TYPES.register(
             "fpv_camera",
-            () -> BlockEntityType.Builder.of(FpvCameraBlockEntity::new, FPV_CAMERA.get()).build(null));
+            () -> BlockEntityType.Builder.of(FpvCameraBlockEntity::new, FPV_CAMERA.get(), NEW_FPV_CAMERA.get())
+                    .build(null));
 
     public static final DeferredItem<FpvGogglesItem> FPV_GOGGLES =
             ITEMS.register("fpv_goggles", () -> new FpvGogglesItem(new Item.Properties().stacksTo(1)));

@@ -4,7 +4,6 @@ import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuRegistry;
-import com.radaeli.create_rc.registry.ModContent;
 import dev.ryanhcode.sable.Sable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -40,7 +39,7 @@ public final class CameraLinkHandler {
         }
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
-        if (!level.getBlockState(pos).is(ModContent.FPV_CAMERA.get())) {
+        if (!(level.getBlockState(pos).getBlock() instanceof FpvCameraBlock)) {
             return;
         }
         InteractionHand hand = event.getHand();

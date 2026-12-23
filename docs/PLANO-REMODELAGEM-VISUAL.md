@@ -29,7 +29,7 @@ Igual ao das horns:
 
 Peças de retextura pulam o estudo e começam na prévia.
 
-**Formato da prévia.** Blocos seguem a regra das horns: `create_rc:new_<id>`, só por `/give`. Controles e óculos usam o próprio item com `custom_model_data=1`, que troca só o desenho: `/give @s create_rc:basic_controller[custom_model_data=1]`. Um ID novo exigiria repetir vínculo, tags do Curios, receitas de upgrade e tipo de controle. O componente é do Minecraft, então um item de teste continua válido depois que a prévia sair do mod. Validado no T1. Os óculos ganham o mesmo caminho na fase 3.
+**Formato da prévia.** Blocos seguem a regra das horns: `create_rc:new_<id>`, só por `/give`. Controles e óculos usam o próprio item com `custom_model_data=1`, que troca só o desenho: `/give @s create_rc:basic_controller[custom_model_data=1]`. Um ID novo exigiria repetir vínculo, tags do Curios, receitas de upgrade e tipo de controle. O componente é do Minecraft, então um item de teste continua válido depois que a prévia sair do mod. Validado no T1 e nos óculos, `/give @s create_rc:fpv_goggles[custom_model_data=1]`.
 
 ## 3. Decisões
 
@@ -79,10 +79,18 @@ Antenas de cobre, latão, prato e éter, item incompleto, GPS e seleção que ac
 - [x] Prévia das antenas no jogo, com a mira da T3 e o giro da T4. Aguarda avaliação.
 - [x] Prévia do GPS no jogo, com o anel de rumo. Aguarda avaliação.
 - [x] Seleção do RCU que acompanha a antena e o GPS. Os dipolos saem dela com antena, também no original.
+- [ ] Item incompleto da antena de latão, junto com os ícones da fase 5.
 
 **Saída:** as quatro distinguíveis a quatro blocos em tons de cinza. Animações de instalação, LED e agulha conferidas.
 
 ### Fase 3 · FPV: câmera e óculos
+
+- [x] [Estudo da câmera](polimento/fpv_camera.md) em três opções. Escolhida a C, garfo de drone.
+- [x] [Estudo dos óculos](polimento/fpv_goggles.md) em três opções, com a pose de repouso. Escolhida a C, visor que desliza.
+- [x] Prévia da câmera no jogo, nas seis direções e nos dois estados. Aprovada.
+- [x] Prévia dos óculos no jogo, em repouso, abaixados e na descida. Aprovada.
+- [x] Óculos por cima dos capacetes do Minecraft, no slot do Curios.
+- [ ] Óculos em uma sessão real, em primeira pessoa.
 
 **Saída:** estado de transmissão legível de frente e de costas. Óculos conferidos na testa, abaixados e em primeira pessoa.
 
@@ -116,4 +124,4 @@ Todos de uma vez, a partir dos modelos finais: controles nos dois estados, ócul
 
 ## 6. Fora do escopo
 
-Telas e HUD, sons, receitas, ícone do mod e comportamento. O contorno de seleção entra. A colisão não muda.
+Telas e HUD, sons, receitas, ícone do mod e comportamento. O contorno de seleção entra. Na colisão, só mudou a do RCU: os dipolos recolhidos deixaram de contar.

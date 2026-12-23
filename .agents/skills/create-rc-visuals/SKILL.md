@@ -22,6 +22,7 @@ Leia antes: `docs/GUIA-VISUAL.md` (régua), `docs/PLANO-REMODELAGEM-VISUAL.md` (
 | Peça | Como aparece |
 | --- | --- |
 | Controle | `/give @s create_rc:<id>[custom_model_data=1]`. Inclua o nível em `TransmitterLook.hasPreview` e em `PREVIEWS` de `blockbench/transmitter-icons.mjs` |
+| Óculos | `/give @s create_rc:fpv_goggles[custom_model_data=1]`. `GogglesLook` escolhe os modelos `new_fpv_goggles_worn_*` e a pose. Exporte com `export_block.py <arquivo.bbmodel> --item` |
 | Bloco | `create_rc:new_<id>`, só por `/give`, sem receita e fora da aba criativa |
 
 Blocos são exportados com `python blockbench/tools/export_block.py <arquivo.bbmodel>`: o grupo `body` vira o bloco e cada estado, os outros grupos viram modelos do renderizador. Faces sempre encobertas podem ser omitidas. O bloco de prévia usa a mesma classe do original e entra no mesmo `BlockEntityType`; compare por classe, não por bloco.
@@ -31,7 +32,7 @@ Controles são exportados com `node blockbench/export-transmitter.mjs <arquivo.b
 ## Verificar
 
 1. Percentuais de cor contam só texels visíveis (`shares` em `rcu_study.py`). Medidas e pranchas offline: `python blockbench/tools/review_sheets.py`. `CREATE_JARS` aponta os jars do Create usados como referência.
-2. No jogo: `python blockbench/tools/compare_in_game.py <id>` para controles, `remote_control_unit`, `rcu_antennas`, `rcu_gps` e `rcu_selection`, `blocks` para a bancada. Abre uma janela por cerca de um minuto. O carregamento do Create falha às vezes com "unused register callbacks": repita.
+2. No jogo: `python blockbench/tools/compare_in_game.py <id>` para controles, `remote_control_unit`, `rcu_antennas`, `rcu_gps`, `rcu_selection`, `fpv_camera` e `fpv_goggles`, `blocks` para a bancada. Abre uma janela por cerca de um minuto. O carregamento do Create falha às vezes com "unused register callbacks": repita.
 3. `gradlew test`. `AssetsTest` cobra densidade, partes iguais, planos compartilhados e orçamento de cubos.
 4. Abra as imagens e olhe antes de concluir. Métrica boa não substitui a leitura a quatro blocos, na mão e em primeira pessoa.
 

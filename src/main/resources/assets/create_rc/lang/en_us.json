@@ -61,6 +61,7 @@
   "command.create_rc.fpv.totals": "FPV: %s session(s), %s streamed view(s), %s known camera(s)",
   "command.create_rc.fpv.entry": "%s %s camera %s: %s chunk(s), %s sublevel(s), %s entit(ies)",
   "block.create_rc.fpv_camera": "FPV Camera",
+  "block.create_rc.new_fpv_camera": "FPV Camera (preview)",
   "message.create_rc.camera.linked": "Camera linked to RCU %s",
   "message.create_rc.camera.unlinked": "Camera link removed",
   "message.create_rc.camera.not_linked": "This camera is not linked to an RCU",

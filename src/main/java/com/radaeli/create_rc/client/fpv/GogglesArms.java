@@ -2,6 +2,7 @@ package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.fpv.goggles.GogglesRig;
 import net.minecraft.client.Minecraft;
@@ -63,7 +64,8 @@ public final class GogglesArms {
         boolean right = GogglesPoses.reachingArm(player) == HumanoidArm.RIGHT;
         ModelPart arm = right ? model.rightArm : model.leftArm;
         ModelPart head = model.head;
-        float[] angles = GogglesRig.reachInThirdPerson(frame.hinge(), right,
+        float[] angles = GogglesRig.reachInThirdPerson(GogglesLook.of(FpvGoggles.wornVisibly(player)).fit(),
+                frame.hinge(), right,
                 new float[]{head.zRot, head.yRot, head.xRot}, new float[]{head.x, head.y, head.z},
                 new float[]{arm.x, arm.y, arm.z});
         blend(arm, angles, frame.reach());
