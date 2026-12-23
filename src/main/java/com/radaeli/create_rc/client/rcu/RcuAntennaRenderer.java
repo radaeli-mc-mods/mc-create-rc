@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.radaeli.create_rc.fpv.gps.GpsReadout;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.rcu.AntennaMotion;
+import com.radaeli.create_rc.rcu.CompassMotion;
 import com.radaeli.create_rc.rcu.DipoleMotion;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
@@ -48,7 +49,8 @@ import java.util.WeakHashMap;
  *
  * <p>The preview RCU wears the antennas of the visual remodel (blockbench/tools/antenna_preview.py), whose moving
  * parts follow {@link AntennaMotion}: the dish points at the nearest player, looked up once a second, and the aether
- * antenna's crystal floats inside a turning hoop.
+ * antenna's crystal floats inside a turning hoop. Its GPS is a ring around the socket, whose two marks swing to north
+ * and south ({@link CompassMotion}).
  *
  * <p>It also draws the RCU's two dipoles, which sink into the crown while an antenna is installed
  * ({@link DipoleMotion}), and the needle of the GPS compass, whose case is part of the block model: the needle points
@@ -89,9 +91,12 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         final AntennaMotion.Aim aim = new AntennaMotion.Aim();
         final AntennaMotion.Rotor hoop = new AntennaMotion.Rotor();
         boolean moved;
+        final CompassMotion compass = new CompassMotion();
+        boolean gps;
 
-        Fitting(int current, boolean retracted) {
+        Fitting(int current, boolean retracted, boolean gps) {
             this.current = current;
+            this.gps = gps;
             this.retracted = retracted;
         }
     }
@@ -121,6 +126,7 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         event.register(model("rcu_dipoles"));
         event.register(model("new_remote_control_unit_dipoles"));
         event.register(model("rcu_gps_needle"));
+        event.register(model("new_rcu_gps_needle"));
     }
 
     @Override
@@ -137,7 +143,7 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         boolean gps = state.getValue(RemoteControlUnitBlock.GPS);
         boolean retracted = DipoleMotion.retracted(tier);
         double now = unit.getLevel().getGameTime() + partialTick;
-        Fitting fitting = FITTINGS.computeIfAbsent(unit, key -> new Fitting(tier, retracted));
+        Fitting fitting = FITTINGS.computeIfAbsent(unit, key -> new Fitting(tier, retracted, gps));
         if (fitting.current != tier) {
             fitting.previous = fitting.current;
             fitting.current = tier;
@@ -153,8 +159,9 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         drawChange(poseStack, buffer, fitting.previous, tier, age, powered, now, light, parts);
         drawDipoles(poseStack, buffer, state, DipoleMotion.extension(retracted, (float) (now - fitting.retractedAt)), light);
         if (gps) {
-            drawNeedle(poseStack, buffer, (float) needle(unit, fitting, now, partialTick), light);
+            drawNeedle(poseStack, buffer, state, (float) needle(unit, fitting, now, partialTick, isPreview(state)), light);
         }
+        fitting.gps = gps;
     }
 
     /** Whether the RCU {@code state} is the visual remodel's preview, which has its own models. */
@@ -220,7 +227,8 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
      * The needle's turn this frame: towards world north as seen from the RCU, which on a sublevel means through the
      * sublevel's rotation, closing on it a little every frame.
      */
-    private static double needle(RemoteControlUnitBlockEntity unit, Fitting fitting, double now, float partialTick) {
+    private static double needle(RemoteControlUnitBlockEntity unit, Fitting fitting, double now, float partialTick,
+                                 boolean preview) {
         Vector3d north = new Vector3d(0, 0, -1);
         SubLevel subLevel = Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos());
         if (subLevel instanceof ClientSubLevel client && client.isFinalized()) {
@@ -228,6 +236,12 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         }
         // Turning the needle by -bearing about +Y lays it along the bearing of local north.
         double target = -GpsReadout.bearing(north.x, north.z);
+        if (preview) {
+            if (!fitting.gps) {
+                fitting.compass.fit(target, now);
+            }
+            return fitting.compass.follow(target, now);
+        }
         if (Double.isNaN(fitting.needle)) {
             fitting.needle = target;
         } else {
@@ -252,9 +266,18 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         poseStack.popPose();
     }
 
-    /** The GPS needle, turned {@code degrees} about the dial's centre (0 points north on the block). */
-    public static void drawNeedle(PoseStack poseStack, MultiBufferSource buffer, float degrees, int light) {
+    /**
+     * The GPS needle of the RCU {@code state}, turned {@code degrees} about the dial's centre (0 points north on the
+     * block). The preview's are the two marks of its ring, about the block's middle.
+     */
+    public static void drawNeedle(PoseStack poseStack, MultiBufferSource buffer, BlockState state, float degrees, int light) {
         poseStack.pushPose();
+        if (isPreview(state)) {
+            turn(poseStack, degrees, 0F);
+            render(poseStack, buffer.getBuffer(Sheets.cutoutBlockSheet()), "new_rcu_gps_needle", light, 1F, 1F, 1F);
+            poseStack.popPose();
+            return;
+        }
         poseStack.translate(DIAL[0] / 16F, DIAL[1] / 16F, DIAL[2] / 16F);
         poseStack.mulPose(Axis.YP.rotationDegrees(degrees));
         poseStack.translate(-DIAL[0] / 16F, -DIAL[1] / 16F, -DIAL[2] / 16F);

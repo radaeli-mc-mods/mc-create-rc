@@ -119,6 +119,8 @@ public final class VisualReview {
             rcu();
         } else if (PIECE.equals("rcu_antennas")) {
             antennas();
+        } else if (PIECE.equals("rcu_gps")) {
+            gps();
         } else {
             controller(PIECE);
         }
@@ -257,20 +259,7 @@ public final class VisualReview {
                     put(l, starts[k] + 2 * i, 0, state(ids[k]));
                 }
             }
-            // A raft with a dish on it, dropped turning onto a stone, so that it comes to rest turned and leaning.
-            BlockPos raft = new BlockPos(15, Y + 3, -7);
-            l.setBlock(new BlockPos(16, Y, -7), Blocks.STONE_SLAB.defaultBlockState(), 2);
-            Set<BlockPos> blocks = new HashSet<>();
-            BlockPos.betweenClosed(raft.offset(-1, 0, -1), raft.offset(1, 0, 1)).forEach(pos -> {
-                l.setBlock(pos, Blocks.OAK_PLANKS.defaultBlockState(), 2);
-                blocks.add(pos.immutable());
-            });
-            l.setBlock(raft.above(), state(ids[1]), Block.UPDATE_ALL);
-            blocks.add(raft.above());
-            install(l, raft.above(), "dish_antenna");
-            ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(l, raft, blocks, new BoundingBox3i(
-                    raft.getX() - 1, raft.getY(), raft.getZ() - 1, raft.getX() + 1, raft.getY() + 1, raft.getZ() + 1));
-            RigidBodyHandle.of(subLevel).addLinearAndAngularVelocity(new Vector3d(), new Vector3d(0, 1.6, 0));
+            raft(l, new BlockPos(15, Y + 3, -7), ids[1], "dish_antenna");
         });
         pause(10);
         server(p -> {
@@ -347,6 +336,98 @@ public final class VisualReview {
             server(ServerPlayer::closeContainer);
             pause(5);
         }
+    }
+
+    /**
+     * The preview's heading ring alone and under each antenna, beside the original's compass, from around and above;
+     * being fitted, piloted, and on a vehicle at an odd angle. The red mark is north, towards negative z.
+     */
+    private static void gps() {
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        String[] ids = {"create_rc:new_remote_control_unit", "create_rc:remote_control_unit"};
+        String[] antennas = {"copper_antenna", "brass_antenna", "dish_antenna", "aether_antenna"};
+        server(p -> {
+            fly(p);
+            look(p, 4.5, Y + 2, -4, 4.5, Y + 1, .5);
+            ServerLevel l = p.serverLevel();
+            for (int i = 0; i < 5; i++) {
+                put(l, 2 * i, 0, state(ids[0]));
+            }
+            put(l, 12, 0, state(ids[1]));
+            put(l, 14, 0, state(ids[1]));
+            raft(l, new BlockPos(15, Y + 3, -7), ids[0], "brass_antenna", "gps_module");
+        });
+        pause(10);
+        server(p -> {
+            ServerLevel l = p.serverLevel();
+            for (int a = 0; a < 4; a++) {
+                install(l, 2 + 2 * a, antennas[a]);
+                install(l, 2 + 2 * a, "gps_module");
+            }
+            install(l, 12, "gps_module");
+            install(l, 14, "brass_antenna");
+            install(l, 14, "gps_module");
+        });
+        server(p -> look(p, -.3, Y + 1.9, -1.0, .5, Y + .8, .5));
+        pause(30);
+        server(p -> install(p.serverLevel(), 0, "gps_module"));
+        pause(3);
+        for (int i = 0; i < 8; i++) {
+            shot("instalando-" + i);
+        }
+        pause(20);
+        view("sozinho-previa", 1.2, Y + 2.1, -.9, .5, Y + .8, .5);
+        view("sozinho-original", 13.2, Y + 2.1, -.9, 12.5, Y + .8, .5);
+        view("com-antena-previa", 5.2, Y + 2.1, -.9, 4.5, Y + .9, .5);
+        view("com-antena-original", 15.2, Y + 2.1, -.9, 14.5, Y + .9, .5);
+        view("do-sul", 4.0, Y + 2.1, 2.1, 4.5, Y + .9, .5);
+        view("do-leste", 6.1, Y + 2.1, .9, 4.5, Y + .9, .5);
+        view("de-cima", .5, Y + 3.2, .45, .5, Y + 1, .5);
+        view("fila", 4.5, Y + 2.6, -3.0, 4.5, Y + .9, .5);
+        view("quatro-blocos", 4.5, Y + 1.62, -3.5, 4.5, Y + .9, .5);
+        server(p -> look(p, 7.6, Y + 2.1, -1.4, 8.5, Y + 1.4, .5));
+        pause(15);
+        for (int i = 0; i < 5; i++) {
+            shot("cristal-" + i);
+            pause(15);
+        }
+        BlockPos piloted = new BlockPos(4, Y, 0);
+        client(() -> {
+            var level = Minecraft.getInstance().level;
+            level.setBlock(piloted, level.getBlockState(piloted).setValue(RemoteControlUnitBlock.POWERED, true), 3);
+        });
+        view("com-piloto", 5.2, Y + 2.1, -.9, 4.5, Y + .9, .5);
+        // Looking south, then straight down with north at the top: the red mark must be nearest, then on top.
+        view("veiculo", 15.5, Y + 3.6, -9.0, 15.5, Y + 2, -6.5);
+        view("veiculo-de-cima", 15.9, Y + 5.2, -6.4, 15.9, Y + 2, -6.45);
+        client(() -> Minecraft.getInstance().options.hideGui = false);
+        server(p -> {
+            look(p, 4.5, Y + 1.6, -1.6, 4.5, Y + 1, .5);
+            System.out.println("REVIEW MENU " + RcuUpgradeService.open(p,
+                    ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(piloted)).rcuId()));
+        });
+        pause(40);
+        shot("menu");
+    }
+
+    /**
+     * An RCU with {@code upgrades} on a raft, dropped turning onto a slab so that it comes to rest turned and leaning.
+     */
+    private static void raft(ServerLevel l, BlockPos raft, String rcu, String... upgrades) {
+        l.setBlock(new BlockPos(raft.getX() + 1, Y, raft.getZ()), Blocks.STONE_SLAB.defaultBlockState(), 2);
+        Set<BlockPos> blocks = new HashSet<>();
+        BlockPos.betweenClosed(raft.offset(-1, 0, -1), raft.offset(1, 0, 1)).forEach(pos -> {
+            l.setBlock(pos, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            blocks.add(pos.immutable());
+        });
+        l.setBlock(raft.above(), state(rcu), Block.UPDATE_ALL);
+        blocks.add(raft.above());
+        for (String upgrade : upgrades) {
+            install(l, raft.above(), upgrade);
+        }
+        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(l, raft, blocks, new BoundingBox3i(
+                raft.getX() - 1, raft.getY(), raft.getZ() - 1, raft.getX() + 1, raft.getY() + 1, raft.getZ() + 1));
+        RigidBodyHandle.of(subLevel).addLinearAndAngularVelocity(new Vector3d(), new Vector3d(0, 1.6, 0));
     }
 
     private static void blocks() {

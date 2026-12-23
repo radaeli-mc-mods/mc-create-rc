@@ -3,6 +3,7 @@
     python blockbench/tools/compare_in_game.py basic_controller   original x preview of a controller
     python blockbench/tools/compare_in_game.py remote_control_unit   the RCU and its preview block
     python blockbench/tools/compare_in_game.py rcu_antennas   the antennas, the dish aiming and the hoop turning
+    python blockbench/tools/compare_in_game.py rcu_gps        the heading ring, alone, under each antenna and on a vehicle
     python blockbench/tools/compare_in_game.py blocks             bench of blocks, no pairs
 
 Opens a game window for about a minute; it must stay open, though not in front. Shots and board go to runs/visual-review/jogo/<piece> (outside Git: they show

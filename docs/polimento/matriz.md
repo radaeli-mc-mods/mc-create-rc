@@ -10,7 +10,7 @@ Diagnóstico de 23/12/2026, no commit `ed1622d`. Os originais continuam sem muda
 | Brass Antenna e item incompleto | [Relatório](brass_antenna.md) | Remodelagem parcial | Parece uma espada | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
 | Dish Antenna | [Relatório](dish_antenna.md) | Retextura e redução | 43% de rosa | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
 | Aether Antenna | [Relatório](aether_antenna.md) | Remodelagem | 1% nas rampas comuns, 25 cubos | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
-| GPS Module | [Relatório](gps_module.md) | Refazer a peça montada | Fora da grade, seis faces coplanares | 2 | Posição escolhida: anel de rumo. Prévia depois das antenas |
+| GPS Module | [Relatório](gps_module.md) | Refazer a peça montada | Fora da grade, seis faces coplanares | 2 | Anel de rumo no jogo, aguarda avaliação |
 | FPV Camera | [Relatório](fpv_camera.md) | Remodelagem | Lente pequena, estado com 2 texels | 3 | Diagnóstico |
 | FPV Goggles e slot | [Relatório](fpv_goggles.md) | Remodelagem | Lê como orelhas, 87% neutro | 3 | Diagnóstico |
 | RC Transmitter T2 | [Relatório](intermediate_controller.md) | Retextura | Latão sem brilho | 4 | Diagnóstico |

@@ -185,7 +185,8 @@ final class AssetsTest {
         assertEquals(12.0, bounds(full, "lid").get(4));
         assertEquals(readJson(ASSETS.resolve("blockstates/new_remote_control_unit.json")).toString(),
                 readJson(ASSETS.resolve("blockstates/remote_control_unit.json")).toString()
-                        .replace("block/remote_control_unit", "block/new_remote_control_unit"));
+                        .replace("block/remote_control_unit", "block/new_remote_control_unit")
+                        .replace("block/rcu_gps", "block/new_rcu_gps"));
     }
 
     /** The antennas under review fit the socket, the parts AntennaMotion moves and the GPS ring's place. */
@@ -214,6 +215,14 @@ final class AssetsTest {
                 }
             }
         }
+        // The renderer dims the LED and lets the crystal glow, and the game tints only faces that carry an index.
+        for (String part : List.of("t1", "t1_led", "t2_led", "t3_led", "t3_dish", "t4_led", "t4_hoop", "t4_crystal")) {
+            for (Object item : (List<Object>) asObject(readJson(ASSETS.resolve("models/block/new_rcu_antenna_" + part + ".json"))).get("elements")) {
+                for (Object face : asObject(asObject(item).get("faces")).values()) {
+                    assertEquals(part.endsWith("_led") || part.endsWith("_crystal"), asObject(face).containsKey("tintindex"), part);
+                }
+            }
+        }
         // Turning about the mast, the dish and the hoop stay inside the block, and the crystal inside the hoop.
         assertTrue(reach("t3_dish") <= 8.5);
         assertTrue(reach("t4_hoop") <= 8.0);
@@ -223,6 +232,30 @@ final class AssetsTest {
         assertEquals(5.0, bounds(hoop, "hoop_west").get(3), "3 px from the mast");
         assertTrue(bounds(crystal, "spindle").get(1) - bounds(hoop, "hoop_bottom").get(4) >= 1.0, "room to float");
         assertTrue(bounds(hoop, "hoop_top").get(1) - bounds(crystal, "spindle").get(4) >= 1.0, "room to float");
+    }
+
+    /** The heading ring goes around the socket, between the dipoles and under the antennas, and its marks stay on it. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void gpsPreviewIsARingAroundTheSocket() throws IOException {
+        assertModel1to1("models/block/new_rcu_gps.json", 64);
+        assertUvOneToOne("models/block/new_rcu_gps_needle.json", 64);
+        List<Object> all = (List<Object>) asObject(readJson(ASSETS.resolve("models/block/new_rcu_gps_full.json"))).get("elements");
+        assertNoSharedPlanes(all);
+        for (Object item : all) {
+            Map<String, Object> cube = asObject(item);
+            for (int axis : new int[]{0, 2}) {
+                assertTrue(at(cube, "from", axis) >= 4 && at(cube, "to", axis) <= 12, "between the dipoles");
+            }
+            assertTrue(at(cube, "from", 1) >= 12 && at(cube, "to", 1) < 14, "on the lid, below the collar");
+        }
+        List<Double> north = bounds(all, "north");
+        List<Double> south = bounds(all, "south");
+        // Opposite each other about the block's middle, clear of the dome's corners, and on the ring at any angle.
+        assertEquals(16.0, north.get(2) + south.get(5), 1e-9);
+        assertEquals(north.get(0), south.get(0));
+        assertTrue(8 - north.get(5) > Math.hypot(2, 2));
+        assertTrue(Math.hypot(1, 8 - north.get(2)) < Math.hypot(3, 3), "inside the cut corners");
     }
 
     /** How far from the mast's axis the part's farthest corner is. */

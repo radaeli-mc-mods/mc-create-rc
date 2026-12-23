@@ -340,7 +340,7 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
                 LightTexture.FULL_BRIGHT);
         if (gps) {
             // The block turns under the needle, which keeps pointing the same way: a compass.
-            RcuAntennaRenderer.drawNeedle(pose, buffer, (float) -(ticks * 1.5 % 360.0), LightTexture.FULL_BRIGHT);
+            RcuAntennaRenderer.drawNeedle(pose, buffer, state, (float) -(ticks * 1.5 % 360.0), LightTexture.FULL_BRIGHT);
         }
         graphics.flush();
         pose.popPose();

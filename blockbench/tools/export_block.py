@@ -25,7 +25,8 @@ def main(source):
         out = dict(name=e['name'], **{'from': [tidy(v) for v in e['from']], 'to': [tidy(v) for v in e['to']]})
         turned = [(a, r) for a, r in zip('xyz', e.get('rotation') or (0, 0, 0)) if r]
         if turned: out['rotation'] = dict(angle=turned[0][1], axis=turned[0][0], origin=e['origin'])
-        out['faces'] = {f: dict(uv=[tidy(v * k) for v in d['uv']], texture='#0', **({'cullface': d['cullface']} if d.get('cullface') else {}))
+        out['faces'] = {f: dict(uv=[tidy(v * k) for v in d['uv']], texture='#0', **({'cullface': d['cullface']} if d.get('cullface') else {}),
+                             **({'tintindex': d['tint']} if d.get('tint', -1) >= 0 else {}))
                         for f, d in e['faces'].items() if d.get('texture') is not None}
         return out
 

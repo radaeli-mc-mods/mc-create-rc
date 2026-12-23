@@ -48,6 +48,7 @@ O quartzo rosa polido só entra como detalhe pequeno do controle T3, sobre latã
 - Rotação só em 22,5° ou 45°, em peça mecânica.
 - Omitir a face que encosta em outro cubo. Face escondida que aparece durante a animação fica.
 - Nenhuma face coplanar sobreposta, em nenhuma pose.
+- Peça que o renderizador escurece ou clareia, como um LED, precisa de `tintindex` nas faces. Sem ele o jogo ignora a cor.
 - Orçamento de referência: bloco até 15 cubos, antena até 12, controle T1 até 18, T2 até 30, T3 até 42 com o keypad. Passar do número exige justificativa no relatório.
 
 ## 5. Ícones
@@ -69,6 +70,7 @@ Mudou a geometria, muda junto:
 | Peça | Contrato |
 | --- | --- |
 | RCU | `RemoteControlUnitBlock.SHAPE`, `RcuAntennaRenderer.SOCKET` (8, 14, 8) e `DIAL` (12,5, 13,5, 12,5), `DipoleMotion` |
+| GPS (prévia) | Anel de 4 a 12 px em X e Z, de 12 a 13 px de altura; marcas giram em torno do centro do bloco, `CompassMotion` |
 | Antena de prato (prévia) | Prato modelado de frente para o norte e sem inclinação; `RcuAntennaRenderer.DISH_PIVOT`, `AntennaMotion` |
 | Antena de éter | Atual: `RcuAntennaRenderer.RING_HEIGHTS`. Prévia: `CRYSTAL_MIDDLE`, `AntennaMotion`, 1 px livre entre cristal e aro |
 | Câmera | Nada em Z < 0 (`CameraPose.LENS_OFFSET`), placa traseira plana em Z = 16 (caixa de valor do FOV), `NORTH_BOXES` |
