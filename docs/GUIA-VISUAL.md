@@ -69,7 +69,7 @@ Mudou a geometria, muda junto:
 
 | Peça | Contrato |
 | --- | --- |
-| RCU | `RemoteControlUnitBlock.SHAPE`, `RcuAntennaRenderer.SOCKET` (8, 14, 8) e `DIAL` (12,5, 13,5, 12,5), `DipoleMotion` |
+| RCU | `RcuOutline` (contorno e colisão, comparados com os modelos no `AssetsTest`), `RcuAntennaRenderer.SOCKET` (8, 14, 8) e `DIAL` (12,5, 13,5, 12,5), `DipoleMotion` |
 | GPS (prévia) | Anel de 4 a 12 px em X e Z, de 12 a 13 px de altura; marcas giram em torno do centro do bloco, `CompassMotion` |
 | Antena de prato (prévia) | Prato modelado de frente para o norte e sem inclinação; `RcuAntennaRenderer.DISH_PIVOT`, `AntennaMotion` |
 | Antena de éter | Atual: `RcuAntennaRenderer.RING_HEIGHTS`. Prévia: `CRYSTAL_MIDDLE`, `AntennaMotion`, 1 px livre entre cristal e aro |

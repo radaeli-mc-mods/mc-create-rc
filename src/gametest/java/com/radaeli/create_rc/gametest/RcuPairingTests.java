@@ -9,6 +9,7 @@ import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.rcu.UpgradeType;
 import com.radaeli.create_rc.registry.ModContent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -116,8 +118,17 @@ public final class RcuPairingTests {
                     RcuScene.rightClick(owner, pos, true);
                     check(RcuScene.unitId(level, pos).equals(RcuScene.heldBinding(owner)),
                             "the controller is not bound to the preview RCU");
+                    check(aimedAt(level, pos, 3, 15) && !aimedAt(level, pos, 8, 27), "without an antenna the dipoles stand");
                     RcuScene.unit(level, pos).upgrades().setItem(UpgradeType.ANTENNA.slot(),
                             new ItemStack(ModContent.COPPER_ANTENNA.get()));
+                    check(!aimedAt(level, pos, 3, 15), "the outline still has the sunk dipoles");
+                    check(aimedAt(level, pos, 8, 27), "the outline misses the antenna");
+                    check(level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y) == 14 / 16.0,
+                            "an antenna must not collide, nor must sunk dipoles");
+                    BlockState original = ModContent.REMOTE_CONTROL_UNIT.get().defaultBlockState();
+                    check(original.getShape(level, pos).max(Direction.Axis.Y) == 1.0, "the original's dipoles stand");
+                    check(original.setValue(RemoteControlUnitBlock.ANTENNA, 1).getShape(level, pos).max(Direction.Axis.Y) == 14 / 16.0,
+                            "the original's outline still has the sunk dipoles");
                     check(level.getBlockState(pos).getValue(RemoteControlUnitBlock.ANTENNA) == 1,
                             "the block state does not show the antenna");
                     var drops = Block.getDrops(level.getBlockState(pos), level, pos, level.getBlockEntity(pos));
@@ -127,6 +138,12 @@ public final class RcuPairingTests {
                 .thenExecute(() -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3))
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
+    }
+
+    /** Whether a look along z meets the block's outline {@code x}, {@code y} model pixels from its corner. */
+    private static boolean aimedAt(ServerLevel level, BlockPos pos, double x, double y) {
+        Vec3 from = Vec3.atLowerCornerOf(pos).add(x / 16, y / 16, -1);
+        return level.getBlockState(pos).getShape(level, pos).clip(from, from.add(0, 0, 3), pos) != null;
     }
 
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "pairing_private", timeoutTicks = 200)

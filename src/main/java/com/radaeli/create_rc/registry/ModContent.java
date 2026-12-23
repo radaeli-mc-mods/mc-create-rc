@@ -9,6 +9,7 @@ import com.radaeli.create_rc.range.AntennaItem;
 import com.radaeli.create_rc.range.AntennaTier;
 import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem;
+import com.radaeli.create_rc.rcu.RcuOutline;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
@@ -72,7 +73,7 @@ public final class ModContent {
                     .mapColor(MapColor.METAL)
                     .strength(2.5F)
                     .sound(SoundType.METAL)
-                    .noOcclusion(), RemoteControlUnitBlock.PREVIEW_SHAPE));
+                    .noOcclusion(), RcuOutline.PREVIEW));
 
     public static final DeferredItem<BlockItem> NEW_REMOTE_CONTROL_UNIT_ITEM =
             ITEMS.registerSimpleBlockItem(NEW_REMOTE_CONTROL_UNIT);

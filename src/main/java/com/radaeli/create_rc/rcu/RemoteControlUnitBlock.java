@@ -32,6 +32,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * The Remote Control Unit. It is passive: it has no ticker and no energy. Its identity is kept by
  * {@link RemoteControlUnitBlockEntity} and by the server index in {@link RcuRegistry}.
@@ -49,34 +51,21 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
     /** A GPS module is installed; kept like {@link #ANTENNA}. */
     public static final BooleanProperty GPS = BooleanProperty.create("gps");
 
-    private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(0, 0, 0, 16, 4, 16),
-            Block.box(1, 4, 1, 15, 7, 15),
-            Block.box(0, 7, 0, 16, 12, 16),
-            Block.box(6, 12, 6, 10, 14, 10),
-            Block.box(2, 12, 7, 4, 16, 9),
-            Block.box(12, 12, 7, 14, 16, 9)
-    );
-
-    /** The remodel under review (docs/polimento/remote_control_unit.md): cabinet, coil and lid. */
-    public static final VoxelShape PREVIEW_SHAPE = Shapes.or(
-            Block.box(0, 0, 0, 16, 7, 16),
-            Block.box(1, 7, 1, 15, 10, 15),
-            Block.box(0, 10, 0, 16, 12, 16),
-            Block.box(6, 12, 6, 10, 14, 10),
-            Block.box(2, 12, 7, 4, 16, 9),
-            Block.box(12, 12, 7, 14, 16, 9)
-    );
-
-    private final VoxelShape shape;
+    /** By antenna tier; the selection also by GPS, off then on. */
+    private final VoxelShape[] collision = new VoxelShape[RcuOutline.TIERS + 1];
+    private final VoxelShape[][] selection = new VoxelShape[RcuOutline.TIERS + 1][2];
 
     public RemoteControlUnitBlock(BlockBehaviour.Properties properties) {
-        this(properties, SHAPE);
+        this(properties, RcuOutline.ORIGINAL);
     }
 
-    public RemoteControlUnitBlock(BlockBehaviour.Properties properties, VoxelShape shape) {
+    public RemoteControlUnitBlock(BlockBehaviour.Properties properties, RcuOutline outline) {
         super(properties);
-        this.shape = shape;
+        for (int tier = 0; tier <= RcuOutline.TIERS; tier++) {
+            collision[tier] = shape(outline.collision(tier));
+            selection[tier][0] = shape(outline.selection(tier, false));
+            selection[tier][1] = shape(outline.selection(tier, true));
+        }
         registerDefaultState(stateDefinition.any().setValue(POWERED, false).setValue(ANTENNA, 0).setValue(GPS, false));
     }
 
@@ -87,7 +76,17 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return shape;
+        return selection[state.getValue(ANTENNA)][state.getValue(GPS) ? 1 : 0];
+    }
+
+    /** An antenna is outlined but does not stand in anyone's way, nor weigh on a vehicle's shape. */
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return collision[state.getValue(ANTENNA)];
+    }
+
+    private static VoxelShape shape(List<double[]> boxes) {
+        return boxes.stream().map(b -> Block.box(b[0], b[1], b[2], b[3], b[4], b[5])).reduce(Shapes.empty(), Shapes::or);
     }
 
     /** An upgrade in hand goes into its slot of the RCU; anything else opens the access screen as before. */

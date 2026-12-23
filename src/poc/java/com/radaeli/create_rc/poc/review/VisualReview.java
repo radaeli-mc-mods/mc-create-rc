@@ -119,6 +119,8 @@ public final class VisualReview {
             rcu();
         } else if (PIECE.equals("rcu_antennas")) {
             antennas();
+        } else if (PIECE.equals("rcu_selection")) {
+            selection();
         } else if (PIECE.equals("rcu_gps")) {
             gps();
         } else {
@@ -408,6 +410,31 @@ public final class VisualReview {
         });
         pause(40);
         shot("menu");
+    }
+
+    /** The outline: the preview with no antenna, with the GPS and with each antenna, then the original without and with one. */
+    private static void selection() {
+        String[] ids = {"create_rc:new_remote_control_unit", "create_rc:remote_control_unit"};
+        String[][] fitted = {{}, {"gps_module"}, {"copper_antenna"}, {"brass_antenna", "gps_module"}, {"dish_antenna"},
+                {"aether_antenna", "gps_module"}, {}, {"brass_antenna"}};
+        server(p -> {
+            fly(p);
+            for (int i = 0; i < fitted.length; i++) {
+                put(p.serverLevel(), 2 * i, 0, state(ids[i < 6 ? 0 : 1]));
+            }
+        });
+        pause(10);
+        server(p -> {
+            for (int i = 0; i < fitted.length; i++) {
+                for (String upgrade : fitted[i]) {
+                    install(p.serverLevel(), 2 * i, upgrade);
+                }
+            }
+        });
+        pause(30);
+        for (int i = 0; i < fitted.length; i++) {
+            view("contorno-" + i, 2 * i - .5, Y + 2.2, -1.5, 2 * i + .5, Y + .74, .4);
+        }
     }
 
     /**
