@@ -5,9 +5,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.radaeli.create_rc.fpv.gps.GpsReadout;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.rcu.AntennaMotion;
 import com.radaeli.create_rc.rcu.DipoleMotion;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.registry.ModContent;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -23,8 +25,10 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Vector3d;
@@ -41,6 +45,10 @@ import java.util.WeakHashMap;
  *
  * <p>The LED stays lit while the RCU is powered (someone pilots it). The aether antenna's three rings float around
  * the mast, turning and bobbing.
+ *
+ * <p>The preview RCU wears the antennas of the visual remodel (blockbench/tools/antenna_preview.py), whose moving
+ * parts follow {@link AntennaMotion}: the dish points at the nearest player, looked up once a second, and the aether
+ * antenna's crystal floats inside a turning hoop.
  *
  * <p>It also draws the RCU's two dipoles, which sink into the crown while an antenna is installed
  * ({@link DipoleMotion}), and the needle of the GPS compass, whose case is part of the block model: the needle points
@@ -62,6 +70,10 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
     /** Heights of the aether rings, in model pixels. */
     private static final float[] RING_HEIGHTS = {19.5F, 22.5F, 25.5F};
 
+    /** Where the preview's dish leans, at its middle, and the crystal's middle, in model pixels. */
+    private static final float DISH_PIVOT = 27F;
+    private static final float CRYSTAL_MIDDLE = 25.5F;
+
     private static final Map<RemoteControlUnitBlockEntity, Fitting> FITTINGS = new WeakHashMap<>();
 
     /** What this client last saw fitted on one RCU, and when it changed (game ticks). */
@@ -74,11 +86,18 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         /** Where the needle points, degrees as {@link Axis#YP} turns it; NaN until first drawn. */
         double needle = Double.NaN;
         double needleAt;
+        final AntennaMotion.Aim aim = new AntennaMotion.Aim();
+        final AntennaMotion.Rotor hoop = new AntennaMotion.Rotor();
+        boolean moved;
 
         Fitting(int current, boolean retracted) {
             this.current = current;
             this.retracted = retracted;
         }
+    }
+
+    /** Where the preview antennas' moving parts are this frame: the dish's turn and lean, and the hoop's turn. */
+    public record Parts(float yaw, float pitch, float hoop) {
     }
 
     public RcuAntennaRenderer(BlockEntityRendererProvider.Context context) {
@@ -92,9 +111,15 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         for (int tier = 1; tier <= 4; tier++) {
             event.register(model("rcu_antenna_t" + tier));
             event.register(model("rcu_antenna_t" + tier + "_led"));
+            event.register(model("new_rcu_antenna_t" + tier));
+            event.register(model("new_rcu_antenna_t" + tier + "_led"));
+        }
+        for (String part : new String[]{"t3_yoke", "t3_dish", "t4_hoop", "t4_crystal"}) {
+            event.register(model("new_rcu_antenna_" + part));
         }
         event.register(model("rcu_antenna_t4_ring"));
         event.register(model("rcu_dipoles"));
+        event.register(model("new_remote_control_unit_dipoles"));
         event.register(model("rcu_gps_needle"));
     }
 
@@ -124,11 +149,71 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         }
         float age = (float) (now - fitting.changedAt);
         boolean powered = state.hasProperty(RemoteControlUnitBlock.POWERED) && state.getValue(RemoteControlUnitBlock.POWERED);
-        drawChange(poseStack, buffer, fitting.previous, tier, age, powered, now, light);
-        drawDipoles(poseStack, buffer, DipoleMotion.extension(retracted, (float) (now - fitting.retractedAt)), light);
+        Parts parts = isPreview(state) ? parts(unit, fitting, tier, age, powered, now, partialTick) : null;
+        drawChange(poseStack, buffer, fitting.previous, tier, age, powered, now, light, parts);
+        drawDipoles(poseStack, buffer, state, DipoleMotion.extension(retracted, (float) (now - fitting.retractedAt)), light);
         if (gps) {
             drawNeedle(poseStack, buffer, (float) needle(unit, fitting, now, partialTick), light);
         }
+    }
+
+    /** Whether the RCU {@code state} is the visual remodel's preview, which has its own models. */
+    public static boolean isPreview(BlockState state) {
+        return state.is(ModContent.NEW_REMOTE_CONTROL_UNIT.get());
+    }
+
+    /** Moves the preview antenna's parts to {@code now}; a client that first sees it fitted finds them already there. */
+    private static Parts parts(RemoteControlUnitBlockEntity unit, Fitting fitting, int tier, float age, boolean powered,
+                               double now, float partialTick) {
+        float seated = seated(fitting.previous, age);
+        boolean first = !fitting.moved;
+        fitting.moved = true;
+        if (tier == 3 && seated >= 0F && fitting.aim.due(now, unit.getBlockPos().hashCode())) {
+            Vec3 player = nearestPlayer(unit, partialTick);
+            if (player != null) {
+                double away = Math.hypot(player.x, player.z);
+                // Right above or below there is no direction to turn to, only a way to lean.
+                double yaw = away < 0.3 ? fitting.aim.yaw(now) : AntennaMotion.yaw(player.x, player.z);
+                double pitch = AntennaMotion.pitch(player.y, away);
+                if (first) {
+                    fitting.aim.place(yaw, pitch);
+                } else {
+                    fitting.aim.turnTo(yaw, pitch, now);
+                }
+            }
+        }
+        double speed = tier == 4 ? AntennaMotion.hoopSpeed(seated, powered) : 0.0;
+        if (first) {
+            fitting.hoop.run(speed);
+        }
+        return new Parts((float) fitting.aim.yaw(now), (float) fitting.aim.pitch(now), (float) fitting.hoop.advance(now, speed));
+    }
+
+    /**
+     * From the dish to the eyes of the nearest player, in the RCU's own axes: on a sublevel, as seen through its
+     * position and rotation. Null when this client knows of no player here.
+     */
+    private static Vec3 nearestPlayer(RemoteControlUnitBlockEntity unit, float partialTick) {
+        Vec3 dish = Vec3.atLowerCornerOf(unit.getBlockPos()).add(0.5, DISH_PIVOT / 16.0, 0.5);
+        SubLevel subLevel = Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos());
+        ClientSubLevel riding = subLevel instanceof ClientSubLevel client && client.isFinalized() ? client : null;
+        Vec3 nearest = null;
+        for (Player player : unit.getLevel().players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            Vec3 eyes = player.getEyePosition(partialTick);
+            Vec3 way = (riding == null ? eyes : riding.renderPose(partialTick).transformPositionInverse(eyes)).subtract(dish);
+            if (nearest == null || way.lengthSqr() < nearest.lengthSqr()) {
+                nearest = way;
+            }
+        }
+        return nearest;
+    }
+
+    /** Ticks since the antenna clicked into its socket, {@code age} ticks after the change; negative before that. */
+    public static float seated(int previous, float age) {
+        return age - (previous > 0 ? REMOVE_TICKS : 0F) - INSERT_TICKS;
     }
 
     /**
@@ -154,14 +239,16 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         return fitting.needle;
     }
 
-    /** The two dipoles, {@code extension} of the way out of the crown (see {@link DipoleMotion}). */
-    public static void drawDipoles(PoseStack poseStack, MultiBufferSource buffer, float extension, int light) {
+    /** The two dipoles of the RCU {@code state}, {@code extension} of the way out of the crown (see {@link DipoleMotion}). */
+    public static void drawDipoles(PoseStack poseStack, MultiBufferSource buffer, BlockState state, float extension,
+                                   int light) {
         if (extension <= 0.01F) {
             return;
         }
         poseStack.pushPose();
         poseStack.translate(0F, -DipoleMotion.drop(extension) / 16F, 0F);
-        render(poseStack, buffer.getBuffer(Sheets.cutoutBlockSheet()), "rcu_dipoles", light, 1F, 1F, 1F);
+        render(poseStack, buffer.getBuffer(Sheets.cutoutBlockSheet()),
+                isPreview(state) ? "new_remote_control_unit_dipoles" : "rcu_dipoles", light, 1F, 1F, 1F);
         poseStack.popPose();
     }
 
@@ -178,15 +265,16 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
     /**
      * The antenna {@code tier} as it is {@code age} ticks after replacing {@code previous} (0 = none): the old one
      * lifting out, the new one dropping in, the LED blinking, then at rest with the LED showing {@code powered}.
-     * Also used by the upgrades screen's preview, in GUI space.
+     * Also used by the upgrades screen's preview, in GUI space. {@code parts} is null for the original RCU, which
+     * has other models.
      */
     public static void drawChange(PoseStack poseStack, MultiBufferSource buffer, int previous, int tier, float age,
-                                  boolean powered, double now, int light) {
+                                  boolean powered, double now, int light, Parts parts) {
         VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
         float delay = 0F;
         if (previous > 0 && age < REMOVE_TICKS) {
             float out = ease(age / REMOVE_TICKS);
-            draw(poseStack, consumer, previous, out * DROP_HEIGHT, 1F - out, false, now, light);
+            draw(poseStack, consumer, previous, out * DROP_HEIGHT, 1F - out, false, now, light, parts, AntennaMotion.CRYSTAL_GROW_TICKS);
         }
         if (previous > 0 && age < REMOVE_TICKS + INSERT_TICKS + BLINK_TICKS) {
             delay = REMOVE_TICKS;
@@ -202,12 +290,12 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         float scale = insert >= 1F ? 1F : 0.6F + 0.4F * ease(insert);
         float blink = age - delay - INSERT_TICKS;
         boolean led = blink >= 0F && blink < BLINK_TICKS ? (int) (blink / 3F) % 2 == 0 : powered;
-        draw(poseStack, consumer, tier, (1F - seated) * DROP_HEIGHT, scale, led, now, light);
+        draw(poseStack, consumer, tier, (1F - seated) * DROP_HEIGHT, scale, led, now, light, parts, seated(previous, age));
     }
 
     /** One antenna, {@code lift} pixels above its socket and scaled about it. */
     private static void draw(PoseStack poseStack, VertexConsumer consumer, int tier, float lift, float scale,
-                             boolean led, double now, int light) {
+                             boolean led, double now, int light, Parts parts, float seated) {
         if (scale <= 0.01F) {
             return;
         }
@@ -215,10 +303,13 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         poseStack.translate(SOCKET[0] / 16F, (SOCKET[1] + lift) / 16F, SOCKET[2] / 16F);
         poseStack.scale(scale, scale, scale);
         poseStack.translate(-SOCKET[0] / 16F, -SOCKET[1] / 16F, -SOCKET[2] / 16F);
-        render(poseStack, consumer, "rcu_antenna_t" + tier, light, 1F, 1F, 1F);
-        render(poseStack, consumer, "rcu_antenna_t" + tier + "_led", led ? LightTexture.FULL_BRIGHT : light,
+        String name = (parts == null ? "" : "new_") + "rcu_antenna_t" + tier;
+        render(poseStack, consumer, name, light, 1F, 1F, 1F);
+        render(poseStack, consumer, name + "_led", led ? LightTexture.FULL_BRIGHT : light,
                 led ? 1F : 0.35F, led ? 1F : 0.35F, led ? 1F : 0.35F);
-        if (tier == 4) {
+        if (parts != null) {
+            drawParts(poseStack, consumer, tier, parts, now, light, seated);
+        } else if (tier == 4) {
             for (int i = 0; i < RING_HEIGHTS.length; i++) {
                 double phase = now * (0.9 + i * 0.35) + i * 40.0;
                 float bob = (float) Math.sin((now + i * 13.0) * 0.12) * 0.6F;
@@ -231,6 +322,40 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
             }
         }
         poseStack.popPose();
+    }
+
+    /** The preview antennas' moving parts, all about the mast. */
+    private static void drawParts(PoseStack poseStack, VertexConsumer consumer, int tier, Parts parts, double now, int light,
+                                  float seated) {
+        if (tier == 3) {
+            turn(poseStack, parts.yaw(), 0F);
+            render(poseStack, consumer, "new_rcu_antenna_t3_yoke", light, 1F, 1F, 1F);
+            poseStack.translate(0.5F, DISH_PIVOT / 16F, 0.5F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(parts.pitch()));
+            poseStack.translate(-0.5F, -DISH_PIVOT / 16F, -0.5F);
+            render(poseStack, consumer, "new_rcu_antenna_t3_dish", light, 1F, 1F, 1F);
+        } else if (tier == 4) {
+            poseStack.pushPose();
+            turn(poseStack, parts.hoop(), 0F);
+            render(poseStack, consumer, "new_rcu_antenna_t4_hoop", light, 1F, 1F, 1F);
+            poseStack.popPose();
+            float size = AntennaMotion.crystalScale(seated);
+            if (size > 0.01F) {
+                turn(poseStack, AntennaMotion.crystalTurn(now), CRYSTAL_MIDDLE + AntennaMotion.crystalLift(now));
+                poseStack.translate(0.5F, 0F, 0.5F);
+                poseStack.scale(size, size, size);
+                poseStack.translate(-0.5F, -CRYSTAL_MIDDLE / 16F, -0.5F);
+                float glow = AntennaMotion.crystalGlow(now);
+                render(poseStack, consumer, "new_rcu_antenna_t4_crystal", LightTexture.FULL_BRIGHT, glow, glow, glow);
+            }
+        }
+    }
+
+    /** Moves up by {@code lift} model pixels and turns about the block's middle. */
+    private static void turn(PoseStack poseStack, float degrees, float lift) {
+        poseStack.translate(0.5F, lift / 16F, 0.5F);
+        poseStack.mulPose(Axis.YP.rotationDegrees(degrees));
+        poseStack.translate(-0.5F, 0F, -0.5F);
     }
 
     private static void render(PoseStack poseStack, VertexConsumer consumer, String name, int light, float r, float g,

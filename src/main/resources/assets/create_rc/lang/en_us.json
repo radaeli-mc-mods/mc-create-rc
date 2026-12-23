@@ -1,5 +1,6 @@
 {
   "block.create_rc.remote_control_unit": "Remote Control Unit",
+  "block.create_rc.new_remote_control_unit": "Remote Control Unit (preview)",
   "access.create_rc.mode.public": "Public",
   "access.create_rc.mode.private": "Private",
   "access.create_rc.mode.shared": "Shared",

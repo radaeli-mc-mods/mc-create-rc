@@ -62,10 +62,26 @@ public final class ModContent {
     public static final DeferredItem<BlockItem> REMOTE_CONTROL_UNIT_ITEM =
             ITEMS.registerSimpleBlockItem(REMOTE_CONTROL_UNIT);
 
+    /**
+     * The RCU's remodel under review beside the original (docs/PLANO-REMODELAGEM-VISUAL.md): the same block with other
+     * models and outline. Only by {@code /give}: no recipe, not in the creative tab.
+     */
+    public static final DeferredBlock<RemoteControlUnitBlock> NEW_REMOTE_CONTROL_UNIT = BLOCKS.register(
+            "new_remote_control_unit",
+            () -> new RemoteControlUnitBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.5F)
+                    .sound(SoundType.METAL)
+                    .noOcclusion(), RemoteControlUnitBlock.PREVIEW_SHAPE));
+
+    public static final DeferredItem<BlockItem> NEW_REMOTE_CONTROL_UNIT_ITEM =
+            ITEMS.registerSimpleBlockItem(NEW_REMOTE_CONTROL_UNIT);
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RemoteControlUnitBlockEntity>>
             REMOTE_CONTROL_UNIT_ENTITY = BLOCK_ENTITY_TYPES.register(
             "remote_control_unit",
-            () -> BlockEntityType.Builder.of(RemoteControlUnitBlockEntity::new, REMOTE_CONTROL_UNIT.get())
+            () -> BlockEntityType.Builder.of(RemoteControlUnitBlockEntity::new, REMOTE_CONTROL_UNIT.get(),
+                            NEW_REMOTE_CONTROL_UNIT.get())
                     .build(null));
 
     public static final DeferredBlock<FpvCameraBlock> FPV_CAMERA = BLOCKS.register(

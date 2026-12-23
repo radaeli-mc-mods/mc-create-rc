@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.radaeli.create_rc.permissions.RcuAccessPayloads;
 import com.radaeli.create_rc.range.AntennaItem;
+import com.radaeli.create_rc.rcu.AntennaMotion;
 import com.radaeli.create_rc.rcu.DipoleMotion;
 import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
@@ -26,6 +27,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -66,6 +68,7 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
 
     @Nullable
     private RcuAccessPayloads.Snapshot latest;
+    private final AntennaMotion.Rotor hoop = new AntennaMotion.Rotor();
     private int shownTier = -1;
     private int previousTier;
     private long changedAt;
@@ -300,14 +303,17 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         float age = (now - changedAt) / 50F;
         double ticks = now / 50.0;
 
-        BlockState state = ModContent.REMOTE_CONTROL_UNIT.get().defaultBlockState()
+        Block unit = minecraft.level != null && minecraft.level.getBlockState(menu.pos()).getBlock()
+                instanceof RemoteControlUnitBlock placed ? placed : ModContent.REMOTE_CONTROL_UNIT.get();
+        BlockState state = unit.defaultBlockState()
                 .setValue(RemoteControlUnitBlock.ANTENNA, 0)
                 .setValue(RemoteControlUnitBlock.GPS, gps);
         PoseStack pose = graphics.pose();
         graphics.enableScissor(leftPos + PREVIEW_X, topPos + PREVIEW_Y, leftPos + PREVIEW_X + PREVIEW_W,
                 topPos + PREVIEW_Y + PREVIEW_H);
         pose.pushPose();
-        float scale = 26F;
+        // Small enough for the whole antenna, two blocks up, to show.
+        float scale = RcuAntennaRenderer.isPreview(state) ? 18F : 26F;
         pose.translate(leftPos + PREVIEW_X + PREVIEW_W / 2F, topPos + PREVIEW_Y + PREVIEW_H - 12F, 150F);
         pose.scale(scale, -scale, scale);
         pose.mulPose(Axis.XP.rotationDegrees(22F));
@@ -317,13 +323,20 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         var buffer = graphics.bufferSource();
         minecraft.getBlockRenderer().renderSingleBlock(state, pose, buffer, LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
-        RcuAntennaRenderer.drawChange(pose, buffer, previousTier, shownTier, age, false, ticks, LightTexture.FULL_BRIGHT);
+        RcuAntennaRenderer.Parts parts = null;
+        if (RcuAntennaRenderer.isPreview(state)) {
+            // The block turns under the dish, which keeps facing whoever looks at the screen, a little to the side.
+            double speed = shownTier == 4 ? AntennaMotion.hoopSpeed(RcuAntennaRenderer.seated(previousTier, age), false) : 0.0;
+            parts = new RcuAntennaRenderer.Parts((float) (150.0 - ticks * 1.5 % 360.0), 0F,
+                    (float) hoop.advance(ticks, speed));
+        }
+        RcuAntennaRenderer.drawChange(pose, buffer, previousTier, shownTier, age, false, ticks, LightTexture.FULL_BRIGHT, parts);
         boolean retracted = DipoleMotion.retracted(tier);
         if (shownRetracted == null || shownRetracted != retracted) {
             retractedAt = shownRetracted == null ? Long.MIN_VALUE / 2 : now;
             shownRetracted = retracted;
         }
-        RcuAntennaRenderer.drawDipoles(pose, buffer, DipoleMotion.extension(retracted, (now - retractedAt) / 50F),
+        RcuAntennaRenderer.drawDipoles(pose, buffer, state, DipoleMotion.extension(retracted, (now - retractedAt) / 50F),
                 LightTexture.FULL_BRIGHT);
         if (gps) {
             // The block turns under the needle, which keeps pointing the same way: a compass.

@@ -58,8 +58,25 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
             Block.box(12, 12, 7, 14, 16, 9)
     );
 
+    /** The remodel under review (docs/polimento/remote_control_unit.md): cabinet, coil and lid. */
+    public static final VoxelShape PREVIEW_SHAPE = Shapes.or(
+            Block.box(0, 0, 0, 16, 7, 16),
+            Block.box(1, 7, 1, 15, 10, 15),
+            Block.box(0, 10, 0, 16, 12, 16),
+            Block.box(6, 12, 6, 10, 14, 10),
+            Block.box(2, 12, 7, 4, 16, 9),
+            Block.box(12, 12, 7, 14, 16, 9)
+    );
+
+    private final VoxelShape shape;
+
     public RemoteControlUnitBlock(BlockBehaviour.Properties properties) {
+        this(properties, SHAPE);
+    }
+
+    public RemoteControlUnitBlock(BlockBehaviour.Properties properties, VoxelShape shape) {
         super(properties);
+        this.shape = shape;
         registerDefaultState(stateDefinition.any().setValue(POWERED, false).setValue(ANTENNA, 0).setValue(GPS, false));
     }
 
@@ -70,7 +87,7 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return shape;
     }
 
     /** An upgrade in hand goes into its slot of the RCU; anything else opens the access screen as before. */

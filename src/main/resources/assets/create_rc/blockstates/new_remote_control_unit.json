@@ -1,0 +1,28 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "powered": "false"
+      },
+      "apply": {
+        "model": "create_rc:block/new_remote_control_unit"
+      }
+    },
+    {
+      "when": {
+        "powered": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/new_remote_control_unit_powered"
+      }
+    },
+    {
+      "when": {
+        "gps": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/rcu_gps"
+      }
+    }
+  ]
+}

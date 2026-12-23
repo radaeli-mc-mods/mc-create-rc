@@ -4,7 +4,10 @@ import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.rcu.UpgradeType;
+import com.radaeli.create_rc.registry.ModContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
@@ -18,6 +21,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -87,6 +93,38 @@ public final class RcuPairingTests {
                     check(Component.literal("bench").equals(owner.getMainHandItem().get(DataComponents.CUSTOM_NAME)),
                             "replacing the binding removed another component");
                 })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    /** The remodel under review is the same RCU with another look (docs/PLANO-REMODELAGEM-VISUAL.md). */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "pairing_preview_block", timeoutTicks = 200)
+    public static void thePreviewBlockIsAnRcuThatPairsTakesUpgradesAndDropsItself(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = new BlockPos(3220, 100, 3000);
+        RcuScene.force(level, pos, 1);
+        ServerPlayer owner = RcuScene.placer(level);
+        BlockState preview = ModContent.NEW_REMOTE_CONTROL_UNIT.get().defaultBlockState();
+        level.setBlock(pos, preview, 3);
+        ModContent.NEW_REMOTE_CONTROL_UNIT.get().setPlacedBy(level, pos, preview, owner, ItemStack.EMPTY);
+        RcuScene.hold(owner, RcuScene.controller(null));
+
+        helper.startSequence()
+                .thenWaitUntil(() -> check(RcuScene.unitId(level, pos) != null, "identity not assigned yet"))
+                .thenExecute(() -> {
+                    RcuScene.stand(owner, pos);
+                    RcuScene.rightClick(owner, pos, true);
+                    check(RcuScene.unitId(level, pos).equals(RcuScene.heldBinding(owner)),
+                            "the controller is not bound to the preview RCU");
+                    RcuScene.unit(level, pos).upgrades().setItem(UpgradeType.ANTENNA.slot(),
+                            new ItemStack(ModContent.COPPER_ANTENNA.get()));
+                    check(level.getBlockState(pos).getValue(RemoteControlUnitBlock.ANTENNA) == 1,
+                            "the block state does not show the antenna");
+                    var drops = Block.getDrops(level.getBlockState(pos), level, pos, level.getBlockEntity(pos));
+                    check(drops.size() == 1 && drops.getFirst().is(ModContent.NEW_REMOTE_CONTROL_UNIT_ITEM.get()),
+                            "the preview RCU must drop itself: " + drops);
+                })
+                .thenExecute(() -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3))
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
     }

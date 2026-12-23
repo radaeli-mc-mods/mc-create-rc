@@ -211,6 +211,10 @@ const json = value => JSON.stringify(value, null, 2) + '\n';
 
 const preview = process.argv[2];
 const sheet = [];
+// Tiers with a remodel under review (docs/PLANO-REMODELAGEM-VISUAL.md): custom_model_data=1 shows new_<id>, the same
+// value TransmitterLook reads. The icon stays the current one until the icons' own phase.
+const PREVIEWS = ['basic_controller'];
+
 for (const [id, draw] of Object.entries(DRAW)) {
   for (const bound of [false, true]) {
     const s = new Sprite();
@@ -230,6 +234,15 @@ for (const [id, draw] of Object.entries(DRAW)) {
       perspectives: { gui: { parent: `create_rc:item/${id}_icon${suffix}` } },
     };
     if (!bound) model.overrides = [{ predicate: { 'create_rc:bound': 1 }, model: `create_rc:item/${id}_bound` }];
+    if (PREVIEWS.includes(id)) {
+      // The last override that matches wins.
+      if (!bound) {
+        model.overrides.push({ predicate: { custom_model_data: 1 }, model: `create_rc:item/new_${id}` });
+        model.overrides.push({ predicate: { custom_model_data: 1, 'create_rc:bound': 1 }, model: `create_rc:item/new_${id}_bound` });
+      }
+      const { overrides, ...look } = model;
+      write(`models/item/new_${id}${suffix}.json`, json({ ...look, base: { parent: `create_rc:item/new_${id}/full` } }));
+    }
     write(`models/item/${id}${suffix}.json`, json(model));
     sheet.push(s.outlined());
   }

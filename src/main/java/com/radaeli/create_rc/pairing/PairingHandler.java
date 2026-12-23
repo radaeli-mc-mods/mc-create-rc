@@ -1,6 +1,6 @@
 package com.radaeli.create_rc.pairing;
 
-import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -33,7 +33,7 @@ public final class PairingHandler {
         }
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
-        if (!level.getBlockState(pos).is(ModContent.REMOTE_CONTROL_UNIT.get())) {
+        if (!(level.getBlockState(pos).getBlock() instanceof RemoteControlUnitBlock)) {
             return;
         }
         // Create's own handler would open the controller's menu for this click, the block would also react, and

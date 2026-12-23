@@ -184,6 +184,15 @@ neoForge {
             programArguments.addAll('--width', '1280', '--height', '720')
             systemProperty 'create_rc.poc.scenario', providers.gradleProperty('pocScenario').getOrElse('all')
         }
+        // In-game captures of the visual remodel (src/poc VisualReview). Opens a window, takes the shots and exits.
+        visualReview {
+            client()
+            gameDirectory = project.file('runs/visual-review/game')
+            sourceSet = sourceSets.poc
+            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_poc")]
+            programArguments.addAll('--width', '1280', '--height', '720')
+            systemProperty 'create_rc.review.piece', providers.gradleProperty('piece').getOrElse('blocks')
+        }
     }
 }
 
@@ -192,6 +201,11 @@ def cleanPocGameTestWorld = tasks.register('cleanPocGameTestWorld', Delete) {
     delete 'runs/poc-gametest/world'
 }
 tasks.matching { it.name == 'runPocGameTest' }.configureEach { dependsOn cleanPocGameTestWorld }
+
+def cleanVisualReviewWorld = tasks.register('cleanVisualReviewWorld', Delete) {
+    delete 'runs/visual-review/game/saves', 'runs/visual-review/game/screenshots'
+}
+tasks.matching { it.name == 'runVisualReview' }.configureEach { dependsOn cleanVisualReviewWorld }
 
 def cleanGameTestWorld = tasks.register('cleanGameTestWorld', Delete) {
     delete 'runs/gametest/world'
