@@ -166,6 +166,151 @@ final class AssetsTest {
                 asObject(readJson(data.resolve("create_rc/curios/entities/transmitter.json"))).get("slots"));
     }
 
+    /** The RCU's remodel under review fits the renderer, the selection and the original's states. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void rcuPreviewIsOneToOneAndKeepsTheContracts() throws IOException {
+        String id = "models/block/new_remote_control_unit";
+        for (String file : List.of("", "_powered", "_dipoles", "_full")) {
+            assertModel1to1(id + file + ".json", 64);
+        }
+        assertOnlySwapsTexture(id + ".json", id + "_powered.json");
+        List<Object> full = (List<Object>) asObject(readJson(ASSETS.resolve(id + "_full.json"))).get("elements");
+        assertTrue(full.size() <= 15, "cube budget (GUIA-VISUAL)");
+        assertNoSharedPlanes(full);
+        // The antennas' socket, the dipoles DipoleMotion sinks and the GPS all stand on a top at y 12.
+        assertEquals(List.of(6.0, 12.0, 6.0, 10.0, 14.0, 10.0), bounds(full, "dome"));
+        assertEquals(List.of(2.0, 12.0, 7.0, 4.0, 16.0, 9.0), bounds(full, "dipole_west"));
+        assertEquals(List.of(12.0, 12.0, 7.0, 14.0, 16.0, 9.0), bounds(full, "dipole_east"));
+        assertEquals(12.0, bounds(full, "lid").get(4));
+        assertEquals(readJson(ASSETS.resolve("blockstates/new_remote_control_unit.json")).toString(),
+                readJson(ASSETS.resolve("blockstates/remote_control_unit.json")).toString()
+                        .replace("block/remote_control_unit", "block/new_remote_control_unit"));
+    }
+
+    /** The antennas under review fit the socket, the parts AntennaMotion moves and the GPS ring's place. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void antennaPreviewsAreOneToOneAndKeepClearOfEachOther() throws IOException {
+        Map<Integer, List<String>> parts = Map.of(1, List.of(), 2, List.of(), 3, List.of("_yoke", "_dish"), 4, List.of("_hoop", "_crystal"));
+        for (int tier = 1; tier <= 4; tier++) {
+            String id = "models/block/new_rcu_antenna_t" + tier;
+            assertPngSize("textures/block/new_rcu_antenna_t" + tier + ".png", 64, 64);
+            for (String part : parts.get(tier)) {
+                assertUvOneToOne(id + part + ".json", 64);
+            }
+            for (String part : List.of("", "_led", "_full")) {
+                assertUvOneToOne(id + part + ".json", 64);
+            }
+            List<Object> full = (List<Object>) asObject(readJson(ASSETS.resolve(id + "_full.json"))).get("elements");
+            assertTrue(full.size() <= (tier == 3 ? 14 : 12), "cube budget (GUIA-VISUAL; the dish moves in three stages)");
+            assertNoSharedPlanes(full);
+            assertEquals(List.of(6.0, 14.0, 6.0, 10.0, 15.0, 10.0), bounds(full, "collar"));
+            for (Object item : full) {
+                // Nothing below the socket, where the GPS ring goes, and nothing thinner than a pixel.
+                assertTrue(at(asObject(item), "from", 1) >= 14.0);
+                for (int axis = 0; axis < 3; axis++) {
+                    assertTrue(at(asObject(item), "to", axis) - at(asObject(item), "from", axis) >= 1.0);
+                }
+            }
+        }
+        // Turning about the mast, the dish and the hoop stay inside the block, and the crystal inside the hoop.
+        assertTrue(reach("t3_dish") <= 8.5);
+        assertTrue(reach("t4_hoop") <= 8.0);
+        assertTrue(reach("t4_crystal") < 3.0);
+        List<Object> hoop = (List<Object>) asObject(readJson(ASSETS.resolve("models/block/new_rcu_antenna_t4_hoop.json"))).get("elements");
+        List<Object> crystal = (List<Object>) asObject(readJson(ASSETS.resolve("models/block/new_rcu_antenna_t4_crystal.json"))).get("elements");
+        assertEquals(5.0, bounds(hoop, "hoop_west").get(3), "3 px from the mast");
+        assertTrue(bounds(crystal, "spindle").get(1) - bounds(hoop, "hoop_bottom").get(4) >= 1.0, "room to float");
+        assertTrue(bounds(hoop, "hoop_top").get(1) - bounds(crystal, "spindle").get(4) >= 1.0, "room to float");
+    }
+
+    /** How far from the mast's axis the part's farthest corner is. */
+    @SuppressWarnings("unchecked")
+    private static double reach(String part) throws IOException {
+        return ((List<Object>) asObject(readJson(ASSETS.resolve("models/block/new_rcu_antenna_" + part + ".json"))).get("elements"))
+                .stream().map(AssetsTest::asObject).mapToDouble(e -> Math.hypot(
+                        Math.max(Math.abs(at(e, "from", 0) - 8), Math.abs(at(e, "to", 0) - 8)),
+                        Math.max(Math.abs(at(e, "from", 2) - 8), Math.abs(at(e, "to", 2) - 8)))).max().orElseThrow();
+    }
+
+    private static List<Double> bounds(List<Object> elements, String name) {
+        Map<String, Object> cube = elements.stream().map(AssetsTest::asObject).filter(e -> name.equals(e.get("name")))
+                .findFirst().orElseThrow();
+        return java.util.stream.Stream.of("from", "to")
+                .flatMap(corner -> java.util.stream.IntStream.range(0, 3).mapToObj(axis -> at(cube, corner, axis))).toList();
+    }
+
+    /** The remodels under review (docs/PLANO-REMODELAGEM-VISUAL.md) fit the renderer and the original item. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void transmitterPreviewsKeepThePartsAndShareNoPlane() throws IOException {
+        assertPngSize("textures/entity/new_transmitter_strap.png", 16, 16);
+        String id = TransmitterTier.BASIC.modelId();
+        String preview = "new_" + id;
+        assertPngSize("textures/item/" + preview + ".png", 64, 64);
+        assertPngSize("textures/item/" + preview + "_bound.png", 64, 64);
+        assertEquals(modelNames(id), modelNames(preview), "the renderer looks the same parts up in both");
+        for (String file : modelNames(preview)) {
+            assertUvOneToOne("models/item/" + preview + "/" + file, 64);
+            if (!file.endsWith("_bound.json") && !file.equals("full.json")) {
+                assertOnlySwapsTexture("models/item/" + preview + "/" + file,
+                        "models/item/" + preview + "/" + file.replace(".json", "_bound.json"));
+            }
+        }
+        List<Object> elements = (List<Object>) asObject(readJson(ASSETS.resolve("models/item/" + preview + "/full.json")))
+                .get("elements");
+        assertTrue(elements.size() <= 18, "cube budget (GUIA-VISUAL)");
+        assertNoSharedPlanes(elements);
+
+        List<Object> overrides = (List<Object>) asObject(readJson(ASSETS.resolve("models/item/" + id + ".json"))).get("overrides");
+        assertEquals(List.of("create_rc:item/" + id + "_bound", "create_rc:item/" + preview, "create_rc:item/" + preview + "_bound"),
+                overrides.stream().map(o -> asObject(o).get("model")).toList(), "the last match wins");
+        for (String suffix : List.of("", "_bound")) {
+            assertEquals("create_rc:item/" + preview + "/full", asObject(asObject(readJson(
+                    ASSETS.resolve("models/item/" + preview + suffix + ".json"))).get("base")).get("parent"));
+        }
+    }
+
+    private static java.util.Set<String> modelNames(String folder) throws IOException {
+        try (var files = java.nio.file.Files.list(ASSETS.resolve("models/item/" + folder))) {
+            return files.map(file -> file.getFileName().toString())
+                    .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+        }
+    }
+
+    /** No two cubes have faces looking the same way on the same plane over the same area: they would flicker. */
+    @SuppressWarnings("unchecked")
+    private static void assertNoSharedPlanes(List<Object> elements) {
+        for (int i = 0; i < elements.size(); i++) {
+            for (int j = i + 1; j < elements.size(); j++) {
+                Map<String, Object> a = asObject(elements.get(i));
+                Map<String, Object> b = asObject(elements.get(j));
+                if (a.containsKey("rotation") || b.containsKey("rotation")) {
+                    continue;
+                }
+                for (String side : List.of("from", "to")) {
+                    for (int axis = 0; axis < 3; axis++) {
+                        if (at(a, side, axis) != at(b, side, axis)) {
+                            continue;
+                        }
+                        boolean overlap = true;
+                        for (int k = 0; k < 3; k++) {
+                            overlap &= k == axis || Math.min(at(a, "to", k), at(b, "to", k))
+                                    - Math.max(at(a, "from", k), at(b, "from", k)) > 1e-6;
+                        }
+                        assertTrue(!overlap, a.get("name") + " and " + b.get("name") + " share a plane on axis " + axis);
+                    }
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static double at(Map<String, Object> element, String corner, int axis) {
+        return ((Number) ((List<Object>) element.get(corner)).get(axis)).doubleValue();
+    }
+
     /** Like {@link #assertModel1to1} for animated parts, whose cubes may sit on half texels or outside 0..16. */
     @SuppressWarnings("unchecked")
     private static void assertUvOneToOne(String modelRelPath, int atlas) throws IOException {
@@ -230,7 +375,9 @@ final class AssetsTest {
             int x1 = assertIntIn0to16(from.get(0)), y1 = assertIntIn0to16(from.get(1)), z1 = assertIntIn0to16(from.get(2));
             int x2 = assertIntIn0to16(to.get(0)), y2 = assertIntIn0to16(to.get(1)), z2 = assertIntIn0to16(to.get(2));
             Map<String, Object> faces = asObject(el.get("faces"));
-            assertEquals(6, faces.size(), "Every cube must define all 6 faces: " + el.get("name"));
+            // The remodels under review leave out faces another cube always covers (GUIA-VISUAL, section 4).
+            assertTrue(faces.size() == 6 || modelRelPath.contains("/new_") && !faces.isEmpty(),
+                    "Every cube must define all 6 faces: " + el.get("name"));
             for (Map.Entry<String, Object> fe : faces.entrySet()) {
                 String dir = fe.getKey();
                 List<Object> uv = (List<Object>) asObject(fe.getValue()).get("uv");

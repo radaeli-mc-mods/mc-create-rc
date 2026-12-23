@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
+import com.radaeli.create_rc.transmitter.Transmitters;
 import com.radaeli.create_rc.transmitter.bindings.AxisBinding;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
@@ -41,6 +42,7 @@ import com.radaeli.ruilib.ui.UiText;
 import com.radaeli.ruilib.ui.UiTheme;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -898,12 +900,26 @@ public final class TransmitterConfigScreen extends UiScreen {
             matrices.mulPose(Axis.XP.rotationDegrees(50F));
             matrices.mulPose(Axis.YP.rotationDegrees((float) Math.sin(Util.getMillis() / 1800.0) * 18F));
             Lighting.setupFor3DItems();
-            TransmitterRenderer.draw(matrices, graphics.bufferSource(), LightTexture.FULL_BRIGHT, tier, true,
+            TransmitterRenderer.draw(matrices, graphics.bufferSource(), LightTexture.FULL_BRIGHT, look(), true,
                     new TransmitterRig.Placement(0F, 0F, 0F, 0F, 0F, 0F), 1F, 1F, frame, sticks, pose);
             graphics.flush();
             matrices.popPose();
             Lighting.setupForFlatItems();
             graphics.disableScissor();
+        }
+
+        /** The look of the transmitter being configured: the one in hand, or else the worn one. */
+        private TransmitterLook look() {
+            var player = Minecraft.getInstance().player;
+            if (player != null) {
+                for (ItemStack stack : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem(), Transmitters.worn(player)}) {
+                    TransmitterLook look = TransmitterLook.of(stack);
+                    if (look != null && look.tier() == tier) {
+                        return look;
+                    }
+                }
+            }
+            return new TransmitterLook(tier, false);
         }
     }
 }

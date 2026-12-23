@@ -214,7 +214,8 @@ public final class TransmitterArms {
         int light = event.getPackedLight();
 
         TransmitterShape shape = tier.shape();
-        TransmitterRenderer.draw(poseStack, buffers, light, tier, TransmitterPoses.inUse(player.getUUID()), placement, 1F,
+        TransmitterLook look = TransmitterLook.of(Transmitters.worn(player));
+        TransmitterRenderer.draw(poseStack, buffers, light, look, TransmitterPoses.inUse(player.getUUID()), placement, 1F,
                 TransmitterRig.VIEW_SCALE * 16F, frame, sticks, TransmitterInputs.controls(player.getUUID(), true));
         if (frame.strapOn() > 0.5F && frame.carry() < 1F) {
             // From both hooks down and out of view, beside the transmitter rather than across its face.
@@ -224,7 +225,7 @@ public final class TransmitterArms {
                 TransmitterRenderer.strapEnd(strap, hook, TransmitterRig.side(TransmitterRig.VIEW_STRAP, right),
                         new float[]{0F, 0F, 1F}, GogglesRig.PIXEL);
             }
-            TransmitterRenderer.strap(poseStack, buffers, light, 1F / GogglesRig.PIXEL, strap);
+            TransmitterRenderer.strap(poseStack, buffers, light, 1F / GogglesRig.PIXEL, strap, look);
         }
 
         float aspect = (float) minecraft.getWindow().getWidth() / Math.max(1, minecraft.getWindow().getHeight());

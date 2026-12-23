@@ -74,12 +74,14 @@ public final class TransmitterLayer extends RenderLayer<AbstractClientPlayer, Pl
         // Body space (y down, x to the player's left) to rig space (y up, x to the right), in pixels.
         poseStack.mulPose(Axis.ZP.rotationDegrees(180F));
         poseStack.translate(0F, 0F, -out / 16F);
-        TransmitterRenderer.draw(poseStack, buffer, light, item.tier(), TransmitterPoses.inUse(id), placement, 1F / 16F,
+        TransmitterLook look = TransmitterLook.of(stack);
+        TransmitterRenderer.draw(poseStack, buffer, light, look, TransmitterPoses.inUse(id), placement, 1F / 16F,
                 TransmitterRig.SCALE, frame, TransmitterPoses.sticks(id),
                 TransmitterInputs.controls(id, player == net.minecraft.client.Minecraft.getInstance().player));
 
         poseStack.scale(1F / 16F, 1F / 16F, 1F / 16F);
-        TransmitterRenderer.strap(poseStack, buffer, light, 1F, strap(item.tier().shape(), frame, placement, model, id, out));
+        TransmitterRenderer.strap(poseStack, buffer, light, 1F, strap(item.tier().shape(), frame, placement, model, id, out),
+                look);
         poseStack.popPose();
     }
 
