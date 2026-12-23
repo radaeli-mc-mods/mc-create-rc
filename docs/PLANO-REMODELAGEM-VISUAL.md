@@ -78,7 +78,7 @@ Antenas de cobre, latão, prato e éter, item incompleto, GPS e seleção que ac
 - [x] [Estudo das quatro antenas](polimento/antenas_estudo.md) sobre o RCU novo. Escolhida a B, com paleta de ender na T3 e na T4.
 - [x] Prévia das antenas no jogo, com a mira da T3 e o giro da T4. Aguarda avaliação.
 - [x] Prévia do GPS no jogo, com o anel de rumo. Aguarda avaliação.
-- [ ] Seleção do RCU que acompanha a antena e o GPS.
+- [x] Seleção do RCU que acompanha a antena e o GPS. Os dipolos saem dela com antena, também no original.
 
 **Saída:** as quatro distinguíveis a quatro blocos em tons de cinza. Animações de instalação, LED e agulha conferidas.
 

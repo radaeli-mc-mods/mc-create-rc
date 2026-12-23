@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.assets;
 
+import com.radaeli.create_rc.rcu.RcuOutline;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import org.junit.jupiter.api.Test;
 
@@ -256,6 +257,38 @@ final class AssetsTest {
         assertEquals(north.get(0), south.get(0));
         assertTrue(8 - north.get(5) > Math.hypot(2, 2));
         assertTrue(Math.hypot(1, 8 - north.get(2)) < Math.hypot(3, 3), "inside the cut corners");
+    }
+
+    /** The outline is made of the models' own cubes: the body, the dipoles only without an antenna, and what stands still. */
+    @Test
+    void theOutlineFollowsTheModelsAndTheUpgrades() throws IOException {
+        java.util.Set<List<Double>> body = boxes("new_remote_control_unit");
+        java.util.Set<List<Double>> dipoles = boxes("new_remote_control_unit_dipoles");
+        assertEquals(union(boxes("remote_control_unit"), boxes("rcu_dipoles")), boxes(RcuOutline.ORIGINAL.selection(0, true)));
+        for (int tier = 1; tier <= 4; tier++) {
+            assertEquals(boxes("remote_control_unit"), boxes(RcuOutline.ORIGINAL.selection(tier, true)));
+            assertEquals(body, boxes(RcuOutline.PREVIEW.collision(tier)));
+            var antenna = boxes("new_rcu_antenna_t" + tier);
+            assertEquals(union(body, antenna), boxes(RcuOutline.PREVIEW.selection(tier, false)));
+            assertEquals(union(body, antenna, boxes("new_rcu_gps")), boxes(RcuOutline.PREVIEW.selection(tier, true)));
+        }
+        assertEquals(union(body, dipoles), boxes(RcuOutline.PREVIEW.collision(0)));
+        assertEquals(union(body, dipoles, boxes("new_rcu_gps")), boxes(RcuOutline.PREVIEW.selection(0, true)));
+    }
+
+    @SafeVarargs
+    private static java.util.Set<List<Double>> union(java.util.Set<List<Double>>... parts) {
+        return java.util.stream.Stream.of(parts).flatMap(java.util.Set::stream).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private static java.util.Set<List<Double>> boxes(List<double[]> boxes) {
+        return boxes.stream().map(b -> java.util.Arrays.stream(b).boxed().toList()).collect(java.util.stream.Collectors.toSet());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<List<Double>> boxes(String model) throws IOException {
+        List<Object> elements = (List<Object>) asObject(readJson(ASSETS.resolve("models/block/" + model + ".json"))).get("elements");
+        return elements.stream().map(e -> bounds(List.of(e), (String) asObject(e).get("name"))).collect(java.util.stream.Collectors.toSet());
     }
 
     /** How far from the mast's axis the part's farthest corner is. */

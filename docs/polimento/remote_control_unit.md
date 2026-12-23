@@ -94,5 +94,9 @@ As três resolvem os pontos 1, 3 e 4 do mesmo jeito: aresta no tom do andesito, 
 **Evidência.** A forma é fixa. Com antena instalada, os dipolos recolhidos continuam selecionáveis (32 px³ de vazio) e a antena fica fora da seleção: 40 px³ no T1 e 174 px³ no prato, medida que ignora a inclinação do prato.
 
 - [x] Seleção igual à malha nova sem melhorias.
-- [ ] Fase 2: derivar a seleção de `ANTENNA` e `GPS`. A colisão continua sendo a do corpo.
+- [x] Fase 2: seleção derivada de `ANTENNA` e `GPS`, em `rcu/RcuOutline`. A colisão é o corpo, mais os dipolos enquanto estão de pé.
 - **Aceite.** A mira pega a antena e atravessa o lugar vazio dos dipolos.
+
+Com antena, os dipolos saem do contorno e da colisão. Isso vale também para o RCU original, por ser comportamento e não visual. Antena e anel do GPS entram só no contorno da prévia.
+
+**Limites.** O prato, o aro, o cristal e as marcas ficam fora do contorno, porque se movem. O jogo só testa a mira no bloco que ela atravessa: a parte da antena acima do bloco aparece contornada, mas mirar só nela, de lado, não seleciona o RCU.
