@@ -7,17 +7,9 @@ import java.util.List;
  * Nothing stands in front of z 0, where the view is taken from. Pure; {@code AssetsTest} holds the outline against the
  * models.
  */
-public enum CameraOutline {
-    ORIGINAL(new int[][]{
-            {0, 0, 14, 16, 16, 16},  // rear_bulkhead (flat z=16 for FOV value box)
-            {2, 2, 5, 14, 14, 14},   // slate_body
-            {3, 3, 2, 13, 13, 5},    // copper_collar
-            {5, 5, 0, 11, 11, 2},    // lens_barrel (z >= 0; LENS_OFFSET is z = -1)
-            {4, 14, 7, 12, 16, 12},  // top_handle_rail
-            {14, 8, 9, 16, 15, 11}   // side_vtx_antenna
-    }, null),
-    /** The remodel under review (docs/polimento/fpv_camera.md): a head held by a fork. */
-    PREVIEW(new int[][]{
+public final class CameraOutline {
+    /** A head held by a fork (docs/polimento/fpv_camera.md). */
+    private static final int[][] SELECTION = {
             {0, 0, 14, 16, 16, 16},  // bulkhead
             {3, 3, 3, 13, 13, 11},   // body
             {1, 5, 4, 3, 11, 14},    // fork_west
@@ -31,23 +23,20 @@ public enum CameraOutline {
             {6, 13, 4, 10, 14, 6},   // tally
             {13, 11, 12, 15, 15, 14}, // dipole
             {13, 15, 12, 15, 16, 14} // dipole_tip
-    }, new int[][]{{0, 0, 14, 16, 16, 16}, {1, 3, 1, 15, 13, 14}});
+    };
+    /** A simpler body around it. */
+    private static final int[][] COLLISION = {{0, 0, 14, 16, 16, 16}, {1, 3, 1, 15, 13, 14}};
 
-    private final int[][] selection;
-    private final int[][] collision;
-
-    CameraOutline(int[][] selection, int[][] collision) {
-        this.selection = selection;
-        this.collision = collision == null ? selection : collision;
+    private CameraOutline() {
     }
 
     /** What is outlined and aimed at. */
-    public List<int[]> selection() {
-        return List.of(selection);
+    public static List<int[]> selection() {
+        return List.of(SELECTION);
     }
 
-    /** What stops an entity: the same as the outline, or a simpler body around it. */
-    public List<int[]> collision() {
-        return List.of(collision);
+    /** What stops an entity. */
+    public static List<int[]> collision() {
+        return List.of(COLLISION);
     }
 }

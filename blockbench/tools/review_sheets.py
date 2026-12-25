@@ -1,5 +1,6 @@
 """Writes the review sheets of docs/polimento/img and prints the metrics. Usage: python blockbench/tools/review_sheets.py [out_dir]"""
 import json, sys
+import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -8,8 +9,9 @@ import io
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'docs/polimento/img'
 B, I = 'create_rc:block/', 'create_rc:item/'
-UNIT, DIP = (B + 'remote_control_unit', (0, 0, 0)), (B + 'rcu_dipoles', (0, 0, 0))
-ant = lambda t: [UNIT, (B + f'rcu_antenna_t{t}', (0, 0, 0)), (B + f'rcu_antenna_t{t}_led', (0, 0, 0))] + ([(B + 'rcu_antenna_t4_ring', (0, h, 0)) for h in (19.5, 22.5, 25.5)] if t == 4 else [])
+UNIT, DIP = (B + 'remote_control_unit', (0, 0, 0)), (B + 'remote_control_unit_dipoles', (0, 0, 0))
+MOVING = {3: ('_yoke', '_dish'), 4: ('_hoop', '_crystal')}
+ant = lambda t: [UNIT] + [(B + f'rcu_antenna_t{t}{p}', (0, 0, 0)) for p in ('', '_led', *MOVING.get(t, ()))]
 
 
 def open_parts(i):
@@ -20,12 +22,11 @@ def open_parts(i):
 
 PIECES = {
     'remote_control_unit': [UNIT, DIP], 'remote_control_unit_powered': [(B + 'remote_control_unit_powered', (0, 0, 0)), DIP],
-    'new_remote_control_unit': [(B + 'new_remote_control_unit_full', (0, 0, 0))],
     'rcu_gps': [UNIT, DIP, (B + 'rcu_gps', (0, 0, 0)), (B + 'rcu_gps_needle', (0, 0, 0))],
-    **{n: ant(t) for t, n in enumerate(('copper_antenna', 'brass_antenna', 'dish_antenna', 'aether_antenna'), 1)},
+    **{n: ant(t) for t, n in enumerate(('copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna'), 1)},
     'fpv_camera': [(B + 'fpv_camera', (0, 0, 0))], 'fpv_camera_observing': [(B + 'fpv_camera_observing', (0, 0, 0))],
-    'fpv_goggles': [(I + 'fpv_goggles_worn_optic', (0, 0, 0)), (I + 'fpv_goggles_worn_strap', (0, 0, 0))],
-    **{i: [(I + i + '/full', (0, 0, 0))] for i in ('basic_controller', 'intermediate_controller', 'advanced_controller', 'new_basic_controller')},
+    'fpv_goggles': [(I + 'fpv_goggles_worn_optic', (0, 0, 0)), (I + 'fpv_goggles_worn_strap', (0, 0, 0)), (I + 'fpv_goggles_worn_lens', (0, 0, 0))],
+    **{i: [(I + i + '/full', (0, 0, 0))] for i in ('basic_controller', 'intermediate_controller', 'advanced_controller')},
     'advanced_controller_open': open_parts('advanced_controller'), 'intermediate_controller_open': open_parts('intermediate_controller'),
     'basic_controller_open': open_parts('basic_controller'),
 }
@@ -37,7 +38,18 @@ REFS = {'redstone_link': 'create:block/redstone_link/transmitter', 'content_obse
 FONT = ImageFont.load_default(16)
 
 
-def build(ps): return [{**q, 'el': (k, q['el'])} for k, (rid, o) in enumerate(ps) for q in quads(rid, o)]
+def lid(q, sunk=0):
+    """A face of the T3's lid, modelled closed, as the open case has it (TransmitterShape.Keypad: hinge and angle)."""
+    a = np.radians(-105); c, s = np.cos(a), np.sin(a); turn = np.array(((1, 0, 0), (0, c, -s), (0, s, c))); hinge = np.array((8, 5, 1))
+    return {**q, 'p': (np.asarray(q['p']) - (0, sunk, 0) - hinge) @ turn.T + hinge, 'n': np.asarray(q['n']) @ turn.T}
+
+
+# The lid's parts, and how far each is sunk with the case in use: the button stays pressed (TransmitterMotion.Casing).
+LID = {'keypad': 0, 'keypad_keys': 0, 'keypad_button': .95}
+
+
+def build(ps):
+    return [{**(lid(q, LID[rid.split('/')[-1]]) if rid.split('/')[-1] in LID else q), 'el': (k, q['el'])} for k, (rid, o) in enumerate(ps) for q in quads(rid, o)]
 
 
 def sheet(qs, cell=340):

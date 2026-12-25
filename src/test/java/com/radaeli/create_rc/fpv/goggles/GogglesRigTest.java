@@ -8,26 +8,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class GogglesRigTest {
     private static final float EPSILON = 1.0E-3F;
-    private static final GogglesRig.Fit HINGED = GogglesRig.Fit.HINGED;
-    private static final GogglesRig.Fit SLIDING = GogglesRig.Fit.SLIDING;
 
     @Test
-    void overTheEyesEveryFitIsTheModelledPose() {
-        for (GogglesRig.Fit fit : GogglesRig.Fit.values()) {
-            assertArrayEquals(new float[]{7F, 2F}, fit.place(1F, 7F, 2F), EPSILON);
-        }
+    void overTheEyesIsTheModelledPose() {
+        assertArrayEquals(new float[]{7F, 2F}, GogglesRig.place(1F, 7F, 2F), EPSILON);
     }
 
-    /** The preview's visor is y 6 to 10, z 2 to 4, its lenses y 7 to 9; the head ends at y 12, z 4 and its hat at z 3.5. */
+    /** The visor is y 6 to 10, z 2 to 4, its lenses y 7 to 9; the head ends at y 12, z 4 and its hat at z 3.5. */
     @Test
     void theSlidingVisorRestsOnTheForeheadLookingForward() {
-        float[] low = SLIDING.place(0F, 7F, 2F);
-        float[] high = SLIDING.place(0F, 9F, 2F);
+        float[] low = GogglesRig.place(0F, 7F, 2F);
+        float[] high = GogglesRig.place(0F, 9F, 2F);
         assertTrue(low[0] > 9F, "off the eyes, which end at y 8");
         assertTrue(high[0] - low[0] > 1.8F, "the lenses keep their height seen from the front");
         assertTrue(high[1] < 3.5F, "in front of the skin's second layer");
-        assertTrue(SLIDING.place(0F, 6F, 4F)[0] < 10F, "against the forehead, not above the head");
-        float[] grip = GogglesRig.gripInHead(SLIDING, 0F, true);
+        assertTrue(GogglesRig.place(0F, 6F, 4F)[0] < 10F, "against the forehead, not above the head");
+        float[] grip = GogglesRig.gripInHead(0F, true);
         assertTrue(grip[1] < -6F && grip[2] < -4F, "the hand finds it on the forehead");
     }
 
@@ -35,30 +31,30 @@ final class GogglesRigTest {
     void theSlidingVisorNeverEntersTheStrapsOnItsWay() {
         for (float hinge = -GogglesMotion.UNLATCH; hinge <= 1F; hinge += 0.01F) {
             for (float y = 6F; y <= 10F; y += 0.05F) {
-                float[] back = SLIDING.place(hinge, y, 4F);
+                float[] back = GogglesRig.place(hinge, y, 4F);
                 assertTrue(back[0] > 10F || back[1] <= 4F + EPSILON, "hinge " + hinge + ", y " + back[0] + ", z " + back[1]);
             }
-            float next = SLIDING.place(hinge + 0.01F, 8F, 2F)[0];
-            assertTrue(next < SLIDING.place(hinge, 8F, 2F)[0], "always on its way down");
+            float next = GogglesRig.place(hinge + 0.01F, 8F, 2F)[0];
+            assertTrue(next < GogglesRig.place(hinge, 8F, 2F)[0], "always on its way down");
         }
     }
 
     @Test
     void theGripIsInFrontOfTheEyesWhenDown() {
-        float[] grip = GogglesRig.gripInHead(HINGED, 1F, true);
+        float[] grip = GogglesRig.gripInHead(1F, true);
         assertTrue(grip[2] < -4F, "in front of the face");
         assertTrue(grip[1] < -2F && grip[1] > -6F, "at eye level");
         assertTrue(grip[0] < -4F, "outside the head, on the right");
-        assertTrue(GogglesRig.gripInHead(HINGED, 1F, false)[0] > 4F, "the left hand holds the left side");
+        assertTrue(GogglesRig.gripInHead(1F, false)[0] > 4F, "the left hand holds the left side");
     }
 
     @Test
     void atRestTheOpticIsOnTheForehead() {
-        float[] grip = GogglesRig.gripInHead(HINGED, 0F, true);
+        float[] grip = GogglesRig.gripInHead(0F, true);
         assertTrue(grip[1] < -6F, "above the eyes");
         assertTrue(grip[2] < -4F, "still in front of the head");
-        assertEquals(GogglesRig.REST_ANGLE_DEGREES, HINGED.angleDegrees(0F), EPSILON);
-        assertEquals(0F, HINGED.angleDegrees(1F), EPSILON);
+        assertEquals(GogglesRig.REST_ANGLE_DEGREES, GogglesRig.angleDegrees(0F), EPSILON);
+        assertEquals(0F, GogglesRig.angleDegrees(1F), EPSILON);
     }
 
     @Test
@@ -84,8 +80,8 @@ final class GogglesRigTest {
     @Test
     void thirdPersonReachFollowsTheHead() {
         float[] shoulder = {-5F, 2F, 0F};
-        float[] still = GogglesRig.reachInThirdPerson(HINGED, 1F, true, new float[]{0F, 0F, 0F}, new float[3], shoulder);
-        float[] lookingUp = GogglesRig.reachInThirdPerson(HINGED, 1F, true, new float[]{0F, 0F, -0.8F}, new float[3], shoulder);
+        float[] still = GogglesRig.reachInThirdPerson(1F, true, new float[]{0F, 0F, 0F}, new float[3], shoulder);
+        float[] lookingUp = GogglesRig.reachInThirdPerson(1F, true, new float[]{0F, 0F, -0.8F}, new float[3], shoulder);
         assertTrue(still[0] < -1.5F, "the arm is raised towards the face");
         assertTrue(lookingUp[0] < still[0], "looking up raises the arm further");
     }

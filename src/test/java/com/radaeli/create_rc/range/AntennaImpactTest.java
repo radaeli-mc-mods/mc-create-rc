@@ -46,7 +46,7 @@ class AntennaImpactTest {
     }
 
     @Test
-    void limitedAetherAntennaUsesItsBlocks() {
+    void limitedEnderAntennaUsesItsBlocks() {
         RangeSettings settings = new RangeSettings(512, 2048, 4096, false, 10000, 0.0, true);
         assertEquals(List.of("10000"), AntennaImpact.describe(4, settings, 256).get(0).args());
     }

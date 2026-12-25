@@ -1,5 +1,7 @@
 # Validação — Transmissor T3: modelo, duas antenas, keypad e animações
 
+> **Substituído em 23/12/2026.** O T3 virou uma maleta: o teclado fica dentro da tampa, que a mão direita levanta depois de apertar o botão de ligar. O desenho atual está em [DESIGN-CONTROLE](DESIGN-CONTROLE.md) e no [relatório visual](polimento/advanced_controller.md). O texto abaixo registra a primeira versão, com as abas laterais.
+
 **Estado:** implementado; falta conferir em jogo
 **Data:** 2026-12-10
 
@@ -29,7 +31,7 @@ Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`) e a generalização p
 - `TransmitterShape.ADVANCED`: duas `Telescopic` (`ant_left_`, `ant_right_`), duas `KeypadHalf` e as pegadas de segurar (`hold`) separadas das de uso (`grip`).
 - `TransmitterMotion`: linha do tempo de duas antenas e keypad (`T3_*`), escolhida pelo tier; sons `KEYPAD_OPEN` e `KEYPAD_CLOSED`.
 - `TransmitterRenderer`: gira cada metade do keypad em torno da dobradiça pelo `keypad` do quadro.
-- `blockbench/transmitter-t3/advanced_controller.bbmodel`, semeado do studio por `blockbench/transmitter-t3/seed-from-studio.mjs` (não rodar de novo depois de editar no Blockbench). Exportar com `node blockbench/export-transmitter.mjs blockbench/transmitter-t3/advanced_controller.bbmodel`. O exportador agora recolhe qualquer antena `ant_<lado>_section_*` e fecha `keypad_left` e `keypad_right` no modelo de inventário; T1 e T2 saem idênticos.
+- `blockbench/transmitter-t3/advanced_controller.bbmodel`, semeado do studio por `blockbench/transmitter-t3/seed-from-studio.mjs` (não rodar de novo depois de editar no Blockbench). Exportar com `node blockbench/export-transmitter.mjs blockbench/transmitter-t3/advanced_controller.bbmodel`. O exportador agora recolhe qualquer antena `ant_<lado>_section_*` e fecha `keypad_left` e `keypad_right` no modelo de inventário; T1 e T2 saem idênticos. **Desde 23/12/2026** o script de semente saiu do repositório: a fonte é o `.bbmodel`.
 
 ## Verificações automáticas
 

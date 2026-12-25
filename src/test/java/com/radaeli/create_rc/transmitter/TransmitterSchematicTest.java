@@ -80,12 +80,14 @@ class TransmitterSchematicTest {
         for (TransmitterTier tier : TransmitterTier.values()) {
             TransmitterSchematic model = TransmitterSchematic.of(tier);
             TransmitterSchematic chooser = TransmitterSchematic.chooser(tier);
-            float lift = tier == TransmitterTier.BASIC ? 0F : 1F;
+            float lift = tier == TransmitterTier.INTERMEDIATE ? 1F : 0F;
             assertEquals(model.zones().size(), chooser.zones().size());
             for (TransmitterSchematic.Zone zone : chooser.zones()) {
                 TransmitterSchematic.Rect before = model.zone(zone.slotRef()).orElseThrow().rect();
                 float moved = zone.kind() == TransmitterSchematic.Kind.STICK_ZONE ? lift : 0F;
-                assertEquals(before.z1() - moved, zone.rect().z1(), 1e-4, tier + " " + zone.slotRef());
+                boolean inLid = zone.kind() == TransmitterSchematic.Kind.KEYPAD_KEY;
+                assertEquals(before.z1() - moved + (inLid ? 12F : 0F), zone.rect().z1(), 1e-4, tier + " " + zone.slotRef());
+                assertEquals(before.x1() + (inLid ? 19F : 0F), zone.rect().x1(), 1e-4, tier + " " + zone.slotRef());
                 assertEquals(zone.slotRef(), chooser.slotAt(zone.rect().centerX(), zone.rect().centerZ()).orElse(null),
                         tier + ": centre of " + zone.slotRef());
             }
@@ -123,6 +125,18 @@ class TransmitterSchematicTest {
             }
             float[] cube = cubes.get(part.name());
             assertNotNull(cube, tier + ": no cube " + part.name());
+            if (part.kind() == TransmitterSchematic.Kind.KEYPAD_PLATE) {
+                // The lid, laid flat behind the body: turned about the hinge at z 1.
+                assertExtent(tier, part.name(), new float[]{cube[0], 0, 2 - cube[5], cube[3], 0, 2 - cube[2]}, part.rect());
+                continue;
+            }
+            if (part.kind() == TransmitterSchematic.Kind.MAST && tier == TransmitterTier.ADVANCED) {
+                // The ends of the open antennas, past the lid: as wide as modelled.
+                assertEquals(cube[0], part.rect().x1(), 1e-4, tier + " " + part.name() + " x1");
+                assertEquals(cube[3], part.rect().x2(), 1e-4, tier + " " + part.name() + " x2");
+                assertTrue(part.rect().z2() <= -11F, tier + " " + part.name() + " is past the lid");
+                continue;
+            }
             if (part.kind() == TransmitterSchematic.Kind.MAST) {
                 // A stowed section shows 1 unit of a section modelled out: same width, inside its length, behind the sleeve.
                 assertEquals(cube[0], part.rect().x1(), 1e-4, tier + " " + part.name() + " x1");
@@ -146,20 +160,13 @@ class TransmitterSchematicTest {
             assertNotNull(extent, tier + ": no cube " + cube);
             assertExtent(tier, cube, extent, zone.rect());
         }
-        // Every keypad key lies on a row of its half.
+        // Every keypad key is its cube, turned with the lid.
         for (TransmitterSchematic.Zone zone : schematic.zones()) {
-            if (zone.kind() != TransmitterSchematic.Kind.KEYPAD_KEY) {
-                continue;
+            if (zone.kind() == TransmitterSchematic.Kind.KEYPAD_KEY) {
+                float[] key = cubes.get("keypad_key_" + zone.slotRef().replaceAll("\\D", ""));
+                assertNotNull(key, tier + ": no cube for " + zone.slotRef());
+                assertExtent(tier, zone.slotRef(), new float[]{key[0], 0, 2 - key[5], key[3], 0, 2 - key[2]}, zone.rect());
             }
-            boolean onRow = false;
-            for (int row = 1; row <= 5; row++) {
-                for (String half : new String[]{"left", "right"}) {
-                    float[] cube = cubes.get("keypad_" + half + "_row_" + row);
-                    TransmitterSchematic.Rect key = zone.rect();
-                    onRow |= key.x1() >= cube[0] && key.x2() <= cube[3] && key.z1() >= cube[2] && key.z2() <= cube[5];
-                }
-            }
-            assertTrue(onRow, tier + ": " + zone.slotRef() + " is on no keypad row");
         }
     }
 

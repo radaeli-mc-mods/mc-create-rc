@@ -15,19 +15,6 @@
         "create_rc:bound": 1
       },
       "model": "create_rc:item/basic_controller_bound"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 1
-      },
-      "model": "create_rc:item/new_basic_controller"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 1,
-        "create_rc:bound": 1
-      },
-      "model": "create_rc:item/new_basic_controller_bound"
     }
   ]
 }

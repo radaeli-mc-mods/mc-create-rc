@@ -881,45 +881,29 @@ public final class TransmitterConfigScreen extends UiScreen {
                 public boolean keypad(int key) {
                     return ControlLayout.keypadId(key).equals(highlighted);
                 }
-
-                @Override
-                public int bars() {
-                    return 4;
-                }
             };
-            float keypad = tier.shape().hasKeypad() && tab == Tab.KEYPAD ? 1F : 0F;
-            TransmitterMotion.Frame frame = new TransmitterMotion.Frame(1F, 0F, 0F, 0F, 0F, 0F, keypad, 1F, 1F, 1F, 1F,
-                    0F, 0F, 0F, 0F, 0F, 1F, 0F);
-            float scale = keypad > 0F ? 30F : 46F;
+            // The T3 case is always open here: closed, it hides its controls.
+            boolean open = tier.shape().hasKeypad();
+            boolean keypadShown = open && tab == Tab.KEYPAD;
+            TransmitterMotion.Frame frame = new TransmitterMotion.Frame(1F, 0F, 0F, 0F, 0F, 0F, open ? 1F : 0F, 1F, 1F, 1F, 1F,
+                    0F, 0F, 0F, 0F, 0F, 1F, 0F, open ? TransmitterMotion.Casing.IN_USE : TransmitterMotion.Casing.SHUT);
+            float scale = keypadShown ? 41F : open ? 34F : 46F;
             GuiGraphics graphics = context.graphics();
             graphics.enableScissor(bounds().x(), bounds().y(), bounds().right(), bounds().bottom());
             PoseStack matrices = graphics.pose();
             matrices.pushPose();
-            matrices.translate(bounds().centerX(), bounds().centerY() + 6F, 150F);
+            // The lid stands above the point the model turns about: the drawing goes down to keep both in the frame.
+            matrices.translate(bounds().centerX(), bounds().centerY() + (keypadShown ? 13F : open ? 11F : 6F), 150F);
             matrices.scale(scale, -scale, scale);
-            matrices.mulPose(Axis.XP.rotationDegrees(50F));
+            matrices.mulPose(Axis.XP.rotationDegrees(keypadShown ? 22F : 50F));
             matrices.mulPose(Axis.YP.rotationDegrees((float) Math.sin(Util.getMillis() / 1800.0) * 18F));
             Lighting.setupFor3DItems();
-            TransmitterRenderer.draw(matrices, graphics.bufferSource(), LightTexture.FULL_BRIGHT, look(), true,
+            TransmitterRenderer.draw(matrices, graphics.bufferSource(), LightTexture.FULL_BRIGHT, tier, true, 0F,
                     new TransmitterRig.Placement(0F, 0F, 0F, 0F, 0F, 0F), 1F, 1F, frame, sticks, pose);
             graphics.flush();
             matrices.popPose();
             Lighting.setupForFlatItems();
             graphics.disableScissor();
-        }
-
-        /** The look of the transmitter being configured: the one in hand, or else the worn one. */
-        private TransmitterLook look() {
-            var player = Minecraft.getInstance().player;
-            if (player != null) {
-                for (ItemStack stack : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem(), Transmitters.worn(player)}) {
-                    TransmitterLook look = TransmitterLook.of(stack);
-                    if (look != null && look.tier() == tier) {
-                        return look;
-                    }
-                }
-            }
-            return new TransmitterLook(tier, false);
         }
     }
 }

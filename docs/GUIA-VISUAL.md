@@ -31,7 +31,7 @@ Este guia reúne o que já foi decidido em outros mods e adapta ao RC:
 | Redstone | Só estado | Apagado `#460000 #500101 #580101`, aceso `#970000 #AE0000 #CD0000 #FD0000` |
 | Creme | Teclas e mostradores | `#949188 #D4C2A4 #EEE4CE #F9F2DE` |
 
-O quartzo rosa polido só entra como detalhe pequeno do controle T3, sobre latão. Nas antenas, a cor especial é a do ender pearl, `#0B4D42 #105E51 #258474 #349988 #2CCDB1 #8CF4E2`: no cristal da antena de nível 4 e na ponta da antena de prato, sempre sobre latão.
+A cor especial do mod é a do ender pearl, sempre em peça pequena. O quartzo rosa não entra mais em peça nenhuma. Tons: `#0B4D42 #105E51 #258474 #349988 #2CCDB1 #8CF4E2`: na gema da tampa e nas pontas das antenas do controle T3, no cristal da Antena Ender e na ponta da antena de prato.
 
 ## 3. Pintura
 
@@ -44,12 +44,16 @@ O quartzo rosa polido só entra como detalhe pequeno do controle T3, sobre latã
 ## 4. Geometria
 
 - 1 texel = 1 unidade em todas as faces, inclusive nas antenas e no GPS.
+- Tecla e stick ficam direto na superfície, sem rebaixo escuro pintado em volta.
+- Superfície grande (tampa, laterais, fundo) não fica chapada: faixas largas do mesmo material, um tom mais claro na aresta de cima e à esquerda, um mais escuro embaixo e onde outra peça encosta. É sombra de contato, não textura aleatória. Aprendido na maleta do T3, em 23/12/2026.
+- Botões do mesmo material lado a lado se separam por uma fresta fina e escura e por um canto claro em cada um, senão viram um bloco só.
+- Peça de 1 a 3 px por lado leva um tom só por face. Degradê nesse tamanho vira ponto solto, e o jogo já sombreia cada face. Aprendido nos controles, em 23/12/2026.
 - Coordenadas inteiras. Meia unidade só para centrar peça móvel. Nada mais fino que 1 px em peça vista a distância.
 - Rotação só em 22,5° ou 45°, em peça mecânica.
 - Omitir a face que encosta em outro cubo. Face escondida que aparece durante a animação fica.
 - Nenhuma face coplanar sobreposta, em nenhuma pose.
 - Peça que o renderizador escurece ou clareia, como um LED, precisa de `tintindex` nas faces. Sem ele o jogo ignora a cor.
-- Orçamento de referência: bloco até 15 cubos, antena até 12, controle T1 até 18, T2 até 30, T3 até 42 com o keypad. Passar do número exige justificativa no relatório.
+- Orçamento de referência: bloco até 15 cubos, antena até 12, controle T1 até 18, T2 até 30. O T3 é uma maleta: até 56 no corpo e na tampa, mais as 40 teclas, que só são desenhadas com a tampa aberta. Passar do número exige justificativa no relatório.
 
 ## 5. Ícones
 
@@ -57,6 +61,7 @@ O quartzo rosa polido só entra como detalhe pequeno do controle T3, sobre latã
 - Contorno no tom escuro do material dominante.
 - O estado muda pelo menos 8 pixels, ou muda a silhueta.
 - O ícone e o modelo mostram as mesmas peças, nas mesmas posições.
+- Controle vinculado aparece com a antena estendida, e não só com a luz acesa.
 
 ## 6. Seleção e colisão
 
@@ -69,23 +74,23 @@ Mudou a geometria, muda junto:
 
 | Peça | Contrato |
 | --- | --- |
-| RCU | `RcuOutline` (contorno e colisão, comparados com os modelos no `AssetsTest`), `RcuAntennaRenderer.SOCKET` (8, 14, 8) e `DIAL` (12,5, 13,5, 12,5), `DipoleMotion` |
-| GPS (prévia) | Anel de 4 a 12 px em X e Z, de 12 a 13 px de altura; marcas giram em torno do centro do bloco, `CompassMotion` |
-| Antena de prato (prévia) | Prato modelado de frente para o norte e sem inclinação; `RcuAntennaRenderer.DISH_PIVOT`, `AntennaMotion` |
-| Antena de éter | Atual: `RcuAntennaRenderer.RING_HEIGHTS`. Prévia: `CRYSTAL_MIDDLE`, `AntennaMotion`, 1 px livre entre cristal e aro |
+| RCU | `RcuOutline` (contorno e colisão, comparados com os modelos no `AssetsTest`), `RcuAntennaRenderer.SOCKET` (8, 14, 8), `DipoleMotion` |
+| GPS | Anel de 4 a 12 px em X e Z, de 12 a 13 px de altura; marcas giram em torno do centro do bloco, `CompassMotion` |
+| Antena de prato | Prato modelado de frente para o norte e sem inclinação; `RcuAntennaRenderer.DISH_PIVOT`, `AntennaMotion` |
+| Antena de éter | `RcuAntennaRenderer.CRYSTAL_MIDDLE`, `AntennaMotion`, 1 px livre entre cristal e aro |
 | Câmera | Nada em Z < 0 (`CameraPose.LENS_OFFSET`), placa traseira plana em Z = 16 (caixa de valor do FOV), `CameraOutline` (comparado com os modelos no `AssetsTest`) |
 | Controles | `TransmitterShape` (pivôs, dobradiças, orelhas, mãos), `TransmitterRig`, `TransmitterSchematic`, nomes `btn_`, `stick_`, `trig_`, `ant_`, `keypad_` |
-| Óculos | `GogglesRig`, `GogglesArms`, partes `optic` e `strap`. Prévia: `GogglesRig.Fit.SLIDING` e a parte `lens`, desenhada com brilho total sobre os olhos |
-| Todos | `AssetsTest`, que hoje exige seis faces por cubo |
+| Óculos | `GogglesRig`, `GogglesArms`, partes `optic` e `strap`, e a parte `lens`, desenhada com brilho total sobre os olhos |
+| Todos | `AssetsTest`: densidade, planos compartilhados, orçamento de cubos e referências sem arquivo |
 
 ## 8. Fonte e licença
 
-- A fonte é o `.bbmodel`. O gerador só cria a primeira versão e nunca roda sobre uma fonte refinada à mão.
+- A fonte é o `.bbmodel`. Nos ícones, `blockbench/tools/icons.py`; na pintura comum dos controles, `controller_paint.py`, que repinta o `.bbmodel` e descarta retoques feitos à mão.
 - Assets do Create são All Rights Reserved. Não copiar textura, pixel ou modelo para o repositório. Pranchas com blocos do Create ficam em `runs/visual-review/`, fora do Git.
 
 ## 9. Checklist de entrega
 
-- [ ] Prévia `new_<id>` ao lado do original, no jogo, com a mesma luz e distância.
+- [ ] Vista no jogo, com `compare_in_game.py`, e aprovada antes de substituir a peça atual.
 - [ ] Legível a quatro blocos, no inventário e na mão.
 - [ ] Um reflexo por superfície e nenhum contorno preto contínuo.
 - [ ] Densidade 1:1, sem faces coplanares e dentro do orçamento.

@@ -1,20 +1,21 @@
 # Matriz de polimento visual
 
-Diagnóstico de 23/12/2026, no commit `ed1622d`. Os originais continuam sem mudança. O andamento está na última coluna. A régua é o [guia visual](../GUIA-VISUAL.md) e a ordem de trabalho está no [plano](../PLANO-REMODELAGEM-VISUAL.md).
+Diagnóstico de 23/12/2026, no commit `ed1622d`. Todas as peças foram promovidas em 23/12/2026: o veredito e o problema descrevem o desenho antigo. A régua é o [guia visual](../GUIA-VISUAL.md) e a ordem de trabalho está no [plano](../PLANO-REMODELAGEM-VISUAL.md).
 
 | Peça | Relatório | Veredito | Principal problema | Fase | Andamento |
 | --- | --- | --- | --- | --- | --- |
-| Remote Control Unit | [Relatório](remote_control_unit.md) | Remodelagem parcial | Contorno preto e nenhum tom quente | 1, piloto | Opção B no jogo, aguarda avaliação |
-| RC Transmitter T1 e base comum | [Relatório](basic_controller.md) | Retextura e ajuste | Tampa ruidosa, contraste quase o dobro do Linked Controller | 1, piloto | Prévia no jogo, aguarda avaliação |
-| Copper Antenna | [Relatório](copper_antenna.md) | Ajuste | Peças de meio pixel | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
-| Brass Antenna e item incompleto | [Relatório](brass_antenna.md) | Remodelagem parcial | Parece uma espada | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
-| Dish Antenna | [Relatório](dish_antenna.md) | Retextura e redução | 43% de rosa | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
-| Aether Antenna | [Relatório](aether_antenna.md) | Remodelagem | 1% nas rampas comuns, 25 cubos | 2 | [Família B no jogo](antenas_estudo.md), aguarda avaliação |
-| GPS Module | [Relatório](gps_module.md) | Refazer a peça montada | Fora da grade, seis faces coplanares | 2 | Anel de rumo no jogo, aguarda avaliação |
-| FPV Camera | [Relatório](fpv_camera.md) | Remodelagem | Lente pequena, estado com 2 texels | 3 | Opção C no jogo, aprovada em 23/12/2026 |
-| FPV Goggles e slot | [Relatório](fpv_goggles.md) | Remodelagem | Lê como orelhas, 87% neutro | 3 | Opção C no jogo, aprovada em 23/12/2026 |
-| RC Transmitter T2 | [Relatório](intermediate_controller.md) | Retextura | Latão sem brilho | 4 | Diagnóstico |
-| RC Transmitter T3 | [Relatório](advanced_controller.md) | Remodelagem parcial | Teclado fechado vira dentes, 53 cubos | 4 | Diagnóstico |
+| Remote Control Unit | [Relatório](remote_control_unit.md) | Remodelagem parcial | Contorno preto e nenhum tom quente | 1, piloto | Opção B, promovida |
+| RC Transmitter T1 e base comum | [Relatório](basic_controller.md) | Retextura e ajuste | Tampa ruidosa, contraste quase o dobro do Linked Controller | 1, piloto | Promovido, com os ajustes pedidos |
+| Copper Antenna | [Relatório](copper_antenna.md) | Ajuste | Peças de meio pixel | 2 | [Família B](antenas_estudo.md), promovida |
+| Brass Antenna e item incompleto | [Relatório](brass_antenna.md) | Remodelagem parcial | Parece uma espada | 2 | [Família B](antenas_estudo.md), promovida |
+| Dish Antenna | [Relatório](dish_antenna.md) | Retextura e redução | 43% de rosa | 2 | [Família B](antenas_estudo.md), promovida |
+| Ender Antenna | [Relatório](ender_antenna.md) | Remodelagem | 1% nas rampas comuns, 25 cubos | 2 | [Família B](antenas_estudo.md), promovida |
+| GPS Module | [Relatório](gps_module.md) | Refazer a peça montada | Fora da grade, seis faces coplanares | 2 | Anel de rumo, promovido |
+| FPV Camera | [Relatório](fpv_camera.md) | Remodelagem | Lente pequena, estado com 2 texels | 3 | Opção C, promovida |
+| FPV Goggles e slot | [Relatório](fpv_goggles.md) | Remodelagem | Lê como orelhas, 87% neutro | 3 | Opção C, promovida |
+| RC Transmitter T2 | [Relatório](intermediate_controller.md) | Retextura | Latão sem brilho | 4 | Promovido, com os ajustes pedidos |
+| RC Transmitter T3 | [Relatório](advanced_controller.md) | Remodelagem parcial | Teclado fechado vira dentes, 53 cubos | 4 | Maleta, opção B da segunda rodada |
+| Ícones | [Relatório](icones.md) | Refazer, menos o do GPS | 64% a 73% de pixels escuros nos controles | 5 | Promovidos |
 
 ## Como o diagnóstico foi feito
 
@@ -24,6 +25,6 @@ Diagnóstico de 23/12/2026, no commit `ed1622d`. Os originais continuam sem muda
 
 ## O que falta verificar
 
-- Teclado do T3 aberto e RCU `powered` no jogo.
+- RCU `powered` no jogo.
 - Veículo montado, shaders, noite e visão de um segundo jogador.
 - Contorno de seleção desenhado no jogo. As medidas de seleção vêm da comparação entre a forma no código e a malha.

@@ -1,6 +1,6 @@
 # Plano de remodelagem visual
 
-**Aprovado em 23/12/2026, com as três recomendações da seção 3.** Leva blocos, itens e equipamentos do Create: RC ao padrão visual definido no Horns & Whistles. Régua no [guia visual](GUIA-VISUAL.md), diagnóstico por peça na [matriz](polimento/matriz.md).
+**Aprovado e aplicado em 23/12/2026: todas as peças foram promovidas e as prévias saíram do mod.** Falta o teste do usuário em jogo. Leva blocos, itens e equipamentos do Create: RC ao padrão visual definido no Horns & Whistles. Régua no [guia visual](GUIA-VISUAL.md), diagnóstico por peça na [matriz](polimento/matriz.md).
 
 ## 1. O que o diagnóstico mostrou
 
@@ -29,7 +29,7 @@ Igual ao das horns:
 
 Peças de retextura pulam o estudo e começam na prévia.
 
-**Formato da prévia.** Blocos seguem a regra das horns: `create_rc:new_<id>`, só por `/give`. Controles e óculos usam o próprio item com `custom_model_data=1`, que troca só o desenho: `/give @s create_rc:basic_controller[custom_model_data=1]`. Um ID novo exigiria repetir vínculo, tags do Curios, receitas de upgrade e tipo de controle. O componente é do Minecraft, então um item de teste continua válido depois que a prévia sair do mod. Validado no T1 e nos óculos, `/give @s create_rc:fpv_goggles[custom_model_data=1]`.
+**Formato da prévia.** Blocos: `create_rc:new_<id>`, só por `/give`. Controles, óculos e ícones: o próprio item com `custom_model_data=1`. Tudo isso saiu do mod na promoção de 23/12/2026; numa próxima remodelagem, a prévia volta só durante a avaliação.
 
 ## 3. Decisões
 
@@ -41,7 +41,7 @@ Aprovadas em 23/12/2026 conforme a coluna de recomendação, que já está refle
 | 2 | Antena de éter | Estrutura de latão e éter só no cristal | Manter toda em éter, com menos peças |
 | 3 | Madeira e couro | Usar no RCU, na câmera, nos controles e nas tiras | Ficar só com andesito e cobre, sem o preto |
 
-**Revisão, 23/12/2026:** nas antenas, a cor especial passou a ser a do ender pearl: no cristal da T4 e na ponta da T3. O quartzo rosa fica só no controle T3.
+**Revisão, 23/12/2026:** nas antenas, a cor especial passou a ser a do ender pearl: no cristal da T4 e na ponta da T3. Depois, também no controle T3, nas luvas das duas antenas. O quartzo rosa saiu de todas as prévias.
 
 A decisão 1 altera a marca de nível registrada em [DESIGN-CONTROLE](DESIGN-CONTROLE.md). A 3 muda a proposta B, “Andesite-Slate & Copper Telemetry”, aprovada antes para os blocos.
 
@@ -54,17 +54,17 @@ A decisão 1 altera a marca de nível registrada em [DESIGN-CONTROLE](DESIGN-CON
 - [x] Validar o formato de prévia para equipamento, no T1.
 - [x] Validar o formato de prévia para bloco, no RCU.
 - [x] Ampliar `AssetsTest` para as prévias de controle: densidade, faces coplanares, orçamento de cubos e partes iguais às do original.
-- [ ] Aplicar as mesmas regras às antenas e ao GPS e permitir omitir faces encobertas, junto com cada peça.
-- [x] Definir a fonte única por peça: o `new_<id>.bbmodel`. O script que cria a primeira versão recusa sobrescrever. Na promoção, a peça sai de `generate-assets.mjs` ou de `rcu-antennas.mjs`, que ainda reescrevem os originais.
+- [x] Aplicar as mesmas regras às antenas e ao GPS e permitir omitir faces encobertas, junto com cada peça.
+- [x] Definir a fonte única por peça: o `.bbmodel`, ou `blockbench/tools/icons.py` nos ícones. Os geradores antigos, que reescreviam as peças, saíram na promoção.
 - [x] Criar a skill `create-rc-visuals` em `.agents/skills/`, a partir da das horns.
 
 **Saída:** um comando gera a comparação entre original e prévia.
 
 ### Fase 1 · Pilotos: RCU e T1
 
-- [x] Prévia do T1 no jogo, primeira rodada. Aguarda avaliação.
+- [x] Prévia do T1 no jogo, primeira rodada.
 - [x] Estudo do RCU em três opções. Escolhida a B, gabinete de madeira.
-- [x] Prévia do RCU no jogo, primeira rodada. Aguarda avaliação.
+- [x] Prévia do RCU no jogo, primeira rodada.
 
 O RCU define a linguagem dos blocos e o T1 a dos equipamentos. O desenho único de dipolo nasce no RCU.
 
@@ -76,10 +76,10 @@ Antenas de cobre, latão, prato e éter, item incompleto, GPS e seleção que ac
 
 - [x] Posição do GPS: anel de rumo em volta do encaixe da antena ([estudo](polimento/gps_module.md)).
 - [x] [Estudo das quatro antenas](polimento/antenas_estudo.md) sobre o RCU novo. Escolhida a B, com paleta de ender na T3 e na T4.
-- [x] Prévia das antenas no jogo, com a mira da T3 e o giro da T4. Aguarda avaliação.
-- [x] Prévia do GPS no jogo, com o anel de rumo. Aguarda avaliação.
+- [x] Prévia das antenas no jogo, com a mira da T3 e o giro da T4.
+- [x] Prévia do GPS no jogo, com o anel de rumo.
 - [x] Seleção do RCU que acompanha a antena e o GPS. Os dipolos saem dela com antena, também no original.
-- [ ] Item incompleto da antena de latão, junto com os ícones da fase 5.
+- [x] Item incompleto da antena de latão, junto com os [ícones](polimento/icones.md) da fase 5.
 
 **Saída:** as quatro distinguíveis a quatro blocos em tons de cinza. Animações de instalação, LED e agulha conferidas.
 
@@ -98,19 +98,36 @@ Antenas de cobre, latão, prato e éter, item incompleto, GPS e seleção que ac
 
 Aplicam a base do T1. O T3 ainda passa pelo estudo do teclado.
 
+- [x] Prévia do T2 no jogo.
+- [x] [Estudo do teclado do T3](polimento/advanced_controller.md) em três opções. Escolhida a C, gavetas.
+- [x] Pintura comum com menos ruído nos três níveis.
+- [x] Prévia do T3 no jogo, com as gavetas.
+- [x] Ajustes que você pediu antes de seguir: tampa sem rebaixo e sem telinha nos três, 2 px de luz para a conexão, hastes do T3 em zinco.
+
 **Saída:** sticks, antenas, teclado e luz de cada tecla conferidos em primeira e terceira pessoa.
 
 ### Fase 5 · Ícones
 
 Todos de uma vez, a partir dos modelos finais: controles nos dois estados, óculos, antenas, item incompleto e slot do Curios. O ícone do GPS fica.
 
+- [x] [Ícones novos](polimento/icones.md) no jogo.
+- [x] Ícone do slot do Curios.
+
 **Saída:** folha única em 16 px sobre slot claro e escuro, em cores e em tons de cinza.
 
 ### Fase 6 · Promoção
 
-- [ ] Trocar os originais das peças que você liberar, mantendo IDs, mundos, vínculos e receitas.
-- [ ] Remover as prévias e atualizar `DESIGN-CONTROLE.md`, o esquema plano do HUD se alguma peça mudou de lugar, as imagens públicas e as notas de versão.
-- [ ] Rodar build, testes unitários e GameTests.
+- [x] Trocar os originais de todas as peças, mantendo IDs, vínculos e receitas.
+- [x] Remover as prévias, o código que escolhia entre elas e os geradores antigos. Blocos e itens `new_*` de mundos de teste carregam como os definitivos.
+- [x] Ajustar o esquema plano do HUD e da configuração: mastro do T1 e gavetas do T3.
+- [x] Rodar build, testes unitários e GameTests.
+- [x] Conferir todas as peças no jogo com as capturas.
+- [x] [T3 refeito como maleta](polimento/advanced_controller.md), opção B da nova rodada de propostas, com os 8 ajustes pedidos.
+- [x] [Botão de ligar no T3](polimento/advanced_controller.md#botão-de-ligar--23122026) e animações de abrir e fechar refeitas, de 3 s para 1,65 s e 1,25 s.
+- [x] Toque suave no botão, gema sem luz e pontas das antenas piscando a cada 2 s com luz emissiva, conferida à noite com Complementary e BSL.
+- [x] Antena etérea renomeada para Ender Antenna, com apelido para o id antigo.
+- [ ] Teste do usuário em jogo: luz apagando ao perder o sinal, sessão de FPV em primeira pessoa, noite, shaders e linha de montagem.
+- [ ] Imagens públicas e notas de versão.
 
 ## 5. Riscos
 

@@ -303,9 +303,7 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         float age = (now - changedAt) / 50F;
         double ticks = now / 50.0;
 
-        Block unit = minecraft.level != null && minecraft.level.getBlockState(menu.pos()).getBlock()
-                instanceof RemoteControlUnitBlock placed ? placed : ModContent.REMOTE_CONTROL_UNIT.get();
-        BlockState state = unit.defaultBlockState()
+        BlockState state = ModContent.REMOTE_CONTROL_UNIT.get().defaultBlockState()
                 .setValue(RemoteControlUnitBlock.ANTENNA, 0)
                 .setValue(RemoteControlUnitBlock.GPS, gps);
         PoseStack pose = graphics.pose();
@@ -313,7 +311,7 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
                 topPos + PREVIEW_Y + PREVIEW_H);
         pose.pushPose();
         // Small enough for the whole antenna, two blocks up, to show.
-        float scale = RcuAntennaRenderer.isPreview(state) ? 18F : 26F;
+        float scale = 18F;
         pose.translate(leftPos + PREVIEW_X + PREVIEW_W / 2F, topPos + PREVIEW_Y + PREVIEW_H - 12F, 150F);
         pose.scale(scale, -scale, scale);
         pose.mulPose(Axis.XP.rotationDegrees(22F));
@@ -323,24 +321,20 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         var buffer = graphics.bufferSource();
         minecraft.getBlockRenderer().renderSingleBlock(state, pose, buffer, LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
-        RcuAntennaRenderer.Parts parts = null;
-        if (RcuAntennaRenderer.isPreview(state)) {
-            // The block turns under the dish, which keeps facing whoever looks at the screen, a little to the side.
-            double speed = shownTier == 4 ? AntennaMotion.hoopSpeed(RcuAntennaRenderer.seated(previousTier, age), false) : 0.0;
-            parts = new RcuAntennaRenderer.Parts((float) (150.0 - ticks * 1.5 % 360.0), 0F,
-                    (float) hoop.advance(ticks, speed));
-        }
+        // The block turns under the dish, which keeps facing whoever looks at the screen, a little to the side.
+        double speed = shownTier == 4 ? AntennaMotion.hoopSpeed(RcuAntennaRenderer.seated(previousTier, age), false) : 0.0;
+        var parts = new RcuAntennaRenderer.Parts((float) (150.0 - ticks * 1.5 % 360.0), 0F, (float) hoop.advance(ticks, speed));
         RcuAntennaRenderer.drawChange(pose, buffer, previousTier, shownTier, age, false, ticks, LightTexture.FULL_BRIGHT, parts);
         boolean retracted = DipoleMotion.retracted(tier);
         if (shownRetracted == null || shownRetracted != retracted) {
             retractedAt = shownRetracted == null ? Long.MIN_VALUE / 2 : now;
             shownRetracted = retracted;
         }
-        RcuAntennaRenderer.drawDipoles(pose, buffer, state, DipoleMotion.extension(retracted, (now - retractedAt) / 50F),
+        RcuAntennaRenderer.drawDipoles(pose, buffer, DipoleMotion.extension(retracted, (now - retractedAt) / 50F),
                 LightTexture.FULL_BRIGHT);
         if (gps) {
-            // The block turns under the needle, which keeps pointing the same way: a compass.
-            RcuAntennaRenderer.drawNeedle(pose, buffer, state, (float) -(ticks * 1.5 % 360.0), LightTexture.FULL_BRIGHT);
+            // The block turns under the marks, which keep pointing the same way: a compass.
+            RcuAntennaRenderer.drawNeedle(pose, buffer, (float) -(ticks * 1.5 % 360.0), LightTexture.FULL_BRIGHT);
         }
         graphics.flush();
         pose.popPose();

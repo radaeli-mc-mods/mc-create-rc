@@ -33,13 +33,13 @@ As três usam madeira com moldura de andesito, o dipolo novo do RCU e a mesma lu
 | A favor | | A mais simples | Lê como câmera de longe | É a cara de uma câmera de drone |
 | Contra | | Perto demais do Laser Sensor | O aro toma boa parte da frente | Pouco tom quente, a de contorno mais complexo |
 
-**Escolhida em 23/12/2026: C.** A recomendação era a B: é a única em que a lente é a primeira leitura também na miniatura, que é o ponto 1 deste relatório. O contraste médio ficou entre 6,6 e 8,8, abaixo dos 14 a 15 das referências: a prévia precisa devolver um pouco de brilho ao cobre e desenho à placa. Medidas offline, com só os texels visíveis na linha dos quentes. Script: [`fpv_study.py`](../../blockbench/tools/fpv_study.py).
+**Escolhida em 23/12/2026: C.** A recomendação era a B: é a única em que a lente é a primeira leitura também na miniatura, que é o ponto 1 deste relatório. O contraste médio ficou entre 6,6 e 8,8, abaixo dos 14 a 15 das referências: a prévia precisa devolver um pouco de brilho ao cobre e desenho à placa. Medidas offline, com só os texels visíveis na linha dos quentes. Script: `fpv_study.py`, no histórico do Git (`53c61ee`).
 
 ## Primeira rodada da prévia · 23/12/2026
 
 ![Prévia](img/new_fpv_camera.png)
 
-`/give @s create_rc:new_fpv_camera`. O original não mudou. A prévia é uma câmera completa: vincula, transmite, troca com as teclas de câmera e aceita o FOV. Fonte: `blockbench/fpv-camera/new_fpv_camera.bbmodel`.
+**Promovida em 23/12/2026:** é a câmera do jogo. Fonte: `blockbench/fpv-camera/fpv_camera.bbmodel`.
 
 - **Desenho.** Cabeça de madeira presa por dois braços de andesito com pino de latão, bobina de cobre atrás, aro de cobre com vidro de 6 × 6 px e o dipolo encostado na placa. A placa ganhou um painel rebaixado e a madeira, uma emenda.
 - **Medidas.** 13 cubos, contraste médio 10,8, 26% de tons quentes e 5% de escuros, densidade 1:1, nenhuma face coplanar.

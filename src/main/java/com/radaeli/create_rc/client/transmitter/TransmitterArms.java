@@ -25,6 +25,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -130,7 +131,8 @@ public final class TransmitterArms {
         }
         ModelPart holdingArm = equipRight ? model.rightArm : model.leftArm;
         ModelPart strapArm = equipRight ? model.leftArm : model.rightArm;
-        poseArm(holdingArm, frame.hold(), root(placement, shape.sideGrip(equipRight), bodyRotation, bodyPivot));
+        poseArm(holdingArm, frame.hold(), root(placement, shape.carryGrip(equipRight, frame.carryHand()),
+                bodyRotation, bodyPivot));
         if (frame.strapHand() > MIN_REACH) {
             poseArm(strapArm, frame.strapHand(), TransmitterRig.rigToRoot(
                     TransmitterRig.strapPath(!equipRight, frame.strapPath()), bodyRotation, bodyPivot));
@@ -144,14 +146,16 @@ public final class TransmitterArms {
     static TransmitterRig.Placement placement(TransmitterTier tier, TransmitterMotion.Frame frame, HumanoidModel<?> model,
                                               boolean equipRight,
                                               float[] bodyRotation, float[] bodyPivot, float walkSwing) {
-        TransmitterRig.Placement inHand = TransmitterRig.HANG;
+        TransmitterShape shape = tier.shape();
+        TransmitterRig.Placement inHand = shape.hanging();
         if (frame.carry() > 0F) {
             ModelPart arm = equipRight ? model.rightArm : model.leftArm;
             float[] hand = TransmitterRig.heldHand(new float[]{arm.x, arm.y, arm.z}, equipRight);
-            inHand = TransmitterRig.inHand(tier.shape(), TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight);
+            inHand = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight);
         }
-        TransmitterRig.Placement hang = TransmitterRig.HANG.pitched(walkSwing);
-        return TransmitterRig.place(frame, hang, TransmitterRig.HOLD, TransmitterRig.carry(equipRight), inHand);
+        TransmitterRig.Placement hang = shape.hanging().pitched(walkSwing);
+        return TransmitterRig.place(frame, hang, shape.raised(frame.casing().near()), TransmitterRig.carry(equipRight), inHand)
+                .jolted(frame.casing().jolt(), TransmitterRig.SCALE);
     }
 
     private static float[] root(TransmitterRig.Placement placement, float[] model, float[] bodyRotation, float[] bodyPivot) {
@@ -175,16 +179,20 @@ public final class TransmitterArms {
 
     /* First person. */
 
-    /** Nods the camera while the own player bows to let the strap over the head. */
+    /**
+     * Nods the camera while the own player bows to let the strap over the head, and lets it feel the blows on the T3
+     * case, by a fraction of a degree.
+     */
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         TransmitterMotion.Frame frame = TransmitterPoses.ownFrame();
         Minecraft minecraft = Minecraft.getInstance();
-        if (frame == null || frame.bow() <= 0F || minecraft.player == null || !minecraft.options.getCameraType().isFirstPerson()
+        if (frame == null || frame.bow() <= 0F && frame.casing().jolt() == 0F || minecraft.player == null || !minecraft.options.getCameraType().isFirstPerson()
                 || FpvHud.replacesView()) {
             return;
         }
         float strapSide = TransmitterPoses.equipsWithRight(minecraft.player.getUUID()) ? -1F : 1F;
-        event.setPitch(event.getPitch() + TransmitterRig.VIEW_BOW_PITCH_DEGREES * frame.bow());
+        event.setPitch(event.getPitch() + TransmitterRig.VIEW_BOW_PITCH_DEGREES * frame.bow()
+                + TransmitterRig.VIEW_JOLT_DEGREES * frame.casing().jolt());
         // The head tilts away from the strap hand; tilting it to the left turns the view clockwise (negative roll).
         event.setRoll(event.getRoll() - TransmitterRig.VIEW_BOW_ROLL_DEGREES * frame.bow() * strapSide);
     }
@@ -206,17 +214,20 @@ public final class TransmitterArms {
             return true;
         }
         boolean equipRight = TransmitterPoses.equipsWithRight(player.getUUID());
-        TransmitterRig.Placement placement = TransmitterRig.place(frame, TransmitterRig.VIEW_HANG, TransmitterRig.VIEW_HOLD,
-                TransmitterRig.viewCarry(equipRight), TransmitterRig.viewInHand(equipRight));
+        TransmitterShape shape = tier.shape();
+        TransmitterRig.Placement placement = TransmitterRig.place(frame, TransmitterRig.VIEW_HANG,
+                shape.viewRaised(frame.casing().near()), TransmitterRig.viewCarry(equipRight),
+                TransmitterRig.viewInHand(shape, equipRight)).jolted(frame.casing().jolt(), TransmitterRig.VIEW_SCALE);
         float[] sticks = TransmitterPoses.sticks(player.getUUID());
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource buffers = event.getMultiBufferSource();
         int light = event.getPackedLight();
 
-        TransmitterShape shape = tier.shape();
-        TransmitterLook look = TransmitterLook.of(Transmitters.worn(player));
-        TransmitterRenderer.draw(poseStack, buffers, light, look, TransmitterPoses.inUse(player.getUUID()), placement, 1F,
-                TransmitterRig.VIEW_SCALE * 16F, frame, sticks, TransmitterInputs.controls(player.getUUID(), true));
+        ItemStack worn = Transmitters.worn(player);
+        boolean lit = TransmitterInputs.lit(worn, player.getUUID(), true);
+        TransmitterRenderer.draw(poseStack, buffers, light, tier, lit, TransmitterInputs.beacon(lit, player.getUUID()),
+                placement, 1F,
+                TransmitterRig.VIEW_SCALE * 16F, frame, sticks, TransmitterInputs.controls(player.getUUID()));
         if (frame.strapOn() > 0.5F && frame.carry() < 1F) {
             // From both hooks down and out of view, beside the transmitter rather than across its face.
             TransmitterRenderer.Strap strap = new TransmitterRenderer.Strap();
@@ -225,7 +236,7 @@ public final class TransmitterArms {
                 TransmitterRenderer.strapEnd(strap, hook, TransmitterRig.side(TransmitterRig.VIEW_STRAP, right),
                         new float[]{0F, 0F, 1F}, GogglesRig.PIXEL);
             }
-            TransmitterRenderer.strap(poseStack, buffers, light, 1F / GogglesRig.PIXEL, strap, look);
+            TransmitterRenderer.strap(poseStack, buffers, light, 1F / GogglesRig.PIXEL, strap);
         }
 
         float aspect = (float) minecraft.getWindow().getWidth() / Math.max(1, minecraft.getWindow().getHeight());
@@ -237,7 +248,8 @@ public final class TransmitterArms {
             float[] target;
             if (frame.hold() > MIN_REACH && holding) {
                 reach = frame.hold();
-                target = TransmitterRig.modelToSpace(placement, shape.sideGrip(right), TransmitterRig.VIEW_SCALE);
+                target = TransmitterRig.modelToSpace(placement, shape.carryGrip(right, frame.carryHand()),
+                        TransmitterRig.VIEW_SCALE);
             } else if (frame.strapHand() > MIN_REACH && !holding) {
                 reach = frame.strapHand();
                 float side = right ? 1F : -1F;
@@ -250,7 +262,12 @@ public final class TransmitterArms {
                         TransmitterRig.VIEW_SCALE);
             }
             float[] shoulder = GogglesRig.firstPersonShoulder(right);
-            float[] angles = TransmitterRig.aim(shoulder, GogglesRig.viewToRoot(target, 0F));
+            float[] inRoot = GogglesRig.viewToRoot(target, 0F);
+            float[] angles = TransmitterRig.aim(shoulder, inRoot);
+            if (shape.hasKeypad()) {
+                shoulder = TransmitterRig.lean(shoulder, inRoot, reach * (1F - gogglesReach * (right ? 1F : 0F)),
+                        right ? Math.max(frame.casing().hand(), frame.lidHand()) : 0F);
+            }
             float[] pose = {angles[0] * reach, angles[1] * reach};
             float drawn = reach;
             if (right && gogglesReach > MIN_REACH) {

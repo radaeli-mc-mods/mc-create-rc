@@ -1,10 +1,10 @@
-"""Exports a preview from its .bbmodel to the game's assets.
+"""Exports a block, or a worn item, from its .bbmodel to the game's assets.
 
-    python blockbench/tools/export_block.py blockbench/<piece>/new_<id>.bbmodel [--item]
+    python blockbench/tools/export_block.py blockbench/<piece>/<id>.bbmodel [--item]
 
-Every embedded texture goes to textures/block. The first is the resting one; each other is a state, named new_<id>_<state>.
-Outliner groups: "body" becomes models/block/new_<id>.json and one new_<id>_<state>.json per state, any other group
-becomes new_<id>_<group>.json, drawn by a renderer, and new_<id>_full.json holds them all for the block's item. A group other than
+Every embedded texture goes to textures/block. The first is the resting one; each other is a state, named <id>_<state>.
+Outliner groups: "body" becomes models/block/<id>.json and one <id>_<state>.json per state, any other group
+becomes <id>_<group>.json, drawn by a renderer, and <id>_full.json holds them all for the block's item. A group other than
 "body" gets a file for a state only when that state paints it differently. --item writes to models/item and textures/item.
 """
 import base64, io, json, sys

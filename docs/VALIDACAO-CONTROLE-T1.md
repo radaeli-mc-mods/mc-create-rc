@@ -28,7 +28,7 @@ Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`): mesmo item vestível
 - `transmitter/TransmitterShape`: o que muda por tier (peças, sticks, antenas, teclado, orelhas, pegadas), com `BASIC` e `INTERMEDIATE`. A antena é `Telescopic` (T2) ou `Folding` (T1).
 - `TransmitterRig.handTarget`: para onde cada mão vai em um quadro, da pegada de levantar para a de uso e daí para a antena que ela abre.
 - `TransmitterMotion`: `sample`, `length` e `cues` (sons) recebem o tier; o quadro ganhou `antennaLeft`, `keypad`, `leftPilot`, `rightPilot`, `leftAntenna` e `rightAntenna` (o antigo `rightOnStick` virou `rightAntenna`). O cliente guarda o tier de cada animação; o servidor usa a duração do tier vestido.
-- `blockbench/transmitter-t1/basic_controller.bbmodel`, semeado do studio por `blockbench/transmitter-t1/seed-from-studio.mjs` (não rodar de novo depois de editar no Blockbench). Exportar com `node blockbench/export-transmitter.mjs blockbench/transmitter-t1/basic_controller.bbmodel`.
+- `blockbench/transmitter-t1/basic_controller.bbmodel`, semeado do studio por `blockbench/transmitter-t1/seed-from-studio.mjs` (não rodar de novo depois de editar no Blockbench). Exportar com `node blockbench/export-transmitter.mjs blockbench/transmitter-t1/basic_controller.bbmodel`. **Desde 23/12/2026** o script de semente saiu do repositório: a fonte é o `.bbmodel`.
 - `blockbench/transmitter-held-display.mjs <basic|intermediate|advanced>` substitui o `held-display.mjs` do T2.
 
 ## Verificações automáticas

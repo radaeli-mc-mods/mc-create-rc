@@ -43,7 +43,7 @@ T1 e T2 eram o par confuso e ficaram mais distintos. Os outros pares se parecem 
 
 ## Mudança de código na prévia
 
-- `RcuAntennaRenderer`: modelos `new_rcu_antenna_t1` a `t4` só no RCU de prévia. A T4 passa de três anéis com altura e balanço próprios para um aro em volta do mastro.
+- `RcuAntennaRenderer`: modelos `rcu_antenna_t1` a `t4`. A T4 passa de três anéis com altura e balanço próprios para um aro em volta do mastro.
 - A tela de melhorias mostra as mesmas antenas. Item, ícone e item incompleto continuam na fase 5.
 
 - [x] Escolhida em 23/12/2026: **B**, com três mudanças pedidas na escolha.
@@ -57,7 +57,7 @@ As imagens e medidas acima são do estudo. O que foi para o jogo está abaixo.
 
 ![Prévia](img/new_rcu_antennas.png)
 
-Só aparece no RCU de prévia: `/give @s create_rc:new_remote_control_unit` e instale as antenas normais. O RCU original não mudou. Fontes: `blockbench/remote-control-unit/new_rcu_antenna_t1.bbmodel` a `t4`.
+**Promovidas em 23/12/2026:** são as antenas do jogo. Fontes: `blockbench/remote-control-unit/rcu_antenna_t1.bbmodel` a `t4`.
 
 | | T1 | T2 | T3 | T4 |
 | --- | ---: | ---: | ---: | ---: |
@@ -79,7 +79,7 @@ Regras em `rcu/AntennaMotion` (puro, com testes); desenho em `RcuAntennaRenderer
 
 ### Correção na segunda rodada
 
-O LED aparecia aceso sem piloto e o brilho do cristal não variava: o jogo só tinge faces com `tintindex`, e elas não tinham. As prévias foram corrigidas e o teste de modelos agora cobra isso. As antenas originais têm o mesmo defeito no LED e ficam como estão até a promoção.
+O LED aparecia aceso sem piloto e o brilho do cristal não variava: o jogo só tinge faces com `tintindex`, e elas não tinham. As prévias foram corrigidas e o teste de modelos agora cobra isso.
 
 ### Visto no jogo
 

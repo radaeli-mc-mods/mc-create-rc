@@ -27,7 +27,7 @@ A fase acrescentou 9 GameTests (`AntennaRangeTests`, 5; `RcuUpgradeTests`, 4). E
 - **Inventário do RCU.** `RcuUpgradeContainer` tem um slot por `UpgradeType` (hoje só `ANTENNA`), um item no máximo. Fica no NBT do bloco (`Upgrades`), então segue o bloco na montagem, desmontagem e merge como o resto dos dados. Ao quebrar o bloco o conteúdo cai (`Containers.dropContents`); o item do RCU não leva nada, e a regra de cópia de identidade da fase 1 não mudou. Uma movimentação do Sable (`isMoving` ou `beforeMove`) não derruba nada.
 - **Menu.** `RcuUpgradesMenu` (container vanilla, `MenuType` em `ModContent.RCU_UPGRADES_MENU`, dados extras: a posição do bloco). Slot da antena em (80, 35), inventário em y 84, hotbar em y 142; só aceita itens da tag `create_rc:antennas`, no máximo um; shift-click nos dois sentidos. `stillValid` usa a pose do sublevel (`RcuAccessService.withinReach`).
 - **Quem abre.** Mesma regra de configurar o RCU (`RcuAccess.mayConfigure`: dono ou operador), mais alcance. O payload `OpenUpgrades(rcuId)` (cliente para servidor, em `RcuAccessPayloads`) chama `RcuUpgradeService.open`. Clicar com o botão direito no bloco segurando uma antena a instala direto, devolve a antiga para a mão (ou o inventário) e toca um som; qualquer outro item continua abrindo a tela de permissões como antes.
-- **Antenas.** `copper_antenna`, `brass_antenna`, `dish_antenna` e `aether_antenna` (`AntennaItem` + `AntennaTier`), pilha de 1, tag `create_rc:antennas`, na aba "Blocos funcionais". Tooltip com o alcance configurado. Mais o item de transição `incomplete_brass_antenna` da montagem sequenciada.
+- **Antenas.** `copper_antenna`, `brass_antenna`, `dish_antenna` e `ender_antenna` (`AntennaItem` + `AntennaTier`), pilha de 1, tag `create_rc:antennas`, na aba "Blocos funcionais". Tooltip com o alcance configurado. Mais o item de transição `incomplete_brass_antenna` da montagem sequenciada.
 - **Receitas** (`data/create_rc/recipe/`): T1 em bancada (redstone link, chapas de cobre e de ferro); T2 em montagem sequenciada sobre a T1 (chapa de latão, válvula eletrônica, prensa, duas voltas); T3 em mechanical crafting (T2, precision mechanism, chapas de latão); T4 em mechanical crafting (T3, nether star, `simulated:gyroscopic_mechanism` e `aeronautics:pearlescent_levitite`).
 - **Config do servidor** (`create_rc-server.toml`, seção `range`): `tier1Blocks` 512, `tier2Blocks` 2048, `tier3Blocks` 4096, `tier4Unlimited` true, `tier4Blocks` 16384, `degradationZone` 0.15 (0 a 0.9), `unlimitedCrossesDimensions` true. Lidas por `LoadingConfig.rangeSettings()`.
 - **Regra de alcance.** `range/AntennaRanges` (tier para `LinkRange`), `range/LinkQuality` (alcança, qualidade 0 a 1, barras 0 a 4, aviso; qualidade 1 até a zona e linear até 0 no limite; ilimitado sempre 1). Sem antena a extensão é `LinkRange.NONE`. Um ilimitado que não cruza dimensões é `blocks(Integer.MAX_VALUE)`. `ReachRules.Setup.equipment` virou `installation`, e `RemoteReach.equipmentRange(player)` virou `installationRange(server, rcuId)`.
@@ -53,7 +53,7 @@ A fase acrescentou 9 GameTests (`AntennaRangeTests`, 5; `RcuUpgradeTests`, 4). E
 | 8 | `RcuUpgradeService.open`: recusado para quem não é dono e de longe; aceito para o dono perto | Passou |
 | 9 | Persistência: NBT salvo e relido mantém tier e identidade; quebrar o bloco solta a antena e o item do RCU sai sem dados extras; a identidade some com o bloco | Passou |
 
-Os GameTests que usam um RCU longe do jogador (as fases 3 a 9) passaram a colocar o RCU com a antena etérea (`RcuScene.placeUnit`); `placeBareUnit` e `Rig.withAntenna(tier)` colocam sem antena ou com outro tier.
+Os GameTests que usam um RCU longe do jogador (as fases 3 a 9) passaram a colocar o RCU com a antena Ender (`RcuScene.placeUnit`); `placeBareUnit` e `Rig.withAntenna(tier)` colocam sem antena ou com outro tier.
 
 ### Testes unitários
 
@@ -70,7 +70,7 @@ Conferidos nos jars fixados em `gradle/pinned-artifacts.properties` (Create 6.0.
 ## Não exercitados
 
 - **Cliente inteiro:** a tela dos upgrades, a abertura do menu por jogador real (um `FakePlayer` não guarda menu; o teste 7 cobre o menu em si), o som de instalação, o tooltip, o modelo e a textura dos itens (os JSONs de modelo apontam para `create_rc:item/<id>`, e as texturas ainda não existem).
-- **Visual (implementado, não visto no jogo):** conferir a antena de cada tier sobre o domo, a queda com encaixe e as três piscadas do LED, os anéis girando da antena etérea, a tela de upgrades (prévia girando, alcance, pinos do tier), o botão Upgrades na tela de permissões, a linha ANT no HUD, o aviso piscando e a interferência crescendo até o limite.
+- **Visual (implementado, não visto no jogo):** conferir a antena de cada tier sobre o domo, a queda com encaixe e as três piscadas do LED, os anéis girando da antena Ender, a tela de upgrades (prévia girando, alcance, pinos do tier), o botão Upgrades na tela de permissões, a linha ANT no HUD, o aviso piscando e a interferência crescendo até o limite.
 - A receita de montagem sequenciada e as de mechanical crafting só foram verificadas até o carregamento; não foram executadas numa máquina.
 - Equilíbrio das receitas e dos alcances em jogo; o ingrediente de fim de jogo do tier 4 (levitite perolada e mecanismo giroscópico) é uma escolha minha.
 - Hoppers e automação no slot da antena (não há capability exposta).
@@ -95,8 +95,8 @@ Em jogo (`.\gradlew.bat runClient`): instalar cada antena com o botão direito, 
 
 ## Visual
 
-- `blockbench/rcu-antennas.mjs` gera, para os 4 tiers, `models/block/rcu_antenna_t<N>.json`, o LED (`_led`), o anel da etérea (`rcu_antenna_t4_ring`), as texturas 64×64, os `.bbmodel` em `blockbench/remote-control-unit/` e os sprites 16×16 dos itens. A marca de tier segue DESIGN-CONTROLE D4 (1 pino de cobre, 2 de latão, 3 de quartzo rosa, 4 etéreos).
-- `client/rcu/RcuAntennaRenderer`: block entity renderer que lê a propriedade `antenna`. Na troca, a antiga sobe e encolhe (6 ticks), a nova cai no encaixe com um pequeno overshoot (10 ticks) e o LED pisca 3 vezes; em repouso o LED acompanha `powered`. A etérea tem 3 anéis girando e oscilando.
+- `blockbench/rcu-antennas.mjs` gera, para os 4 tiers, `models/block/rcu_antenna_t<N>.json`, o LED (`_led`), o anel da Ender (`rcu_antenna_t4_ring`), as texturas 64×64, os `.bbmodel` em `blockbench/remote-control-unit/` e os sprites 16×16 dos itens. A marca de tier segue DESIGN-CONTROLE D4 (1 pino de cobre, 2 de latão, 3 de quartzo rosa, 4 da Antena Ender). **Desde 23/12/2026** esse gerador saiu: cada antena vem do seu `.bbmodel`, por `blockbench/tools/export_block.py` ([relatório](polimento/antenas_estudo.md)).
+- `client/rcu/RcuAntennaRenderer`: block entity renderer que lê a propriedade `antenna`. Na troca, a antiga sobe e encolhe (6 ticks), a nova cai no encaixe com um pequeno overshoot (10 ticks) e o LED pisca 3 vezes; em repouso o LED acompanha `powered`. A Ender tem 3 anéis girando e oscilando.
 - `client/rcu/RcuUpgradesScreen`: tela do menu de container, sem textura, com o slot de antena ao centro, nome e alcance (da config local) à esquerda e prévia 3D girando à direita, com a mesma animação de troca.
 - `RcuAccessScreen`: botão Upgrades no rodapé, que envia `OpenUpgrades`.
 - `FpvHud`: terceira linha no canto superior direito (`ANT nn%` com 4 barras, âmbar na zona de degradação, vermelho na última barra, `SEM ANTENA · NATIVO` sem antena), aviso piscando sob o modo e interferência (pontos claros e linhas rasgadas) proporcional à queda da qualidade. Fora do alcance, a tela de sinal diz "Fora do alcance da antena".

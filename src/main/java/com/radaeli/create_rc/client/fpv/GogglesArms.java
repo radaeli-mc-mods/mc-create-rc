@@ -64,8 +64,7 @@ public final class GogglesArms {
         boolean right = GogglesPoses.reachingArm(player) == HumanoidArm.RIGHT;
         ModelPart arm = right ? model.rightArm : model.leftArm;
         ModelPart head = model.head;
-        float[] angles = GogglesRig.reachInThirdPerson(GogglesLook.of(FpvGoggles.wornVisibly(player)).fit(),
-                frame.hinge(), right,
+        float[] angles = GogglesRig.reachInThirdPerson(frame.hinge(), right,
                 new float[]{head.zRot, head.yRot, head.xRot}, new float[]{head.x, head.y, head.z},
                 new float[]{arm.x, arm.y, arm.z});
         blend(arm, angles, frame.reach());

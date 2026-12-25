@@ -56,15 +56,11 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
     private final VoxelShape[][] selection = new VoxelShape[RcuOutline.TIERS + 1][2];
 
     public RemoteControlUnitBlock(BlockBehaviour.Properties properties) {
-        this(properties, RcuOutline.ORIGINAL);
-    }
-
-    public RemoteControlUnitBlock(BlockBehaviour.Properties properties, RcuOutline outline) {
         super(properties);
         for (int tier = 0; tier <= RcuOutline.TIERS; tier++) {
-            collision[tier] = shape(outline.collision(tier));
-            selection[tier][0] = shape(outline.selection(tier, false));
-            selection[tier][1] = shape(outline.selection(tier, true));
+            collision[tier] = shape(RcuOutline.collision(tier));
+            selection[tier][0] = shape(RcuOutline.selection(tier, false));
+            selection[tier][1] = shape(RcuOutline.selection(tier, true));
         }
         registerDefaultState(stateDefinition.any().setValue(POWERED, false).setValue(ANTENNA, 0).setValue(GPS, false));
     }

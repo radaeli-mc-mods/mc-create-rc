@@ -33,7 +33,7 @@ p = lambda n, lab=None: (lab or n, PIECES[n])
 # same scale beside Create, large and at the size of a block four blocks away in a 1080p window at FOV 70 (about 190 px)
 big = [ref('redstone_link'), p('remote_control_unit'), ref('laser_sensor'), p('fpv_camera'), ref('content_observer'), ref('altitude_sensor')]
 row(big, 200, 7.5).save(LOCAL / 'contexto-blocos.png', optimize=True)
-ants = [p(n) for n in ('copper_antenna', 'brass_antenna', 'dish_antenna', 'aether_antenna')]
+ants = [p(n) for n in ('copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna')]
 stack([row([('steam_whistle (Create)', [(REFS['steam_whistle'], O)])] + ants, 300, 7.5, centre=(8, 16, 8)), row([('steam_whistle (Create)', [(REFS['steam_whistle'], O)])] + ants, 100, 2.5, centre=(8, 16, 8), up=3)]).save(LOCAL / 'contexto-antenas.png')
 ctr = [ref('linked_controller')] + [p(n) for n in ('basic_controller', 'intermediate_controller', 'advanced_controller')]
 stack([row(ctr, 360, 15, centre=(8, 3, 8)), row(ctr, 360, 15, view='topo', centre=(8, 3, 6))]).save(LOCAL / 'contexto-controles.png')
@@ -50,7 +50,7 @@ for n, (t, off, on) in enumerate(pairs):
         im.paste(render(qs, '3/4', 200), (n * 200, r * 224 + 24)); d.text((n * 200 + 6, r * 224 + 4), f'{t} {s}', (225, 225, 225), F)
 im.save(IMG / 'estados.png', optimize=True)
 # icons
-ours = ['basic_controller_icon', 'basic_controller_icon_bound', 'intermediate_controller_icon', 'advanced_controller_icon', 'fpv_goggles', 'fpv_goggles_bound', 'copper_antenna', 'brass_antenna', 'dish_antenna', 'aether_antenna', 'gps_module']
+ours = ['basic_controller_icon', 'basic_controller_icon_bound', 'intermediate_controller_icon', 'advanced_controller_icon', 'fpv_goggles', 'fpv_goggles_bound', 'copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna', 'gps_module']
 theirs = ['create:item/goggles', 'create:item/electron_tube', 'create:item/precision_mechanism', 'create:item/wrench', 'create:item/transmitter', 'create:item/brass_hand', 'minecraft:item/compass_00', 'create:item/crafting_blueprint']
 def icons(names, pre=''):
     im = Image.new('RGB', (150 * len(names), 190), BG); d = ImageDraw.Draw(im)
@@ -74,5 +74,5 @@ def solid(ps, boxes=None):
     return g
 rcu = [(0, 0, 0, 16, 4, 16), (1, 4, 1, 15, 7, 15), (0, 7, 0, 16, 12, 16), (6, 12, 6, 10, 14, 10), (2, 12, 7, 4, 16, 9), (12, 12, 7, 14, 16, 9)]
 s = solid(None, rcu)
-for n in ('remote_control_unit', 'rcu_gps', 'copper_antenna', 'brass_antenna', 'dish_antenna', 'aether_antenna'):
+for n in ('remote_control_unit', 'rcu_gps', 'copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna'):
     m = solid(PIECES[n]); print(n, 'malha', m.sum() / 8, 'px3; selecionado vazio', (s & ~m).sum() / 8, '; malha fora da selecao', (m & ~s).sum() / 8)

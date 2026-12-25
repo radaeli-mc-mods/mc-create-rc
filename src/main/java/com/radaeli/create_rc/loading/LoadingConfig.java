@@ -89,10 +89,10 @@ public final class LoadingConfig {
                 .defineInRange("tier2Blocks", 2048, 1, 10_000_000);
         RANGE_TIER3 = builder.comment("Range of the dish antenna, in blocks.")
                 .defineInRange("tier3Blocks", 4096, 1, 10_000_000);
-        RANGE_TIER4_UNLIMITED = builder.comment("Whether the aether antenna has no range limit.",
+        RANGE_TIER4_UNLIMITED = builder.comment("Whether the ender antenna has no range limit.",
                         "When false, it reaches tier4Blocks instead.")
                 .define("tier4Unlimited", true);
-        RANGE_TIER4_BLOCKS = builder.comment("Range of the aether antenna, in blocks, when it is not unlimited.")
+        RANGE_TIER4_BLOCKS = builder.comment("Range of the ender antenna, in blocks, when it is not unlimited.")
                 .defineInRange("tier4Blocks", 16384, 1, 10_000_000);
         RANGE_DEGRADATION_ZONE = builder.comment("The last fraction of a range where the link degrades: static in the FPV view",
                         "and falling signal bars on the HUD, with a warning from halfway into it.")

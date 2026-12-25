@@ -17,8 +17,8 @@ import java.util.Optional;
  *
  * <p>Each control is a {@link Zone}: the area that stands for one slot of the {@link ControlLayout} (a button, or one
  * direction of an axis). A stick's 3x3 cap is split in a 3x3 grid: the middle of each side is a direction, the centre
- * is the stick's click on the tiers that have one. The T3 keypad is drawn open, its two halves beside the body, each
- * key one texel. Every slot of a tier has exactly one zone (TransmitterSchematicTest), so the choosing screen can offer
+ * is the stick's click on the tiers that have one. The T3 case is drawn open, its lid with the keypad laid flat behind
+ * the body, as if the hinge turned all the way. Every slot of a tier has exactly one zone (TransmitterSchematicTest), so the choosing screen can offer
  * them all and a HUD can light any of them. Pure: no Minecraft classes.
  *
  * <p>The FPV HUD draws the other controllers it pilots with the same parts: {@link #LINKED} (Create's Linked
@@ -119,16 +119,23 @@ public final class TransmitterSchematic {
 
     /** How far the choosing screen draws the sticks towards the antennas, in model pixels. */
     private static final float CHOOSER_STICK_LIFT = 1F;
+    /** Where the choosing screen moves the T3's lid from its place behind the body: beside it, 1 apart. */
+    private static final float CHOOSER_LID_X = 19F;
+    private static final float CHOOSER_LID_Z = 12F;
 
     /**
-     * The drawing of the screen that picks a control: the same as {@link #of}, except that on the tiers with a
-     * directional pad the sticks sit {@link #CHOOSER_STICK_LIFT} higher than in the model, so that the pad and the
-     * face buttons below them stand apart and can be read and clicked.
+     * The drawing of the screen that picks a control: the same as {@link #of}, except that on the T2 the sticks sit
+     * {@link #CHOOSER_STICK_LIFT} higher than in the model, so that the pad and the face buttons below them stand apart
+     * and can be read and clicked, and that the T3's lid lies to the right of the body, as screens are wide, not tall:
+     * the drawing gets twice the size.
      */
     public static TransmitterSchematic chooser(TransmitterTier tier) {
         TransmitterSchematic schematic = of(tier);
         if (tier == TransmitterTier.BASIC) {
             return schematic;
+        }
+        if (tier == TransmitterTier.ADVANCED) {
+            return advanced(CHOOSER_LID_X, CHOOSER_LID_Z, false);
         }
         List<Part> parts = schematic.parts.stream()
                 .map(part -> part.kind() == Kind.STICK ? new Part(part.kind(), part.name(), lifted(part.rect())) : part)
@@ -207,7 +214,7 @@ public final class TransmitterSchematic {
     static {
         ALL.put(TransmitterTier.BASIC, basic());
         ALL.put(TransmitterTier.INTERMEDIATE, intermediate());
-        ALL.put(TransmitterTier.ADVANCED, advanced());
+        ALL.put(TransmitterTier.ADVANCED, advanced(0F, 0F, true));
     }
 
     private static Rect r(float x1, float z1, float x2, float z2) {
@@ -217,7 +224,7 @@ public final class TransmitterSchematic {
     private static TransmitterSchematic basic() {
         List<Part> parts = new ArrayList<>();
         // The mast folded along the back, its hinge at the right corner (ant_tip, ant_mast, ant_hinge).
-        parts.add(new Part(Kind.ANTENNA, "ant_mast", r(2, 3, 15, 4)));
+        parts.add(new Part(Kind.ANTENNA, "ant_mast", r(2, 2.5F, 15, 4)));
         parts.add(new Part(Kind.BODY, "body", r(2, 4, 14, 12)));
         parts.add(new Part(Kind.CHEEK, "cheek_west", r(1, 5, 2, 11)));
         parts.add(new Part(Kind.CHEEK, "cheek_east", r(14, 5, 15, 11)));
@@ -234,7 +241,6 @@ public final class TransmitterSchematic {
         return new TransmitterSchematic(TransmitterTier.BASIC, parts, zones);
     }
 
-    /** The T2 body, shared by the T3. */
     private static void gamepad(List<Part> parts, List<Zone> zones) {
         parts.add(new Part(Kind.BODY, "body", r(1, 3, 15, 13)));
         parts.add(new Part(Kind.CHEEK, "cheek_west", r(0, 4, 1, 12)));
@@ -270,31 +276,51 @@ public final class TransmitterSchematic {
         return new TransmitterSchematic(TransmitterTier.INTERMEDIATE, sortParts(parts), zones);
     }
 
-    private static TransmitterSchematic advanced() {
+    /** The T3 case, open: {@code lidX} and {@code lidZ} move the lid from its place behind the body. */
+    private static TransmitterSchematic advanced(float lidX, float lidZ, boolean masts) {
         List<Part> parts = new ArrayList<>();
-        parts.add(new Part(Kind.ANTENNA, "ant_left_sleeve", r(1, 3, 3, 5)));
-        parts.add(new Part(Kind.ANTENNA, "ant_right_sleeve", r(13, 3, 15, 5)));
-        mast(parts, "ant_left", 1.5F);
-        mast(parts, "ant_right", 13.5F);
-        parts.add(new Part(Kind.KEYPAD_PLATE, "keypad_left_plate", r(-8, 3, 0, 13)));
-        parts.add(new Part(Kind.KEYPAD_PLATE, "keypad_right_plate", r(16, 3, 24, 13)));
         List<Zone> zones = new ArrayList<>();
-        gamepad(parts, zones);
-        zones.add(new Zone("c1", Kind.SWITCH, r(7, 3, 8, 4)));
-        zones.add(new Zone("c2", Kind.SWITCH, r(8, 3, 9, 4)));
-        zones.add(new Zone("paddle_1", Kind.PADDLE, r(6, 2, 7, 3)));
-        zones.add(new Zone("paddle_2", Kind.PADDLE, r(9, 2, 10, 3)));
-        zones.add(new Zone("fn1", Kind.KEY, r(7, 9, 8, 10)));
-        zones.add(new Zone("fn2", Kind.KEY, r(8, 9, 9, 10)));
-        // Keys 1 texel wide with a dark texel between: columns 0, 2, 4, 6 from the outer edge, rows 2 apart from z 4.
-        // Key N is row * 8 + column + 1, columns 1 to 4 on the left half and 5 to 8 on the right.
-        for (int row = 0; row < 5; row++) {
-            for (int column = 0; column < 8; column++) {
-                float x = column < 4 ? -7.5F + column * 2F : 16.5F + (column - 4) * 2F;
-                float z = 4F + row * 2F;
-                zones.add(new Zone(ControlLayout.keypadId(row * 8 + column + 1), Kind.KEYPAD_KEY,
-                        r(x, z, x + 1F, z + 1F)));
+        parts.add(new Part(Kind.BODY, "body", r(-1, 1, 17, 13)));
+        // Laid flat behind the body, about the hinge at z 1.
+        parts.add(new Part(Kind.KEYPAD_PLATE, "keypad_lid", r(lidX - 1, lidZ - 11, lidX + 17, lidZ + 1)));
+        if (masts) {
+            // The ends of the open antennas, past the lid.
+            for (String side : new String[]{"left", "right"}) {
+                float x = side.equals("left") ? 0F : 15F;
+                parts.add(new Part(Kind.MAST, "ant_" + side + "_section_3", r(x, -12, x + 1, -11)));
+                parts.add(new Part(Kind.MAST, "ant_" + side + "_tip", r(x, -13, x + 1, -12)));
             }
+        }
+        zones.add(new Zone("trigger_left+", Kind.TRIGGER, r(0, 3, 2, 4)));
+        zones.add(new Zone("trigger_right+", Kind.TRIGGER, r(14, 3, 16, 4)));
+        zones.add(new Zone("paddle_1", Kind.PADDLE, r(0, 8, 1, 11)));
+        zones.add(new Zone("paddle_2", Kind.PADDLE, r(15, 8, 16, 11)));
+        String[] switches = {"m1", "lb", "c1", "c2", "rb", "m2"};
+        for (int k = 0; k < switches.length; k++) {
+            zones.add(new Zone(switches[k], Kind.SWITCH, r(2.5F + 2 * k, 3, 3.5F + 2 * k, 4)));
+        }
+        parts.add(new Part(Kind.PAD, "dpad_hub", r(3, 10, 4, 11)));
+        zones.add(new Zone("dpad_up", Kind.PAD_ARM, r(3, 9, 4, 10)));
+        zones.add(new Zone("dpad_left", Kind.PAD_ARM, r(2, 10, 3, 11)));
+        zones.add(new Zone("dpad_down", Kind.PAD_ARM, r(3, 11, 4, 12)));
+        zones.add(new Zone("dpad_right", Kind.PAD_ARM, r(4, 10, 5, 11)));
+        zones.add(new Zone("face_up", Kind.KEY, r(12, 9, 13, 10)));
+        zones.add(new Zone("face_left", Kind.KEY, r(11, 10, 12, 11)));
+        zones.add(new Zone("face_down", Kind.KEY, r(12, 11, 13, 12)));
+        zones.add(new Zone("face_right", Kind.KEY, r(13, 10, 14, 11)));
+        // Four joined keys in the middle, a hair apart.
+        zones.add(new Zone("fn1", Kind.KEY, r(6, 7, 7.875F, 8.875F)));
+        zones.add(new Zone("fn2", Kind.KEY, r(8.125F, 7, 10, 8.875F)));
+        zones.add(new Zone("select", Kind.KEY, r(6, 9.125F, 7.875F, 11)));
+        zones.add(new Zone("start", Kind.KEY, r(8.125F, 9.125F, 10, 11)));
+        stick(parts, zones, "stick_l", 2, 5, "left", true);
+        stick(parts, zones, "stick_r", 11, 5, "right", true);
+        TransmitterShape.Keypad keypad = TransmitterShape.ADVANCED.keypad();
+        float half = keypad.keySize() / 2F;
+        for (int key = 1; key <= TransmitterShape.Keypad.ROWS * TransmitterShape.Keypad.COLUMNS; key++) {
+            float x = lidX + keypad.key(key)[0];
+            float z = lidZ + 2F * keypad.hinge()[2] - keypad.key(key)[2];
+            zones.add(new Zone(ControlLayout.keypadId(key), Kind.KEYPAD_KEY, r(x - half, z - half, x + half, z + half)));
         }
         return new TransmitterSchematic(TransmitterTier.ADVANCED, sortParts(parts), zones);
     }

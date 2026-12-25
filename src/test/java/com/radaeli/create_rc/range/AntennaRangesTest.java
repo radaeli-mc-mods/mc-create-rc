@@ -77,6 +77,6 @@ class AntennaRangesTest {
             assertSame(tier, AntennaTier.ofLevel(tier.level()));
         }
         assertEquals("copper_antenna", AntennaTier.COPPER.itemId());
-        assertEquals("aether_antenna", AntennaTier.AETHER.itemId());
+        assertEquals("ender_antenna", AntennaTier.ENDER.itemId());
     }
 }

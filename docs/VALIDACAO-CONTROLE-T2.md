@@ -58,14 +58,14 @@ Primeira entrega do controle próprio (fases 11 e 12 de `PROPOSTA-ALCANCE-E-CONT
 ## Arquivos e assets
 
 - **`blockbench/transmitter-t2/intermediate_controller.bbmodel`:** fonte do modelo. Tem 8 grupos animados (`body`, `stick_l`, `stick_r`, `ant_section_1..4`, `ant_tip`) e as duas texturas 64×64 embutidas.
-  - Foi semeado do studio, layout A, por `blockbench/transmitter-t2/seed-from-studio.mjs`, que não deve ser rodado de novo depois que o modelo for editado no Blockbench.
+  - Foi semeado do studio, layout A, por `blockbench/transmitter-t2/seed-from-studio.mjs`, que não deve ser rodado de novo depois que o modelo for editado no Blockbench. **Desde 23/12/2026** o script de semente saiu do repositório: a fonte é o `.bbmodel`.
 - **Depois de editar no Blockbench:**
   ```powershell
   node blockbench/export-transmitter.mjs blockbench/transmitter-t2/intermediate_controller.bbmodel
   ```
   - Gera as texturas, um modelo por grupo (e `_bound`) e o modelo de inventário com a antena recolhida.
   - Os grupos `ant_*` saem deslocados +16 em z, porque o Minecraft recusa cubos fora de -16..32 e a antena aberta chega a z = -22. O renderizador desfaz o deslocamento (`TransmitterRig.ANTENNA_MODEL_SHIFT`).
-- **`blockbench/transmitter-strap.mjs`:** gera `textures/entity/transmitter_strap.png`, com as colunas webbing, acolchoado e aço.
+- **`blockbench/transmitter-strap.mjs`:** gera `textures/entity/transmitter_strap.png`, com as colunas webbing, acolchoado e aço. **Desde 23/12/2026** a alça sai de `blockbench/tools/controller_paint.py strap`.
 - **Código:**
   - `transmitter/`: regras puras `TransmitterMotion`, `TransmitterRig` e `StickInput`, mais item, slots, serviço e rede.
   - `client/transmitter/`: poses, input, renderizador, camada e braços.

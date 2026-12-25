@@ -41,7 +41,7 @@ No roteiro, o FPV foi aberto com `/create_rc fpv view` numa instalação estáti
 
 ## Modelos
 
-Tudo é gerado por `node blockbench/rcu-antennas.mjs` (caixa, agulha, textura, `rcu_gps.bbmodel` e o sprite do item) e, para os dipolos e o modelo do RCU, por `node blockbench/generate-assets.mjs`. Este último também reescreve arquivos que divergiram dele (sons, modelos dos óculos e da câmera); depois de rodá-lo, descarte o que não for do RCU.
+Tudo é gerado por `node blockbench/rcu-antennas.mjs` (caixa, agulha, textura, `rcu_gps.bbmodel` e o sprite do item) e, para os dipolos e o modelo do RCU, por `node blockbench/generate-assets.mjs`. Este último também reescreve arquivos que divergiram dele (sons, modelos dos óculos e da câmera); depois de rodá-lo, descarte o que não for do RCU. **Desde 23/12/2026** esses geradores saíram: o GPS é um anel de rumo em volta do encaixe da antena, vindo de `rcu_gps.bbmodel` por `blockbench/tools/export_block.py` ([relatório](polimento/gps_module.md)).
 
 ## Cenários automatizados
 

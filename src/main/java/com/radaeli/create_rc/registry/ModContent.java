@@ -19,6 +19,7 @@ import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
 import com.radaeli.create_rc.transmitter.upgrade.TransmitterUpgradeRecipe;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -64,26 +65,10 @@ public final class ModContent {
     public static final DeferredItem<BlockItem> REMOTE_CONTROL_UNIT_ITEM =
             ITEMS.registerSimpleBlockItem(REMOTE_CONTROL_UNIT);
 
-    /**
-     * The RCU's remodel under review beside the original (docs/PLANO-REMODELAGEM-VISUAL.md): the same block with other
-     * models and outline. Only by {@code /give}: no recipe, not in the creative tab.
-     */
-    public static final DeferredBlock<RemoteControlUnitBlock> NEW_REMOTE_CONTROL_UNIT = BLOCKS.register(
-            "new_remote_control_unit",
-            () -> new RemoteControlUnitBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL)
-                    .strength(2.5F)
-                    .sound(SoundType.METAL)
-                    .noOcclusion(), RcuOutline.PREVIEW));
-
-    public static final DeferredItem<BlockItem> NEW_REMOTE_CONTROL_UNIT_ITEM =
-            ITEMS.registerSimpleBlockItem(NEW_REMOTE_CONTROL_UNIT);
-
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RemoteControlUnitBlockEntity>>
             REMOTE_CONTROL_UNIT_ENTITY = BLOCK_ENTITY_TYPES.register(
             "remote_control_unit",
-            () -> BlockEntityType.Builder.of(RemoteControlUnitBlockEntity::new, REMOTE_CONTROL_UNIT.get(),
-                            NEW_REMOTE_CONTROL_UNIT.get())
+            () -> BlockEntityType.Builder.of(RemoteControlUnitBlockEntity::new, REMOTE_CONTROL_UNIT.get())
                     .build(null));
 
     public static final DeferredBlock<FpvCameraBlock> FPV_CAMERA = BLOCKS.register(
@@ -96,21 +81,10 @@ public final class ModContent {
 
     public static final DeferredItem<BlockItem> FPV_CAMERA_ITEM = ITEMS.registerSimpleBlockItem(FPV_CAMERA);
 
-    /** The camera's remodel under review, like {@link #NEW_REMOTE_CONTROL_UNIT}: the same block, only by {@code /give}. */
-    public static final DeferredBlock<FpvCameraBlock> NEW_FPV_CAMERA = BLOCKS.register(
-            "new_fpv_camera",
-            () -> new FpvCameraBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.STONE)
-                    .strength(3.0F)
-                    .sound(SoundType.STONE)
-                    .noOcclusion(), CameraOutline.PREVIEW));
-
-    public static final DeferredItem<BlockItem> NEW_FPV_CAMERA_ITEM = ITEMS.registerSimpleBlockItem(NEW_FPV_CAMERA);
-
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FpvCameraBlockEntity>>
             FPV_CAMERA_ENTITY = BLOCK_ENTITY_TYPES.register(
             "fpv_camera",
-            () -> BlockEntityType.Builder.of(FpvCameraBlockEntity::new, FPV_CAMERA.get(), NEW_FPV_CAMERA.get())
+            () -> BlockEntityType.Builder.of(FpvCameraBlockEntity::new, FPV_CAMERA.get())
                     .build(null));
 
     public static final DeferredItem<FpvGogglesItem> FPV_GOGGLES =
@@ -138,7 +112,7 @@ public final class ModContent {
     public static final DeferredItem<AntennaItem> COPPER_ANTENNA = antenna(AntennaTier.COPPER);
     public static final DeferredItem<AntennaItem> BRASS_ANTENNA = antenna(AntennaTier.BRASS);
     public static final DeferredItem<AntennaItem> DISH_ANTENNA = antenna(AntennaTier.DISH);
-    public static final DeferredItem<AntennaItem> AETHER_ANTENNA = antenna(AntennaTier.AETHER);
+    public static final DeferredItem<AntennaItem> ENDER_ANTENNA = antenna(AntennaTier.ENDER);
 
     /** The RCU upgrade that adds navigation to the FPV view. */
     public static final DeferredItem<GpsModuleItem> GPS_MODULE =
@@ -183,7 +157,7 @@ public final class ModContent {
                         output.accept(COPPER_ANTENNA);
                         output.accept(BRASS_ANTENNA);
                         output.accept(DISH_ANTENNA);
-                        output.accept(AETHER_ANTENNA);
+                        output.accept(ENDER_ANTENNA);
                         output.accept(GPS_MODULE);
                     })
                     .build());
@@ -195,7 +169,23 @@ public final class ModContent {
         return ITEMS.register(tier.itemId(), () -> new AntennaItem(tier, new Item.Properties().stacksTo(1)));
     }
 
+    /**
+     * Former names, so that worlds and inventories that hold them get the thing itself: the two blocks' while their
+     * remodel was tried out, and the T4 antenna's, once the Aether Antenna.
+     */
+    private static void addFormerNames() {
+        for (String name : new String[]{"remote_control_unit", "fpv_camera"}) {
+            ResourceLocation former = ResourceLocation.fromNamespaceAndPath(MOD_ID, "new_" + name);
+            ResourceLocation current = ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
+            BLOCKS.addAlias(former, current);
+            ITEMS.addAlias(former, current);
+        }
+        ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(MOD_ID, "aether_antenna"),
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, AntennaTier.ENDER.itemId()));
+    }
+
     public static void register(IEventBus modBus) {
+        addFormerNames();
         MENUS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);

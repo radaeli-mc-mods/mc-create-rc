@@ -12,6 +12,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
@@ -99,25 +103,17 @@ public final class RcuPairingTests {
                 .thenSucceed();
     }
 
-    /** The remodel under review is the same RCU with another look (docs/PLANO-REMODELAGEM-VISUAL.md). */
-    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "pairing_preview_block", timeoutTicks = 200)
-    public static void thePreviewBlockIsAnRcuThatPairsTakesUpgradesAndDropsItself(GameTestHelper helper) {
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "pairing_outline", timeoutTicks = 200)
+    public static void theOutlineFollowsTheInstalledAntennaAndTheUnitDropsItself(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = new BlockPos(3220, 100, 3000);
         RcuScene.force(level, pos, 1);
         ServerPlayer owner = RcuScene.placer(level);
-        BlockState preview = ModContent.NEW_REMOTE_CONTROL_UNIT.get().defaultBlockState();
-        level.setBlock(pos, preview, 3);
-        ModContent.NEW_REMOTE_CONTROL_UNIT.get().setPlacedBy(level, pos, preview, owner, ItemStack.EMPTY);
-        RcuScene.hold(owner, RcuScene.controller(null));
+        RcuScene.placeBareUnit(level, pos, owner);
 
         helper.startSequence()
                 .thenWaitUntil(() -> check(RcuScene.unitId(level, pos) != null, "identity not assigned yet"))
                 .thenExecute(() -> {
-                    RcuScene.stand(owner, pos);
-                    RcuScene.rightClick(owner, pos, true);
-                    check(RcuScene.unitId(level, pos).equals(RcuScene.heldBinding(owner)),
-                            "the controller is not bound to the preview RCU");
                     check(aimedAt(level, pos, 3, 15) && !aimedAt(level, pos, 8, 27), "without an antenna the dipoles stand");
                     RcuScene.unit(level, pos).upgrades().setItem(UpgradeType.ANTENNA.slot(),
                             new ItemStack(ModContent.COPPER_ANTENNA.get()));
@@ -125,19 +121,33 @@ public final class RcuPairingTests {
                     check(aimedAt(level, pos, 8, 27), "the outline misses the antenna");
                     check(level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y) == 14 / 16.0,
                             "an antenna must not collide, nor must sunk dipoles");
-                    BlockState original = ModContent.REMOTE_CONTROL_UNIT.get().defaultBlockState();
-                    check(original.getShape(level, pos).max(Direction.Axis.Y) == 1.0, "the original's dipoles stand");
-                    check(original.setValue(RemoteControlUnitBlock.ANTENNA, 1).getShape(level, pos).max(Direction.Axis.Y) == 14 / 16.0,
-                            "the original's outline still has the sunk dipoles");
                     check(level.getBlockState(pos).getValue(RemoteControlUnitBlock.ANTENNA) == 1,
                             "the block state does not show the antenna");
                     var drops = Block.getDrops(level.getBlockState(pos), level, pos, level.getBlockEntity(pos));
-                    check(drops.size() == 1 && drops.getFirst().is(ModContent.NEW_REMOTE_CONTROL_UNIT_ITEM.get()),
-                            "the preview RCU must drop itself: " + drops);
+                    check(drops.size() == 1 && drops.getFirst().is(ModContent.REMOTE_CONTROL_UNIT_ITEM.get()),
+                            "the RCU must drop itself: " + drops);
                 })
                 .thenExecute(() -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3))
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
+    }
+
+    /** Worlds and inventories saved while the remodel was tried out hold the blocks under these names. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "pairing_former_names")
+    public static void theFormerPreviewBlocksAndItemsLoadAsTheRealOnes(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        for (Block block : new Block[]{ModContent.REMOTE_CONTROL_UNIT.get(), ModContent.FPV_CAMERA.get()}) {
+            String former = "create_rc:new_" + BuiltInRegistries.BLOCK.getKey(block).getPath();
+            CompoundTag state = new CompoundTag();
+            state.putString("Name", former);
+            check(NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), state).is(block), former + " is lost from a chunk");
+            check(BlockState.CODEC.parse(NbtOps.INSTANCE, state).getOrThrow().is(block), former + " is lost from a palette");
+            CompoundTag stack = new CompoundTag();
+            stack.putString("id", former);
+            stack.putInt("count", 1);
+            check(ItemStack.parseOptional(registries, stack).is(block.asItem()), former + " is lost from an inventory");
+        }
+        helper.succeed();
     }
 
     /** Whether a look along z meets the block's outline {@code x}, {@code y} model pixels from its corner. */

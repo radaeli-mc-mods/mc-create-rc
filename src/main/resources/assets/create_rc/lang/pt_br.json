@@ -1,6 +1,5 @@
 {
   "block.create_rc.remote_control_unit": "Unidade de Controle Remoto",
-  "block.create_rc.new_remote_control_unit": "Unidade de Controle Remoto (prévia)",
   "access.create_rc.mode.public": "Público",
   "access.create_rc.mode.private": "Privado",
   "access.create_rc.mode.shared": "Compartilhado",
@@ -61,7 +60,6 @@
   "command.create_rc.fpv.totals": "FPV: %s sessão(ões), %s visão(ões) transmitida(s), %s câmera(s) conhecida(s)",
   "command.create_rc.fpv.entry": "%s %s câmera %s: %s chunk(s), %s sublevel(s), %s entidade(s)",
   "block.create_rc.fpv_camera": "Câmera FPV",
-  "block.create_rc.new_fpv_camera": "Câmera FPV (prévia)",
   "message.create_rc.camera.linked": "Câmera associada à RCU %s",
   "message.create_rc.camera.unlinked": "Associação da câmera removida",
   "message.create_rc.camera.not_linked": "Esta câmera não está associada a uma RCU",
@@ -212,7 +210,7 @@
   "item.create_rc.copper_antenna": "Antena de cobre",
   "item.create_rc.brass_antenna": "Antena de latão",
   "item.create_rc.dish_antenna": "Antena parabólica",
-  "item.create_rc.aether_antenna": "Antena etérea",
+  "item.create_rc.ender_antenna": "Antena Ender",
   "item.create_rc.incomplete_brass_antenna": "Antena de latão incompleta",
   "item.create_rc.gps_module": "Módulo GPS",
   "tooltip.create_rc.gps_module": "Instale em um RCU: bússola, coordenadas e distância no FPV",

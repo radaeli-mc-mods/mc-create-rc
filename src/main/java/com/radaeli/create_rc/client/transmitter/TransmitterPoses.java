@@ -184,6 +184,12 @@ public final class TransmitterPoses {
         return state;
     }
 
+    /** How bright the blinking tips of {@code player}'s antennas are now, if the transmitter is connected. */
+    static float beacon(UUID player) {
+        Entry entry = ENTRIES.get(player);
+        return entry == null ? 0F : entry.motion.beacon(entry.tier, entry.ticks(Util.getMillis()));
+    }
+
     /** Whether {@code player}'s transmitter is in use or on its way up or down. */
     public static boolean inUse(UUID player) {
         Entry entry = ENTRIES.get(player);
@@ -333,7 +339,8 @@ public final class TransmitterPoses {
                 entry.tier = worn;
             }
             TransmitterMotion.Cue[] cues = entry.motion.cues(entry.tier);
-            while (entry.soundsPlayed < cues.length && entry.ticks(now) >= cues[entry.soundsPlayed].tick()) {
+            // To the nearest tick: a click is heard as it is seen, not up to a tick late.
+            while (entry.soundsPlayed < cues.length && entry.ticks(now) + 0.5F >= cues[entry.soundsPlayed].tick()) {
                 if (player != null) {
                     sound(level, player, cues[entry.soundsPlayed].sound());
                 }
@@ -349,44 +356,27 @@ public final class TransmitterPoses {
     }
 
     private static void sound(ClientLevel level, Player player, TransmitterMotion.Sound cue) {
-        SoundEvent sound;
-        float pitch;
-        float volume = 0.3F;
         switch (cue) {
-            case STRAP_ON -> {
-                sound = SoundEvents.ARMOR_EQUIP_LEATHER.value();
-                pitch = 1.2F;
-                volume = 0.4F;
-            }
-            case LANDED -> {
-                sound = SoundEvents.ARMOR_EQUIP_CHAIN.value();
-                pitch = 1.4F;
-                volume = 0.4F;
-            }
-            case ANTENNA_OUT -> {
-                sound = SoundEvents.CHAIN_PLACE;
-                pitch = 1.9F;
-            }
-            case ANTENNA_IN -> {
-                sound = SoundEvents.CHAIN_PLACE;
-                pitch = 1.6F;
-            }
-            case KEYPAD_OPEN -> {
-                sound = SoundEvents.IRON_TRAPDOOR_OPEN;
-                pitch = 1.8F;
-                volume = 0.25F;
-            }
+            case STRAP_ON -> play(level, player, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.4F, 1.2F);
+            case LANDED -> play(level, player, SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.4F, 1.4F);
+            case ANTENNA_OUT -> play(level, player, SoundEvents.CHAIN_PLACE, 0.3F, 1.9F);
+            case ANTENNA_IN -> play(level, player, SoundEvents.CHAIN_PLACE, 0.3F, 1.6F);
+            case BUTTON_PRESSED -> play(level, player, SoundEvents.STONE_BUTTON_CLICK_ON, 0.35F, 0.9F);
+            case ANTENNAS_FIRED -> play(level, player, SoundEvents.PISTON_EXTEND, 0.12F, 2F);
+            // The tips lighting up.
+            case POWERED -> play(level, player, SoundEvents.AMETHYST_BLOCK_CHIME, 0.35F, 1.5F);
+            case KEYPAD_OPEN -> play(level, player, SoundEvents.WOODEN_TRAPDOOR_OPEN, 0.25F, 1.6F);
+            // The lid on the case, and its latch catching.
             case KEYPAD_CLOSED -> {
-                sound = SoundEvents.IRON_TRAPDOOR_CLOSE;
-                pitch = 1.8F;
-                volume = 0.25F;
+                play(level, player, SoundEvents.WOODEN_TRAPDOOR_CLOSE, 0.25F, 1.6F);
+                play(level, player, SoundEvents.STONE_BUTTON_CLICK_ON, 0.4F, 1.5F);
             }
-            default -> {
-                sound = SoundEvents.ARMOR_EQUIP_CHAIN.value();
-                pitch = 1.5F;
-                volume = 0.4F;
-            }
+            case BUTTON_OUT -> play(level, player, SoundEvents.ITEM_PICKUP, 0.2F, 0.9F);
+            default -> play(level, player, SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.4F, 1.5F);
         }
+    }
+
+    private static void play(ClientLevel level, Player player, SoundEvent sound, float volume, float pitch) {
         level.playLocalSound(player.getX(), player.getY() + 1.1, player.getZ(), sound, SoundSource.PLAYERS, volume, pitch,
                 false);
     }

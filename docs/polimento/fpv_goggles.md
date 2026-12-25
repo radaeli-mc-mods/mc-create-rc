@@ -38,11 +38,11 @@ As três têm aro de cobre, tira de couro, rádio de cobre com antena de ponteir
 
 **Escolhida em 23/12/2026: C**, que era a recomendação. O visor sobe 3 px e inclina 18° para trás, com as lentes ainda para a frente, como óculos de aviador erguidos. Exige mudar a pose em `GogglesRig` e, junto, o alvo da mão em `GogglesArms`, com os testes dos dois. O desenho B também poderia deslizar. A pose nova valeria só para a prévia até a promoção.
 
-Medidas e imagens offline, com uma cabeça só de referência: segunda camada da pele, capacete e o caminho entre as duas poses ficam para a prévia. Script: [`fpv_study.py`](../../blockbench/tools/fpv_study.py).
+Medidas e imagens offline, com uma cabeça só de referência: segunda camada da pele, capacete e o caminho entre as duas poses ficam para a prévia. O script do estudo está no histórico do Git, no commit `53c61ee`.
 
 ## Primeira rodada da prévia · 23/12/2026
 
-`/give @s create_rc:fpv_goggles[custom_model_data=1]`. Os óculos sem o componente não mudaram, nem no modelo nem na pose. Fonte: `blockbench/fpv-goggles/new_fpv_goggles_worn.bbmodel`.
+**Promovido em 23/12/2026:** este desenho agora é o do jogo, sem item de prévia. Fonte: `blockbench/fpv-goggles/fpv_goggles_worn.bbmodel`.
 
 - **Pose.** `GogglesRig.Fit.SLIDING`: em repouso o visor fica 3 px acima dos olhos, inclinado 18° para trás. No caminho ele se afasta até 1 px da testa. A mão segue o mesmo cálculo. Os tempos da animação e a cortina em primeira pessoa são os mesmos.
 - **Lentes.** São uma parte própria. Acendem em azul quando o visor trava sobre os olhos e são desenhadas com brilho total, então aparecem à noite.
