@@ -173,9 +173,11 @@ public final class RcuUpgradeTests {
                     RcuUpgradesMenu menu = new RcuUpgradesMenu(1, owner.getInventory(), unit, unit.rcuId());
 
                     check(menu.slots.size() == 2 + 36, "the menu has " + menu.slots.size() + " slots");
-                    check(menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).x == 80 && menu.getSlot(0).y == 26,
+                    check(menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).x == RcuUpgradesMenu.UPGRADE_X
+                                    && menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).y == RcuUpgradesMenu.ANTENNA_Y,
                             "the antenna slot is not where the screen draws it");
-                    check(menu.getSlot(RcuUpgradesMenu.GPS_SLOT).x == 80 && menu.getSlot(1).y == 51,
+                    check(menu.getSlot(RcuUpgradesMenu.GPS_SLOT).x == RcuUpgradesMenu.UPGRADE_X
+                                    && menu.getSlot(RcuUpgradesMenu.GPS_SLOT).y == RcuUpgradesMenu.GPS_Y,
                             "the GPS slot is not where the screen draws it");
                     check(menu.getSlot(1).mayPlace(new ItemStack(ModContent.GPS_MODULE.get())), "a GPS is refused");
                     check(!menu.getSlot(1).mayPlace(new ItemStack(ModContent.DISH_ANTENNA.get())),

@@ -29,11 +29,11 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
     /** Menu slot of the GPS module. */
     public static final int GPS_SLOT = UpgradeType.GPS.slot();
     /** Where the upgrade slots are drawn, one above the other, relative to the screen's top left corner. */
-    public static final int UPGRADE_X = 80;
+    public static final int UPGRADE_X = 94;
     public static final int ANTENNA_Y = 26;
-    public static final int GPS_Y = 51;
-    public static final int INVENTORY_Y = 84;
-    public static final int HOTBAR_Y = 142;
+    public static final int GPS_Y = 62;
+    public static final int INVENTORY_Y = 96;
+    public static final int HOTBAR_Y = 154;
 
     private static final int UPGRADE_SLOTS = UpgradeType.values().length;
     private static final int INVENTORY_START = UPGRADE_SLOTS;

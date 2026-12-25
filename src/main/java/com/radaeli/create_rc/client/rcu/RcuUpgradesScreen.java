@@ -60,11 +60,13 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
     private static final int BUTTON_HOVER = 0xFF292E37;
 
     private static final int INFO_X = 8;
-    private static final int INFO_W = 66;
-    private static final int PREVIEW_X = 106;
-    private static final int PREVIEW_Y = 22;
-    private static final int PREVIEW_W = 62;
-    private static final int PREVIEW_H = 48;
+    /** Wide enough for "interdimensional" in one piece. */
+    private static final int INFO_W = 80;
+    /** The wells of the info column and of the preview, as tall as the two sockets between them. */
+    private static final int WELL_Y = RcuUpgradesMenu.ANTENNA_Y - 4;
+    private static final int WELL_H = RcuUpgradesMenu.GPS_Y + 20 - WELL_Y;
+    private static final int PREVIEW_X = 120;
+    private static final int PREVIEW_W = 48;
 
     @Nullable
     private RcuAccessPayloads.Snapshot latest;
@@ -79,7 +81,7 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
     public RcuUpgradesScreen(RcuUpgradesMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 166;
+        imageHeight = 178;
         inventoryLabelY = RcuUpgradesMenu.INVENTORY_Y - 11;
         titleLabelX = 10;
     }
@@ -160,8 +162,8 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
         graphics.fill(x + 1, y + 18, x + imageWidth - 1, y + 19, BORDER);
         graphics.fill(x + 1, y + 1, x + 3, y + imageHeight - 1, STRIPE);
         // Wells behind the info column and the preview.
-        graphics.fill(x + INFO_X - 2, y + 22, x + INFO_X + INFO_W + 2, y + 70, WELL);
-        graphics.fill(x + PREVIEW_X, y + PREVIEW_Y, x + PREVIEW_X + PREVIEW_W, y + PREVIEW_Y + PREVIEW_H, WELL);
+        graphics.fill(x + INFO_X - 2, y + WELL_Y, x + INFO_X + INFO_W + 2, y + WELL_Y + WELL_H, WELL);
+        graphics.fill(x + PREVIEW_X, y + WELL_Y, x + PREVIEW_X + PREVIEW_W, y + WELL_Y + WELL_H, WELL);
         for (Slot slot : menu.slots) {
             slotFrame(graphics, x + slot.x, y + slot.y, slot.index < UpgradeType.values().length);
         }
@@ -307,12 +309,12 @@ public final class RcuUpgradesScreen extends AbstractContainerScreen<RcuUpgrades
                 .setValue(RemoteControlUnitBlock.ANTENNA, 0)
                 .setValue(RemoteControlUnitBlock.GPS, gps);
         PoseStack pose = graphics.pose();
-        graphics.enableScissor(leftPos + PREVIEW_X, topPos + PREVIEW_Y, leftPos + PREVIEW_X + PREVIEW_W,
-                topPos + PREVIEW_Y + PREVIEW_H);
+        graphics.enableScissor(leftPos + PREVIEW_X, topPos + WELL_Y, leftPos + PREVIEW_X + PREVIEW_W,
+                topPos + WELL_Y + WELL_H);
         pose.pushPose();
         // Small enough for the whole antenna, two blocks up, to show.
-        float scale = 18F;
-        pose.translate(leftPos + PREVIEW_X + PREVIEW_W / 2F, topPos + PREVIEW_Y + PREVIEW_H - 12F, 150F);
+        float scale = 20F;
+        pose.translate(leftPos + PREVIEW_X + PREVIEW_W / 2F, topPos + WELL_Y + WELL_H - 14F, 150F);
         pose.scale(scale, -scale, scale);
         pose.mulPose(Axis.XP.rotationDegrees(22F));
         pose.mulPose(Axis.YP.rotationDegrees((float) (ticks * 1.5 % 360.0)));
