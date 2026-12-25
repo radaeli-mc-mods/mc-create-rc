@@ -478,7 +478,7 @@
   "upgrade.create_rc.antenna.native": "Só o alcance nativo do link do Create, %s blocos",
   "upgrade.create_rc.antenna.empty_hint": "Instale uma antena para ir mais longe pelo FPV",
   "upgrade.create_rc.antenna.applies": "Estende a visão FPV e a pilotagem pelo FPV",
-  "upgrade.create_rc.antenna.unlimited.crosses": "Ilimitado · interdimensional",
+  "upgrade.create_rc.antenna.unlimited.crosses": "Ilimitado, interdimensional",
   "upgrade.create_rc.gps": "GPS",
   "upgrade.create_rc.gps.navigation": "Navegação",
   "upgrade.create_rc.gps.fpv": "No FPV",
