@@ -267,6 +267,9 @@ public final class TransmitterArms {
             if (shape.hasKeypad()) {
                 shoulder = TransmitterRig.lean(shoulder, inRoot, reach * (1F - gogglesReach * (right ? 1F : 0F)),
                         right ? Math.max(frame.casing().hand(), frame.lidHand()) : 0F);
+            } else if (right && shape.rightAntenna() instanceof TransmitterShape.Folding) {
+                // The hand stays on the mast it swings around the corner.
+                shoulder = TransmitterRig.lean(shoulder, inRoot, reach * frame.rightAntenna() * (1F - gogglesReach), 1F);
             }
             float[] pose = {angles[0] * reach, angles[1] * reach};
             float drawn = reach;

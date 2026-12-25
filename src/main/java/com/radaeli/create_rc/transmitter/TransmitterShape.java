@@ -91,8 +91,9 @@ public final class TransmitterShape {
     }
 
     /**
-     * A folding mast (T1): one part, modelled folded along the back, swung about a hinge on the z axis by
-     * {@code openDegrees} to stand up. The hand takes it {@code grabFromHinge} along it, near the tip.
+     * A folding mast (T1): one part, modelled folded along the back, swung about an upright hinge by
+     * {@code openDegrees} to point away from the player, as the other tiers' antennas do. The hand takes it
+     * {@code grabFromHinge} along it, half way, where a first-person arm still reaches it all along. It may swing a little past open before it settles.
      */
     public record Folding(String part, float[] hinge, float[] folded, float openDegrees, float grabFromHinge)
             implements Antenna {
@@ -101,9 +102,12 @@ public final class TransmitterShape {
             return List.of(part);
         }
 
-        /** The mast's turn about the hinge, in degrees about z. */
+        /** How far past open the mast may give, as a share of its swing. */
+        public static final float GIVE = 0.1F;
+
+        /** The mast's turn about the hinge, in degrees about y. */
         public float angle(float extension) {
-            return openDegrees * Math.max(0F, Math.min(1F, extension));
+            return openDegrees * Math.max(0F, Math.min(1F + GIVE, extension));
         }
 
         @Override
@@ -113,7 +117,7 @@ public final class TransmitterShape {
 
         /** A point of the folded mast where the swing has taken it. */
         public float[] swing(float[] point, float extension) {
-            float[] v = TransmitterRig.rotateZ(new float[]{point[0] - hinge[0], point[1] - hinge[1], point[2] - hinge[2]},
+            float[] v = TransmitterRig.rotateY(new float[]{point[0] - hinge[0], point[1] - hinge[1], point[2] - hinge[2]},
                     (float) Math.toRadians(angle(extension)));
             return new float[]{hinge[0] + v[0], hinge[1] + v[1], hinge[2] + v[2]};
         }
@@ -251,12 +255,12 @@ public final class TransmitterShape {
 
     /**
      * T1: a 12 wide body between copper cheeks, one stick on the left and the d-pad on the right, and a copper mast
-     * hinged at the back right corner, folded to the left along the back, standing up when open. The lugs sit in the
+     * hinged at the back right corner, folded to the left along the back, pointing away when open. The lugs sit in the
      * notch between the body (from z 4) and the cheek (from z 5).
      */
     public static final TransmitterShape BASIC = new Builder()
             .stick(new Stick("stick_l", new float[]{4.5F, 4F, 7.5F}, 0))
-            .rightAntenna(new Folding("ant_mast", new float[]{14F, 3F, 3F}, new float[]{4F, 3F, 3F}, -90F, 10F))
+            .rightAntenna(new Folding("ant_mast", new float[]{14F, 3F, 3F}, new float[]{9F, 3F, 3F}, -90F, 5F))
             .lug(new float[][]{{1F, 2.3F, 4F}, {2F, 3.9F, 5F}}, new float[][]{{0.3F, 2.6F, 4.15F}, {1F, 3.6F, 4.85F}},
                     new float[]{0.65F, 3.1F, 4.5F})
             .grips(new float[]{1.5F, 3F, 9.5F}, 0, new float[]{14.5F, 3F, 9.5F}, -1)

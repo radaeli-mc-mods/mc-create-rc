@@ -1,5 +1,7 @@
 # Validação — Transmissor T1: modelo, mastro dobrável e animações
 
+> **Mudou em 24/12/2026.** O mastro não fica mais em pé: gira no plano da tampa e aponta para longe do jogador. A pintura também mudou. O estado atual está no [relatório visual](polimento/basic_controller.md#quarta-rodada-luz-e-sombra--24122026). O texto abaixo registra a primeira versão.
+
 **Estado:** implementado; falta conferir em jogo
 **Data:** 2026-12-10
 

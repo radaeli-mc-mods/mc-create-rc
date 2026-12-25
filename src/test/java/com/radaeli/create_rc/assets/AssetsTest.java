@@ -143,6 +143,13 @@ final class AssetsTest {
                 String path = "models/item/" + id + "/" + part + ".json";
                 assertUvOneToOne(path, 64);
                 assertOnlySwapsTexture(path, "models/item/" + id + "/" + part + "_bound.json");
+                // A held control glows red, and the game colours only faces that carry an index.
+                boolean control = part.startsWith("btn_") || part.startsWith("trig_");
+                for (Object element : (List<Object>) asObject(readJson(ASSETS.resolve(path))).get("elements")) {
+                    for (Object face : asObject(asObject(element).get("faces")).values()) {
+                        assertEquals(control, asObject(face).containsKey("tintindex"), id + ": " + part);
+                    }
+                }
                 cubes += ((List<Object>) asObject(readJson(ASSETS.resolve(path))).get("elements")).size();
             }
             int budget = switch (tier) {

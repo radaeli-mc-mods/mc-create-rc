@@ -56,6 +56,28 @@ Antes a luz acendia sempre que o controle era erguido. Sem as barras, ela passou
 | T2 | 9,5 | 6,9 |
 | T3 | 7,0 | 5,6 |
 
+## Quarta rodada, luz e sombra · 24/12/2026
+
+Na terceira rodada o corpo do T1 e do T2 ficou num cinza só. Os dois ganharam a luz da maleta do T3, sem ruído e sem fundo escuro atrás dos botões.
+
+- **Tampa.** Aro claro atrás e à esquerda, escuro na frente e à direita. A luz cai em três faixas largas, e a placa do meio fica um degrau acima. Cada controle faz uma sombra de contato de um tom.
+- **Laterais.** Madeira em três faixas entre colunas de andesito. As bochechas têm a quina de cima clara e o pé escuro.
+- **Controles.** Chaves, teclas e sticks usam a mesma pintura da maleta.
+
+| Contraste médio | Terceira rodada | Quarta rodada | Maleta T3 |
+| --- | ---: | ---: | ---: |
+| T1 | 7,0 | 11,3 | 9,2 |
+| T2 | 6,9 | 11,0 | 9,2 |
+
+### Mastro do T1 para trás
+
+O mastro abria para cima e, com o controle em uso, se inclinava para o rosto. Agora ele gira deitado, no plano da tampa, e aponta para longe do jogador, como a antena do T2.
+
+- **Abrir.** A mão pega o mastro pelo meio e o gira ganhando velocidade. Ele passa um pouco do ponto, trava com um clique e empurra o controle de leve.
+- **Fechar.** O caminho inverso. Ao encostar no corpo, ele volta um nada antes de parar.
+- **Primeira pessoa.** O braço se inclina para a mão não soltar o mastro no meio do giro (`TransmitterRig.lean`).
+- **Duração.** A mesma, 30 ticks para cada lado.
+
 ## Evidências e limites
 
 [Primeira pessoa](../../runs/visual-review/jogo/t1-primeira-pessoa.png) · [Vestido](../../runs/visual-review/jogo/t1-vestido.png) · [Em uso](../../runs/visual-review/jogo/t1-em-uso.png) · [Barra rápida](../../runs/visual-review/jogo/barra.png) · [Ao lado do Linked Controller, offline](../../runs/visual-review/contexto-controles.png) · [Ícones](img/icones.png)
@@ -116,7 +138,7 @@ O tom escuro está no nível do Linked Controller. A diferença está no contras
 
 - [x] Mastro de cobre com um reflexo contínuo, encaixado dentro da dobradiça sem dividir o plano.
 - **Aceite.** Nenhuma face coplanar entre 0° e 90° de abertura.
-- **Resultado.** A dobradiça passou a 2 px de profundidade e o mastro gira no meio dela, em Z 2,5 a 3,5. O giro é em torno de Z, então os planos não coincidem em ângulo nenhum.
+- **Resultado.** A dobradiça passou a 2 px de profundidade e o mastro gira no meio dela, em Z 2,5 a 3,5. O giro era em torno de Z. Desde a [quarta rodada](#mastro-do-t1-para-trás) é em torno de Y, e os planos continuam sem coincidir em ângulo nenhum.
 
 ### 7 · Dar presença ao D-pad · média
 
