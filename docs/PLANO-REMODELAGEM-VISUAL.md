@@ -125,6 +125,8 @@ Todos de uma vez, a partir dos modelos finais: controles nos dois estados, ócul
 - [x] [T3 refeito como maleta](polimento/advanced_controller.md), opção B da nova rodada de propostas, com os 8 ajustes pedidos.
 - [x] [Botão de ligar no T3](polimento/advanced_controller.md#botão-de-ligar--23122026) e animações de abrir e fechar refeitas, de 3 s para 1,65 s e 1,25 s.
 - [x] Toque suave no botão, gema sem luz e pontas das antenas piscando a cada 2 s com luz emissiva, conferida à noite com Complementary e BSL.
+- [x] [Luz e sombra no corpo do T1 e do T2](polimento/basic_controller.md#quarta-rodada-luz-e-sombra--24122026), e mastro do T1 abrindo para trás.
+- [x] Controles apertados em vermelho e menu de upgrades sem texto sobreposto.
 - [x] Antena etérea renomeada para Ender Antenna, com apelido para o id antigo.
 - [ ] Teste do usuário em jogo: luz apagando ao perder o sinal, sessão de FPV em primeira pessoa, noite, shaders e linha de montagem.
 - [ ] Imagens públicas e notas de versão.

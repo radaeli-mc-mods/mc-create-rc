@@ -220,7 +220,7 @@ public final class TransmitterRenderer {
             poseStack.popPose();
         } else if (antenna instanceof TransmitterShape.Folding folding) {
             poseStack.pushPose();
-            turnAbout(poseStack, Axis.ZP, folding.hinge(), folding.angle(extension));
+            turnAbout(poseStack, Axis.YP, folding.hinge(), folding.angle(extension));
             poseStack.translate(0F, 0F, -shift);
             model(poseStack, consumer, tier, folding.part(), lit, light);
             poseStack.popPose();

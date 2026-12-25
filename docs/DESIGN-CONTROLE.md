@@ -37,7 +37,7 @@ Os studios exportam o modelo (`.json` no formato do Minecraft, UV por face) e as
 - **Antena:** mastro dobrável de cobre, 12 de comprimento com a ponta de latão.
   - Dobradiça no canto traseiro direito, perpendicular à traseira.
   - Em repouso, dobrada para a esquerda, paralela à traseira e um pouco menor que a largura do controle.
-  - Aberta, sobe na vertical, formando um L com as costas do controle.
+  - Aberta, gira no plano da tampa e aponta para trás, para longe do jogador.
 - **Tampa:** anel do stick, tela de sinal 4 × 2, LED e 1 pino de cobre.
 
 ## 3. T2 · intermediário

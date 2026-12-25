@@ -304,17 +304,19 @@ final class TransmitterRigTest {
     }
 
     @Test
-    void theFoldedMastStandsUpFromTheBackRightCorner() {
+    void theFoldedMastSwingsAwayFromThePlayer() {
         TransmitterShape.Folding mast = (TransmitterShape.Folding) TransmitterShape.BASIC.rightAntenna();
         float[] folded = mast.grab(0F);
         float[] open = mast.grab(1F);
-        assertTrue(folded[0] < 8F, "folded to the left along the back");
+        assertTrue(folded[0] < mast.hinge()[0], "folded to the left along the back");
         assertEquals(folded[1], mast.hinge()[1], EPSILON);
-        assertEquals(mast.hinge()[0], open[0], EPSILON, "open, straight above the hinge");
-        assertEquals(mast.hinge()[1] + 10F, open[1], EPSILON);
-        assertEquals(mast.hinge()[2], open[2], EPSILON, "it swings in the plane of the back");
-        float[] half = mast.grab(0.5F);
-        assertTrue(half[1] > mast.hinge()[1] && half[0] < mast.hinge()[0], "it rises through the upper left");
+        assertEquals(mast.hinge()[0], open[0], EPSILON, "open, straight back from the hinge");
+        assertEquals(mast.hinge()[2] - 5F, open[2], EPSILON);
+        for (float extension = 0F; extension <= 1.1F; extension += 0.05F) {
+            float[] at = mast.grab(extension);
+            assertEquals(mast.hinge()[1], at[1], EPSILON, "level with the lid all the way, never towards the face");
+            assertTrue(at[2] <= mast.hinge()[2] + EPSILON, "and clear of the body, which starts behind it");
+        }
     }
 
     @Test

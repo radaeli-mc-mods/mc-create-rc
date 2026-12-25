@@ -271,7 +271,8 @@ public final class TransmitterRig {
 
     /**
      * The shoulder of a first-person arm that leans towards {@code target} when it is too far to hold: the T3 case is
-     * held further away than the others, so that its open lid stays under the crosshair. Root space, by {@code reach}.
+     * held further away than the others, so that its open lid stays under the crosshair, and the T1's mast swings away
+     * from the player. Root space, by {@code reach}.
      *
      * @param touch 1 for a hand that has to land on its target, like the one on the button, 0 for one that holds
      */

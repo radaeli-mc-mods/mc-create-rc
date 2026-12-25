@@ -8,7 +8,7 @@
 
 ![Prévia](img/new_intermediate_controller.png)
 
-**Promovido em 23/12/2026:** este desenho agora é o do jogo, sem item de prévia. Fonte: `blockbench/transmitter-t2/intermediate_controller.bbmodel`. A malha é a mesma, só a pintura mudou. Os números já são da [segunda rodada](basic_controller.md#segunda-rodada-menos-ruído--23122026), com menos ruído.
+**Promovido em 23/12/2026:** este desenho agora é o do jogo, sem item de prévia. Fonte: `blockbench/transmitter-t2/intermediate_controller.bbmodel`. A malha é a mesma, só a pintura mudou. Os números são da [segunda rodada](basic_controller.md#segunda-rodada-menos-ruído--23122026), com menos ruído.
 
 | Medida | Original | Prévia | Prévia do T1 |
 | --- | ---: | ---: | ---: |
@@ -18,7 +18,7 @@
 | Cubos | 29 | 29 | 16 |
 | Pares de faces coplanares | 0 | 0 | 0 |
 
-A cor do nível é o latão: laterais e antena. A tampa segue a [terceira rodada](basic_controller.md#terceira-rodada-tampa-limpa--23122026), sem rebaixo e sem telinha. A luva da antena e os sticks ficaram em cobre. No quadro de itens, o controle aparece inteiro e com a antena para cima.
+A cor do nível é o latão: laterais e antena. A tampa segue a [terceira rodada](basic_controller.md#terceira-rodada-tampa-limpa--23122026), sem rebaixo e sem telinha, com a luz e a sombra da [quarta](basic_controller.md#quarta-rodada-luz-e-sombra--24122026). A luva da antena e os sticks ficaram em cobre. No quadro de itens, o controle aparece inteiro e com a antena para cima.
 
 Visto no jogo, com a mesma luz e câmera: na mão, vestido, abrindo, em uso, em primeira pessoa e em quadro de itens. [Comparação](../../runs/visual-review/jogo/intermediate_controller/comparacao.png), arquivo local.
 

@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,6 +50,7 @@ import com.radaeli.create_rc.client.fpv.GogglesPoses;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.rcu.RcuUpgradeService;
+import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.registry.ModContent;
@@ -157,6 +159,10 @@ public final class VisualReview {
             icons();
         } else if (PIECE.equals("transmitter_screens")) {
             screens();
+        } else if (PIECE.equals("transmitter_controls")) {
+            controls();
+        } else if (PIECE.equals("rcu_upgrades")) {
+            upgrades();
         } else if (PIECE.equals("transmitter_keypad")) {
             keypad();
         } else if (PIECE.equals("rcu_gps")) {
@@ -165,6 +171,8 @@ public final class VisualReview {
             controller(PIECE);
             if (PIECE.equals("advanced_controller")) {
                 keypad(); // its lid too, in the same game
+            } else {
+                antennaOnAnother(PIECE);
             }
         }
         pause(10);
@@ -251,15 +259,13 @@ public final class VisualReview {
         camera(CameraType.FIRST_PERSON);
         pause(12);
         shot("primeira-pessoa");
-        if (id.equals("advanced_controller")) {
-            // The case closed and opened again as its player sees it, every other tick.
-            press(InputConstants.KEY_U);
-            frames("1p-fechando", TransmitterMotion.DEACTIVATE);
-            pause(20);
-            press(InputConstants.KEY_U);
-            frames("1p-abrindo", TransmitterMotion.ACTIVATE);
-            pause(20);
-        }
+        // Lowered and raised again as its player sees it, every other tick.
+        press(InputConstants.KEY_U);
+        frames("1p-fechando", TransmitterMotion.DEACTIVATE);
+        pause(20);
+        press(InputConstants.KEY_U);
+        frames("1p-abrindo", TransmitterMotion.ACTIVATE);
+        pause(20);
         // The light tells the connection: off so far, on once the transmitter is bound to an RCU.
         server(p -> {
             ItemStack bound = stack.copy();
@@ -315,6 +321,39 @@ public final class VisualReview {
         }
     }
 
+    /** The T1's or the T2's antenna opened and stowed by another player, then what that player holds, from the side. */
+    private static void antennaOnAnother(String controller) {
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        server(p -> {
+            p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            spectate(p);
+        });
+        UUID id = new UUID(3, 8);
+        client(() -> {
+            RemotePlayer other = new RemotePlayer(Minecraft.getInstance().level, new GameProfile(id, "review"));
+            other.setId(-81);
+            other.moveTo(7.5, Y, -8, 180, 0);
+            other.setYHeadRot(180);
+            other.setYBodyRot(180);
+            other.setOldPosAndRot();
+            other.setItemSlot(EquipmentSlot.CHEST, item("create_rc:" + controller));
+            Minecraft.getInstance().level.addEntity(other);
+        });
+        server(p -> look(p, 9.0, Y + 2.0, -10.0, 7.5, Y + 1.1, -8.5));
+        pause(15);
+        send(new TransmitterPayloads.Pose(id, TransmitterMotion.ACTIVATE, true));
+        frames("3p-abrindo", TransmitterMotion.ACTIVATE);
+        pause(20);
+        send(new TransmitterPayloads.Pose(id, TransmitterMotion.DEACTIVATE, true));
+        frames("3p-fechando", TransmitterMotion.DEACTIVATE);
+        send(new TransmitterPayloads.Pose(id, TransmitterMotion.SET_ACTIVE, true));
+        view("3p-lado", 9.8, Y + 1.4, -8.6, 7.5, Y + 1.1, -8.6);
+        view("3p-cima", 7.5, Y + 2.9, -9.2, 7.5, Y + 1.1, -8.7);
+        send(new TransmitterPayloads.Pose(id, TransmitterMotion.SET_HANG, true));
+        client(() -> Minecraft.getInstance().level.removeEntity(-81, Entity.RemovalReason.DISCARDED));
+        pause(5);
+    }
+
     /** The T3's keypad on another player, whose keys can be held from here: closed, opening, open and lit. */
     private static void keypad() {
         client(() -> Minecraft.getInstance().options.hideGui = true);
@@ -366,6 +405,114 @@ public final class VisualReview {
         pause(5);
     }
 
+    /** The body's controls of each tier on another player: at rest, every other one held, and all of them held. */
+    private static void controls() {
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        server(VisualReview::spectate);
+        UUID id = new UUID(3, 7);
+        client(() -> {
+            RemotePlayer other = new RemotePlayer(Minecraft.getInstance().level, new GameProfile(id, "review"));
+            other.setId(-80);
+            other.moveTo(7.5, Y, -8, 180, 0);
+            other.setYHeadRot(180);
+            other.setYBodyRot(180);
+            other.setOldPosAndRot();
+            Minecraft.getInstance().level.addEntity(other);
+        });
+        server(p -> look(p, 7.9, Y + 2.0, -9.3, 7.5, Y + 1.1, -8.55));
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            String name = "t" + (tier.ordinal() + 1);
+            ControlLayout layout = ControlLayout.of(tier);
+            client(() -> ((RemotePlayer) Minecraft.getInstance().level.getEntity(-80)).setItemSlot(EquipmentSlot.CHEST,
+                    item("create_rc:" + tier.modelId())));
+            send(new TransmitterPayloads.Pose(id, TransmitterMotion.SET_ACTIVE, true));
+            if (tier.shape().hasKeypad()) { // from the front its lid hides them
+                server(p -> look(p, 8.25, Y + 1.85, -7.75, 7.45, Y + 1.1, -8.8));
+            }
+            pause(15);
+            shot(name + "-repouso");
+            for (int step = 2; step >= 1; step--) {
+                long held = 0;
+                for (int i = 0; i < layout.bodyButtonCount(); i += step) {
+                    held |= 1L << i;
+                }
+                byte[] axes = new byte[layout.axisCount()];
+                layout.axes().stream().filter(ControlLayout.Axis::positiveOnly).forEach(axis -> axes[axis.index()] = 127);
+                send(new TransmitterPayloads.Input(id, held, axes));
+                pause(8);
+                shot(name + (step == 2 ? "-metade" : "-todos"));
+            }
+            send(new TransmitterPayloads.Input(id, 0, new byte[layout.axisCount()]));
+            send(new TransmitterPayloads.Pose(id, TransmitterMotion.SET_HANG, true));
+            pause(5);
+        }
+        client(() -> Minecraft.getInstance().level.removeEntity(-80, Entity.RemovalReason.DISCARDED));
+    }
+
+    /** The upgrades menu in both languages: empty, with each antenna, and with the pointer on the GPS module. */
+    private static void upgrades() {
+        String[] antennas = {null, "copper_antenna", "brass_antenna", "dish_antenna", "ender_antenna"};
+        server(p -> {
+            fly(p);
+            look(p, 4.5, Y + 1.6, -1.6, 4.5, Y + 1, .5);
+            for (int i = 0; i < antennas.length; i++) {
+                put(p.serverLevel(), 2 * i, 0, state(RCU));
+            }
+        });
+        pause(5);
+        server(p -> {
+            for (int i = 1; i < antennas.length; i++) {
+                install(p.serverLevel(), 2 * i, antennas[i]);
+            }
+            install(p.serverLevel(), 8, "gps_module");
+        });
+        pause(20);
+        for (String language : List.of("en_us", "pt_br")) {
+            client(() -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.getLanguageManager().setSelected(language);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+            });
+            pause(10);
+            for (int i = 0; i < antennas.length; i++) {
+                BlockPos unit = new BlockPos(2 * i, Y, 0);
+                server(p -> {
+                    look(p, unit.getX() + .5, Y + 1.6, -1.6, unit.getX() + .5, Y + 1, .5);
+                    RcuUpgradeService.open(p, ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(unit)).rcuId());
+                });
+                pause(30);
+                shot(language + "-t" + i);
+                if (i == antennas.length - 1) {
+                    client(() -> pointAt(RcuUpgradesMenu.UPGRADE_X + 8, RcuUpgradesMenu.GPS_Y + 8));
+                    pause(3);
+                    shot(language + "-gps");
+                    client(() -> pointAt(-20, -20));
+                }
+                server(ServerPlayer::closeContainer);
+                pause(5);
+            }
+        }
+        client(() -> Minecraft.getInstance().getLanguageManager().setSelected("en_us"));
+    }
+
+    /** Tells the game the pointer is at (x, y) of the open menu, without moving the computer's own. */
+    private static void pointAt(int x, int y) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) {
+            return;
+        }
+        double scale = mc.getWindow().getGuiScale();
+        try {
+            for (var axis : java.util.Map.of("xpos", screen.getGuiLeft() + x, "ypos", screen.getGuiTop() + y).entrySet()) {
+                var field = net.minecraft.client.MouseHandler.class.getDeclaredField(axis.getKey());
+                field.setAccessible(true);
+                field.setDouble(mc.mouseHandler, axis.getValue() * scale);
+            }
+        } catch (ReflectiveOperationException e) {
+            System.out.println("REVIEW no pointer: " + e);
+        }
+    }
+
     /** The blinking tips of a connected T3's antennas at night, on another player and in first person, tick by tick. */
     private static void beacon() {
         client(() -> Minecraft.getInstance().options.hideGui = true);
@@ -414,7 +561,7 @@ public final class VisualReview {
         }
     }
 
-    /** The T3's motion that has just been asked for, a shot every other tick. */
+    /** The motion that has just been asked for, a shot every other tick; the T3's is the longest. */
     private static void frames(String name, TransmitterMotion motion) {
         for (int t = 0; t < motion.length(TransmitterTier.ADVANCED); t += 2) {
             shot(String.format(java.util.Locale.ROOT, "%s-%02d", name, t), 2);

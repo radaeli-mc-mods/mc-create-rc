@@ -54,6 +54,33 @@ final class TransmitterMotionTest {
         }
     }
 
+    /** The T1's mast: swung faster and faster, a little past open, and at rest before the hands are on the controls. */
+    @Test
+    void theMastSwingsPastOpenAndSettles() {
+        TransmitterTier t1 = TransmitterTier.BASIC;
+        float most = 0F;
+        float last = 0F;
+        for (float t = 0F; t <= TransmitterMotion.ACTIVATE.length(t1); t += 0.25F) {
+            TransmitterMotion.Frame f = TransmitterMotion.ACTIVATE.sample(t1, t);
+            if (f.antenna() != 0F) {
+                assertEquals(1F, f.lift(), EPSILON, "only once it is up, t=" + t);
+            }
+            if (t <= TransmitterMotion.ANTENNA_OUT_TICK) {
+                assertTrue(f.antenna() >= last, "it never goes back on its way, t=" + t);
+                assertTrue(f.antenna() == 0F || f.rightAntenna() == 1F, "in the hand, t=" + t);
+            }
+            assertTrue(Math.abs(f.antenna() - last) < 0.06F, "no jump, t=" + t);
+            last = f.antenna();
+            most = Math.max(most, last);
+        }
+        assertTrue(most > 1.02F && most < 1F + TransmitterShape.Folding.GIVE, "past open: " + most);
+        for (float t = 0F; t <= TransmitterMotion.DEACTIVATE.length(t1); t += 0.25F) {
+            TransmitterMotion.Frame f = TransmitterMotion.DEACTIVATE.sample(t1, t);
+            assertTrue(f.antenna() >= 0F, "it never goes into the body, t=" + t);
+            assertTrue(f.lift() == 1F || f.antenna() < EPSILON, "folded before it is lowered, t=" + t);
+        }
+    }
+
     /** Opening the case: raised, the button pressed, both antennas fired at once, the lid swung open, the sticks. */
     @Test
     void pressingTheButtonFiresBothAntennasAndThenTheLidOpens() {

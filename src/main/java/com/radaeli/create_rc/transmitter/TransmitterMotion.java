@@ -13,10 +13,11 @@ package com.radaeli.create_rc.transmitter;
  *     the other hand takes the strap over the head to the neck, then the first lets go and the transmitter drops to
  *     its hanging place with a damped swing.</li>
  *     <li>{@link #ACTIVATE}: the left hand takes the transmitter and brings it up, the right hand pulls the antenna
- *     out to its full length (T1: swings the folded mast up), then moves onto its grip in use. The T3 case has a
+ *     out to its full length (T1: swings the folded mast away from the
+ *     player until it locks), then moves onto its grip in use. The T3 case has a
  *     button instead: the right hand presses it gently, both antennas are fired at once, and it swings the lid open.</li>
  *     <li>{@link #DEACTIVATE}: the reverse. The right hand leaves its grip and pushes the antenna in (T1: folds the
- *     mast down to the left), the left hand lowers the transmitter and lets it hang. T3: the left hand takes the
+ *     mast back along the body), the left hand lowers the transmitter and lets it hang. T3: the left hand takes the
  *     case from below, the right one shuts the lid, which lets the button out and pulls the antennas in, and both let
  *     go: the case drops to its hanging place.</li>
  *     <li>{@link #SET_HANG} and {@link #SET_ACTIVE}: no animation, for players seen after the motion happened and
@@ -165,8 +166,8 @@ public enum TransmitterMotion {
                 yield new Frame(0F, carry, carryHand, swing, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, hold, strapHand,
                         strapPath, strapOn, bow, Casing.SHUT);
             }
-            case ACTIVATE -> two ? raiseCase(tier, t) : activateOne(t);
-            case DEACTIVATE -> two ? lowerCase(tier, t) : deactivateOne(t);
+            case ACTIVATE -> two ? raiseCase(tier, t) : activateOne(t, folds(tier));
+            case DEACTIVATE -> two ? lowerCase(tier, t) : deactivateOne(t, folds(tier));
             case SET_ACTIVE -> Frame.active(tier);
             case SET_HANG -> Frame.HANGING;
         };
@@ -176,22 +177,40 @@ public enum TransmitterMotion {
         return tier != null && tier.shape().leftAntenna() != null;
     }
 
-    /* One antenna: the left hand raises it, the right opens the antenna, then takes its grip. */
+    private static boolean folds(TransmitterTier tier) {
+        return tier != null && tier.shape().rightAntenna() instanceof TransmitterShape.Folding;
+    }
 
-    private static Frame activateOne(float t) {
+    /*
+     * One antenna: the left hand raises it, the right opens the antenna, then takes its grip. The T1's mast swings
+     * instead of sliding: it gathers speed, runs a little past open, and the lock nudges the whole transmitter.
+     */
+
+    private static Frame activateOne(float t, boolean folds) {
         float left = ramp(t, 0F, 5F);
         float right = ramp(t, 9F, 14F);
         float rightAntenna = right > 0F ? 1F - ramp(t, 24F, 30F) : 0F;
-        return new Frame(ramp(t, 4F, 11F), 0F, 0F, 0F, ramp(t, 15F, ANTENNA_OUT_TICK), 0F, 0F, left, right, left, right,
+        float still = 1F - ramp(t, 26F, ONE_ANTENNA_LENGTH);
+        float antenna = folds
+                ? gather((t - 15F) / (ANTENNA_OUT_TICK - 15F)) + still * settle(t - ANTENNA_OUT_TICK, 0.09F, 1.4F, 1.5F)
+                : ramp(t, 15F, ANTENNA_OUT_TICK);
+        float nudge = folds ? still * settle(t - ANTENNA_OUT_TICK, -3F, 1.3F, 1.4F) : 0F;
+        return new Frame(ramp(t, 4F, 11F), 0F, 0F, nudge, antenna, 0F, 0F, left, right, left, right,
                 rightAntenna, 0F, 0F, 0F, 0F, 1F, 0F, Casing.SHUT);
     }
 
-    private static Frame deactivateOne(float t) {
+    private static Frame deactivateOne(float t, boolean folds) {
         float left = 1F - ramp(t, 23F, 29F);
         float right = 1F - ramp(t, 16F, 22F);
         float rightAntenna = right > 0F ? ramp(t, 0F, 6F) : 0F;
-        return new Frame(1F - ramp(t, 18F, HUNG_TICK), 0F, 0F, settle(t - HUNG_TICK, 6F, 2.5F, 1.3F),
-                1F - ramp(t, 7F, ANTENNA_IN_TICK), 0F, 0F, left, right, left, right, rightAntenna, 0F, 0F, 0F, 0F, 1F, 0F,
+        // The folded mast meets the body and comes off it once, hardly.
+        float antenna = folds
+                ? 1F - gather((t - 7F) / (ANTENNA_IN_TICK - 7F))
+                        + 0.05F * (float) Math.sin(Math.PI * clamp((t - ANTENNA_IN_TICK) / 2F))
+                : 1F - ramp(t, 7F, ANTENNA_IN_TICK);
+        float nudge = folds ? settle(t - ANTENNA_IN_TICK, 2F, 1.1F, 1.4F) : 0F;
+        return new Frame(1F - ramp(t, 18F, HUNG_TICK), 0F, 0F, nudge + settle(t - HUNG_TICK, 6F, 2.5F, 1.3F),
+                antenna, 0F, 0F, left, right, left, right, rightAntenna, 0F, 0F, 0F, 0F, 1F, 0F,
                 Casing.SHUT);
     }
 
@@ -271,6 +290,12 @@ public enum TransmitterMotion {
     private static float burst(float t, float from, float to) {
         float rest = 1F - clamp((t - from) / (to - from));
         return 1F - rest * rest * rest;
+    }
+
+    /** From rest to its fastest, on [0, 1]: what is swung until something stops it. */
+    static float gather(float x) {
+        float v = clamp(x);
+        return v * v * (1.6F - 0.6F * v);
     }
 
     /** {@link #ease} of where {@code t} is between {@code from} and {@code to}. */
