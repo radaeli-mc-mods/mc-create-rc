@@ -35,7 +35,7 @@ Medida offline, em 8 direções e 8 rumos, sem antena e com T2, T3 e T4, à altu
 
 ![Prévia](img/new_rcu_gps.png)
 
-Só aparece no RCU de prévia, com o módulo GPS normal instalado. O RCU original e o ícone não mudaram. Fonte: `blockbench/remote-control-unit/new_rcu_gps.bbmodel`.
+**Promovido em 23/12/2026:** é o GPS do jogo. O ícone não mudou. Fonte: `blockbench/remote-control-unit/rcu_gps.bbmodel`.
 
 - **Anel.** Três cubos de 1 px de altura e cantos cortados, como o prato da T3. Aro de latão, mostrador creme e um tom mais escuro nos quatro quartos. Faz parte do modelo do bloco.
 - **Marcas.** Vermelha no norte e escura no sul, 2 × 1 px, em cima do aro. Giram juntas em torno do centro do bloco.

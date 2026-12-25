@@ -18,6 +18,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.util.ArrayList;
@@ -30,37 +31,39 @@ import java.util.List;
  * ribbons. Used by the third-person layer and the first-person view.
  */
 public final class TransmitterRenderer {
+    private static final ResourceLocation STRAP =
+            ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "textures/entity/transmitter_strap.png");
     /** Columns of the strap texture: webbing, neck pad, steel, black plastic. */
     public static final float WEBBING = 0F;
     public static final float PAD = 0.25F;
     public static final float STEEL = 0.5F;
     public static final float PLASTIC = 0.75F;
+    /** Half the side of the lit cubes on an antenna's tip, whose own is 0.5: one just over it, and the halo. */
+    private static final float TIP_RADIUS = 0.56F;
+    private static final float HALO_RADIUS = 1.1F;
 
     private TransmitterRenderer() {
     }
 
-    private static ModelResourceLocation part(TransmitterLook look, String part, boolean lit) {
+    private static ModelResourceLocation part(TransmitterTier tier, String part, boolean lit) {
         return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID,
-                "item/" + look.modelId() + "/" + part + (lit ? "_bound" : "")));
+                "item/" + tier.modelId() + "/" + part + (lit ? "_bound" : "")));
     }
 
     public static void registerModels(ModelEvent.RegisterAdditional event) {
         for (TransmitterTier tier : TransmitterTier.values()) {
-            registerModels(event, new TransmitterLook(tier, false));
-            if (TransmitterLook.hasPreview(tier)) {
-                registerModels(event, new TransmitterLook(tier, true));
-            }
+            registerModels(event, tier);
         }
     }
 
-    private static void registerModels(ModelEvent.RegisterAdditional event, TransmitterLook look) {
-        for (String part : look.tier().shape().parts()) {
-            event.register(part(look, part, false));
-            event.register(part(look, part, true));
+    private static void registerModels(ModelEvent.RegisterAdditional event, TransmitterTier tier) {
+        for (String part : tier.shape().parts()) {
+            event.register(part(tier, part, false));
+            event.register(part(tier, part, true));
         }
-        for (TransmitterControls.Control control : TransmitterControls.of(look.tier())) {
-            event.register(part(look, control.part(), false));
-            event.register(part(look, control.part(), true));
+        for (TransmitterControls.Control control : TransmitterControls.of(tier)) {
+            event.register(part(tier, control.part(), false));
+            event.register(part(tier, control.part(), true));
         }
     }
 
@@ -69,21 +72,16 @@ public final class TransmitterRenderer {
      *
      * @param unit       blocks per unit of the placement's position (1/16 in rig space, 1 in camera space)
      * @param blockScale blocks per block of the model
-     * @param lit        the lit texture (LED and signal bars on), while in use
+     * @param lit        the lit texture (the lid's light on), see TransmitterInputs.lit
+     * @param beacon     how bright the antennas' tips blink, see TransmitterInputs.beacon
      * @param frame      the motion's frame, for the antennas and the keypad
      * @param sticks     left x, left y, right x, right y
+     * @param controls   the controls pressed and the keypad keys lit
      */
-    public static void draw(PoseStack poseStack, MultiBufferSource buffer, int light, TransmitterLook look, boolean lit,
-                            TransmitterRig.Placement placement, float unit, float blockScale,
-                            TransmitterMotion.Frame frame, float[] sticks) {
-        draw(poseStack, buffer, light, look, lit, placement, unit, blockScale, frame, sticks, TransmitterControls.Pose.REST);
-    }
-
-    /** As above, with the controls pressed, the keypad keys lit and the screen's bars as {@code controls} says. */
-    public static void draw(PoseStack poseStack, MultiBufferSource buffer, int light, TransmitterLook look, boolean lit,
-                            TransmitterRig.Placement placement, float unit, float blockScale,
+    public static void draw(PoseStack poseStack, MultiBufferSource buffer, int light, TransmitterTier tier, boolean lit,
+                            float beacon, TransmitterRig.Placement placement, float unit, float blockScale,
                             TransmitterMotion.Frame frame, float[] sticks, TransmitterControls.Pose controls) {
-        TransmitterShape shape = look.tier().shape();
+        TransmitterShape shape = tier.shape();
         VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
         poseStack.pushPose();
         poseStack.translate(placement.x() * unit, placement.y() * unit, placement.z() * unit);
@@ -93,79 +91,153 @@ public final class TransmitterRenderer {
         poseStack.scale(blockScale, blockScale, blockScale);
         poseStack.translate(-TransmitterRig.PIVOT[0] / 16F, -TransmitterRig.PIVOT[1] / 16F, -TransmitterRig.PIVOT[2] / 16F);
 
-        model(poseStack, consumer, look, "body", lit, light);
-        for (TransmitterControls.Control control : TransmitterControls.of(look.tier())) {
-            control(poseStack, consumer, look, control, controls.press(control.input()), lit, light);
+        model(poseStack, consumer, tier, "body", lit, light);
+        // A closed case hides its controls: they are not drawn at all.
+        boolean shut = shape.hasKeypad() && frame.keypad() <= 0F;
+        for (TransmitterControls.Control control : shut ? List.<TransmitterControls.Control>of() : TransmitterControls.of(tier)) {
+            control(poseStack, consumer, tier, control, controls.press(control.input()), lit, light);
         }
-        TransmitterControls.screen(poseStack, buffer, look.tier(), controls.bars());
-        for (TransmitterShape.Stick stick : shape.sticks()) {
-            String click = TransmitterControls.clickOf(look.tier(), stick.part());
+        for (TransmitterShape.Stick stick : shut ? List.<TransmitterShape.Stick>of() : shape.sticks()) {
+            String click = TransmitterControls.clickOf(tier, stick.part());
             float pressed = click == null ? 0F : controls.press(click);
             poseStack.pushPose();
             poseStack.translate(0F, -TransmitterControls.KEY_TRAVEL * pressed / 16F, 0F);
-            stick(poseStack, consumer, look, stick.part(), stick.pivot(), sticks[stick.input() * 2],
+            stick(poseStack, consumer, tier, stick.part(), stick.pivot(), sticks[stick.input() * 2],
                     sticks[stick.input() * 2 + 1], lit, light);
             poseStack.popPose();
         }
-        antenna(poseStack, consumer, look, shape.rightAntenna(), frame.antenna(), lit, light);
-        antenna(poseStack, consumer, look, shape.leftAntenna(), frame.antennaLeft(), lit, light);
-        for (TransmitterShape.KeypadHalf half : shape.keypad()) {
+        antenna(poseStack, consumer, tier, shape.rightAntenna(), frame.antenna(), frame.casing().whip(), lit, light);
+        antenna(poseStack, consumer, tier, shape.leftAntenna(), frame.antennaLeft(), frame.casing().whip(), lit, light);
+        TransmitterShape.Keypad keypad = shape.keypad();
+        if (keypad != null) {
             poseStack.pushPose();
-            turnAbout(poseStack, half.hinge(), half.angle(frame.keypad()));
-            model(poseStack, consumer, look, half.part(), lit, light);
-            TransmitterControls.keypad(poseStack, buffer, look.tier(), half.part().endsWith("left"), controls);
+            turnAbout(poseStack, Axis.XP, keypad.hinge(), keypad.angle(frame.keypad()));
+            model(poseStack, consumer, tier, keypad.part(), lit, light);
+            if (shape.button() != null) {
+                poseStack.pushPose();
+                poseStack.translate(0F, -frame.casing().button() / 16F, 0F);
+                model(poseStack, consumer, tier, shape.button().part(), lit, light);
+                poseStack.popPose();
+            }
+            if (!shut) {
+                model(poseStack, consumer, tier, keypad.keys(), lit, light);
+                TransmitterControls.keypad(poseStack, buffer, tier, keypad, controls);
+            }
             poseStack.popPose();
         }
 
         // The strap's lugs, at both rear corners of the top edge (not in the item model, which has no strap).
-        VertexConsumer steel = buffer.getBuffer(RenderType.entityCutoutNoCull(look.strapTexture()));
+        VertexConsumer steel = buffer.getBuffer(RenderType.entityCutoutNoCull(STRAP));
         for (boolean right : new boolean[]{false, true}) {
             for (float[][] box : shape.lug(right)) {
                 box(steel, poseStack.last(), corners(box[0], box[1], 1F / 16F), STEEL, light);
             }
         }
+        tips(poseStack, buffer, shape, frame, Math.max(frame.casing().tips(), beacon));
         poseStack.popPose();
     }
 
+    /**
+     * The light of the antennas' tips. Drawn as the eyes of a spider are: at full brightness, added to what is behind
+     * it, and by the shader packs' emissive program (Iris' {@code gbuffers_spidereyes}).
+     */
+    private static final RenderType LIGHT = RenderType.eyes(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
+
+    /** Gives the light a buffer of its own, which is drawn after the model's: it does not write depth. */
+    public static void registerBuffers(RegisterRenderBuffersEvent event) {
+        event.registerRenderBuffer(LIGHT);
+    }
+
+    /** The light of the T3's antenna tips, {@code strength} 0 to 1: the tip itself, and a faint halo around it. */
+    private static void tips(PoseStack poseStack, MultiBufferSource buffer, TransmitterShape shape,
+                             TransmitterMotion.Frame frame, float strength) {
+        if (strength <= 0.01F) {
+            return;
+        }
+        VertexConsumer light = buffer.getBuffer(LIGHT);
+        for (boolean right : new boolean[]{false, true}) {
+            if (shape.antenna(right) instanceof TransmitterShape.Telescopic antenna) {
+                float[] tip = antenna.grab(right ? frame.antenna() : frame.antennaLeft());
+                poseStack.pushPose();
+                turnAbout(poseStack, Axis.XP, new float[]{antenna.x(), antenna.y(), antenna.baseZ()}, frame.casing().whip());
+                light(poseStack.last(), light, tip, TIP_RADIUS, strength);
+                light(poseStack.last(), light, tip, HALO_RADIUS, 0.18F * strength);
+                poseStack.popPose();
+            }
+        }
+    }
+
+    /** A cube of ender light around {@code centre}, in model pixels. The light is added, so its color is its strength. */
+    private static void light(PoseStack.Pose pose, VertexConsumer consumer, float[] centre, float radius, float strength) {
+        int red = (int) (0x8C * strength);
+        int green = (int) (0xF4 * strength);
+        int blue = (int) (0xE2 * strength);
+        for (int axis = 0; axis < 3; axis++) {
+            int u = (axis + 1) % 3;
+            int v = (axis + 2) % 3;
+            for (int side = 0; side < 2; side++) {
+                for (int k = 0; k < 4; k++) {
+                    int corner = side == 0 ? 3 - k : k; // counter-clockwise from outside
+                    float[] p = new float[3];
+                    p[axis] = centre[axis] + (side == 0 ? -radius : radius);
+                    p[u] = centre[u] + (corner == 1 || corner == 2 ? radius : -radius);
+                    p[v] = centre[v] + (corner >= 2 ? radius : -radius);
+                    consumer.addVertex(pose, p[0] / 16F, p[1] / 16F, p[2] / 16F)
+                            .setColor(red, green, blue, 0xFF).setUv(0.5F, 0.5F)
+                            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                            .setNormal(pose, 0F, 1F, 0F);
+                }
+            }
+        }
+    }
+
     /** An antenna's parts, which are exported shifted along z: each is moved back first (innermost). */
-    private static void antenna(PoseStack poseStack, VertexConsumer consumer, TransmitterLook look,
-                                TransmitterShape.Antenna antenna, float extension, boolean lit, int light) {
+    private static void antenna(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier,
+                                TransmitterShape.Antenna antenna, float extension, float whip, boolean lit, int light) {
         float shift = TransmitterRig.ANTENNA_MODEL_SHIFT / 16F;
         if (antenna instanceof TransmitterShape.Telescopic telescopic) {
             List<String> parts = telescopic.parts();
+            poseStack.pushPose();
+            if (whip != 0F) {
+                turnAbout(poseStack, Axis.XP, new float[]{telescopic.x(), telescopic.y(), telescopic.baseZ()}, whip);
+            }
             for (int k = 0; k < telescopic.sections(); k++) {
                 float[] section = telescopic.sectionTransform(k, extension);
+                if (section[2] <= 0F) {
+                    continue; // inside the one before it
+                }
                 poseStack.pushPose();
                 poseStack.translate(0F, 0F, section[0] / 16F);
                 poseStack.scale(1F, 1F, section[2]);
                 poseStack.translate(0F, 0F, -section[1] / 16F - shift);
-                model(poseStack, consumer, look, parts.get(k), lit, light);
+                model(poseStack, consumer, tier, parts.get(k), lit, light);
                 poseStack.popPose();
             }
             poseStack.pushPose();
             poseStack.translate(0F, 0F, telescopic.tipShift(extension) / 16F - shift);
-            model(poseStack, consumer, look, parts.get(parts.size() - 1), lit, light);
+            model(poseStack, consumer, tier, parts.get(parts.size() - 1), lit, light);
+            poseStack.popPose();
             poseStack.popPose();
         } else if (antenna instanceof TransmitterShape.Folding folding) {
             poseStack.pushPose();
-            turnAbout(poseStack, folding.hinge(), folding.angle(extension));
+            turnAbout(poseStack, Axis.ZP, folding.hinge(), folding.angle(extension));
             poseStack.translate(0F, 0F, -shift);
-            model(poseStack, consumer, look, folding.part(), lit, light);
+            model(poseStack, consumer, tier, folding.part(), lit, light);
             poseStack.popPose();
         }
     }
 
-    /** Turns the pose {@code degrees} about the z axis through {@code pivot} (model pixels). */
-    private static void turnAbout(PoseStack poseStack, float[] pivot, float degrees) {
+    /** Turns the pose {@code degrees} about an axis through {@code pivot} (model pixels). */
+    private static void turnAbout(PoseStack poseStack, Axis axis, float[] pivot, float degrees) {
         if (degrees == 0F) {
             return;
         }
         poseStack.translate(pivot[0] / 16F, pivot[1] / 16F, pivot[2] / 16F);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(degrees));
+        poseStack.mulPose(axis.rotationDegrees(degrees));
         poseStack.translate(-pivot[0] / 16F, -pivot[1] / 16F, -pivot[2] / 16F);
     }
 
-    private static void stick(PoseStack poseStack, VertexConsumer consumer, TransmitterLook look, String part,
+    private static void stick(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
                               float[] pivot, float x, float y, boolean lit, int light) {
         float[] rotation = TransmitterRig.stickRotation(x, y);
         poseStack.pushPose();
@@ -173,7 +245,7 @@ public final class TransmitterRenderer {
         poseStack.mulPose(Axis.XP.rotationDegrees(rotation[0]));
         poseStack.mulPose(Axis.ZP.rotationDegrees(rotation[1]));
         poseStack.translate(-pivot[0] / 16F, -pivot[1] / 16F, -pivot[2] / 16F);
-        model(poseStack, consumer, look, part, lit, light);
+        model(poseStack, consumer, tier, part, lit, light);
         poseStack.popPose();
     }
 
@@ -181,7 +253,7 @@ public final class TransmitterRenderer {
      * One control of the body, moved by how far it is pressed: keys sink, switches flip about their hinge,
      * triggers and paddles slide into the body. A pressed control glows redstone red (D7).
      */
-    private static void control(PoseStack poseStack, VertexConsumer consumer, TransmitterLook look,
+    private static void control(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier,
                                 TransmitterControls.Control control, float press, boolean lit, int light) {
         poseStack.pushPose();
         switch (control.kind()) {
@@ -199,22 +271,22 @@ public final class TransmitterRenderer {
         float glow = control.kind() == TransmitterControls.Kind.TRIGGER ? Math.min(1F, press * 4F)
                 : press > 0.5F ? 1F : 0F;
         if (glow > 0F) {
-            model(poseStack, consumer, look, control.part(), lit, LightTexture.FULL_BRIGHT, 1F, 1F - 0.75F * glow,
+            model(poseStack, consumer, tier, control.part(), lit, LightTexture.FULL_BRIGHT, 1F, 1F - 0.75F * glow,
                     1F - 0.8F * glow);
         } else {
-            model(poseStack, consumer, look, control.part(), lit, light);
+            model(poseStack, consumer, tier, control.part(), lit, light);
         }
         poseStack.popPose();
     }
 
-    private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterLook look, String part,
+    private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
                               boolean lit, int light) {
-        model(poseStack, consumer, look, part, lit, light, 1F, 1F, 1F);
+        model(poseStack, consumer, tier, part, lit, light, 1F, 1F, 1F);
     }
 
-    private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterLook look, String part,
+    private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
                               boolean lit, int light, float r, float g, float b) {
-        BakedModel model = Minecraft.getInstance().getModelManager().getModel(part(look, part, lit));
+        BakedModel model = Minecraft.getInstance().getModelManager().getModel(part(tier, part, lit));
         Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(poseStack.last(), consumer, null,
                 model, r, g, b, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout());
     }
@@ -269,11 +341,10 @@ public final class TransmitterRenderer {
                 0.55F * pixel, PLASTIC));
     }
 
-    /** Draws a strap's bands and boxes with the look's strap texture; see {@link #ribbons}. */
-    public static void strap(PoseStack poseStack, MultiBufferSource buffer, int light, float texelsPerUnit, Strap strap,
-                             TransmitterLook look) {
-        ribbons(poseStack, buffer, light, texelsPerUnit, strap.ribbons(), look);
-        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(look.strapTexture()));
+    /** Draws a strap's bands and boxes with the strap texture; see {@link #ribbons}. */
+    public static void strap(PoseStack poseStack, MultiBufferSource buffer, int light, float texelsPerUnit, Strap strap) {
+        ribbons(poseStack, buffer, light, texelsPerUnit, strap.ribbons());
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(STRAP));
         for (Block block : strap.blocks()) {
             float[] side = TransmitterRig.ribbonSide(new float[3], block.along(), block.normal());
             float[] up = cross(side, block.along());
@@ -330,12 +401,12 @@ public final class TransmitterRenderer {
     }
 
     /**
-     * Draws strap ribbons, double-sided, with the look's strap texture. {@code texelsPerUnit} turns the ribbon's
+     * Draws strap ribbons, double-sided, with the strap texture. {@code texelsPerUnit} turns the ribbon's
      * length into texture rows, so the weave keeps its size.
      */
     public static void ribbons(PoseStack poseStack, MultiBufferSource buffer, int light, float texelsPerUnit,
-                               List<Ribbon> ribbons, TransmitterLook look) {
-        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(look.strapTexture()));
+                               List<Ribbon> ribbons) {
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(STRAP));
         PoseStack.Pose pose = poseStack.last();
         for (Ribbon ribbon : ribbons) {
             float v = 0F;

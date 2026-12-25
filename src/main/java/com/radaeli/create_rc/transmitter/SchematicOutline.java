@@ -55,12 +55,12 @@ public final class SchematicOutline {
 
     /**
      * The schematic with its crowded controls moved apart for clarity (the line art, not the cubes of the model, whose
-     * positions the schematic keeps): on the two gamepad tiers the sticks go up and the directional pad and the face
+     * positions the schematic keeps): on the T2 the sticks go up and the directional pad and the face
      * buttons go down by {@link #SPREAD}, so each pad stops touching the stick above it, and select and start go
      * apart so that they stop touching the pad and the face buttons beside them. Everything else stays.
      */
     public static Layout spread(TransmitterSchematic schematic) {
-        boolean gamepad = schematic.tier() == TransmitterTier.INTERMEDIATE || schematic.tier() == TransmitterTier.ADVANCED;
+        boolean gamepad = schematic.tier() == TransmitterTier.INTERMEDIATE;
         List<Rect> caps = new ArrayList<>();
         for (Part part : schematic.parts()) {
             if (part.kind() == Kind.STICK) {

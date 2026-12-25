@@ -175,8 +175,8 @@ final class PilotScene {
         private final BlockPos inside;
         private final BlockPos outside;
         private final BlockPos camera;
-        /** The tier of the antenna the RCU is placed with; the aether antenna (unlimited) unless a test says so. */
-        private int antennaTier = AntennaTier.AETHER.level();
+        /** The tier of the antenna the RCU is placed with; the ender antenna (unlimited) unless a test says so. */
+        private int antennaTier = AntennaTier.ENDER.level();
         /** Whether the RCU is placed with a GPS module too. */
         private boolean gps;
         /** The RCU's identity, read once it is ready. It stays the same when the sublevel moves. */
@@ -272,7 +272,7 @@ final class PilotScene {
             case COPPER -> ModContent.COPPER_ANTENNA.get();
             case BRASS -> ModContent.BRASS_ANTENNA.get();
             case DISH -> ModContent.DISH_ANTENNA.get();
-            case AETHER -> ModContent.AETHER_ANTENNA.get();
+            case ENDER -> ModContent.ENDER_ANTENNA.get();
         };
         unit.upgrades().setItem(UpgradeType.ANTENNA.slot(), item == null ? ItemStack.EMPTY : new ItemStack(item));
     }

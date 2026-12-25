@@ -128,7 +128,7 @@ class SchematicOutlineTest {
         for (TransmitterTier tier : new TransmitterTier[]{TransmitterTier.INTERMEDIATE, TransmitterTier.ADVANCED}) {
             TransmitterSchematic schematic = TransmitterSchematic.of(tier);
             long mast = schematic.parts().stream().filter(p -> p.kind() == TransmitterSchematic.Kind.MAST).count();
-            assertEquals(tier == TransmitterTier.ADVANCED ? 10 : 5, mast, tier + " masts: five cells each");
+            assertEquals(tier == TransmitterTier.ADVANCED ? 4 : 5, mast, tier + " masts: the T2's five cells, two ends on the T3");
             for (TransmitterSchematic.Part part : schematic.parts()) {
                 Rect b = schematic.bounds();
                 assertTrue(part.rect().x1() >= b.x1() && part.rect().z1() >= b.z1()
@@ -229,7 +229,7 @@ class SchematicOutlineTest {
                             tier + ": " + part.name() + " shows through the chassis");
                 }
             }
-            assertEquals(tier == TransmitterTier.ADVANCED ? 2 : 1, sleeves);
+            assertEquals(tier == TransmitterTier.ADVANCED ? 0 : 1, sleeves, "the case's antennas have no sleeve");
         }
     }
 }

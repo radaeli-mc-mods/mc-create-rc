@@ -29,12 +29,11 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
- * Renders the 3D Industrial-Iron Dual-Optic FPV Goggles on players wearing them in the helmet slot, or in a
+ * Renders the FPV Goggles on players wearing them in the helmet slot, or in a
  * Curios slot whose rendering is on. Visible in third-person and through remote FPV cameras.
  *
- * <p>The goggles are two models: the straps, transceiver and battery, fixed on the head, and the optic, turned
- * about the hinge where they meet ({@link GogglesRig}). The optic rests pushed up on the forehead and comes down
- * over the eyes while the player has an FPV session, as {@link GogglesPoses} says. Worn from a Curios slot over a
+ * <p>The goggles are three models: the straps, fixed on the head, the optic, which slides ({@link GogglesRig}), and
+ * its lenses, lit while over the eyes. The optic rests pushed up on the forehead and comes down over the eyes while the player has an FPV session, as {@link GogglesPoses} says. Worn from a Curios slot over a
  * helmet, the goggles are drawn a little larger, outside it.
  */
 public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -42,13 +41,9 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
     private static final ModelResourceLocation STRAP_BOUND = model("fpv_goggles_worn_strap_bound");
     private static final ModelResourceLocation OPTIC = model("fpv_goggles_worn_optic");
     private static final ModelResourceLocation OPTIC_BOUND = model("fpv_goggles_worn_optic_bound");
-    /* The preview under review (GogglesLook): its lenses are a part of their own, lit while over the eyes. */
-    private static final ModelResourceLocation NEW_STRAP = model("new_fpv_goggles_worn_strap");
-    private static final ModelResourceLocation NEW_STRAP_BOUND = model("new_fpv_goggles_worn_strap_bound");
-    private static final ModelResourceLocation NEW_OPTIC = model("new_fpv_goggles_worn_optic");
-    private static final ModelResourceLocation NEW_OPTIC_BOUND = model("new_fpv_goggles_worn_optic_bound");
-    private static final ModelResourceLocation NEW_LENS = model("new_fpv_goggles_worn_lens");
-    private static final ModelResourceLocation NEW_LENS_LIVE = model("new_fpv_goggles_worn_lens_live");
+    /** The lenses, a part of their own: lit while over the eyes. */
+    private static final ModelResourceLocation LENS = model("fpv_goggles_worn_lens");
+    private static final ModelResourceLocation LENS_LIVE = model("fpv_goggles_worn_lens_live");
     /** Scale of the goggles worn over a helmet, about the centre of the head. */
     private static final float OVER_HELMET_SCALE = 1.1F;
 
@@ -65,12 +60,8 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         event.register(STRAP_BOUND);
         event.register(OPTIC);
         event.register(OPTIC_BOUND);
-        event.register(NEW_STRAP);
-        event.register(NEW_STRAP_BOUND);
-        event.register(NEW_OPTIC);
-        event.register(NEW_OPTIC_BOUND);
-        event.register(NEW_LENS);
-        event.register(NEW_LENS_LIVE);
+        event.register(LENS);
+        event.register(LENS_LIVE);
     }
 
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
@@ -96,8 +87,6 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         boolean bound = PairableItems.boundRcu(stack) != null;
         ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
         boolean overHelmet = !helmet.isEmpty() && !FpvGoggles.isGoggles(helmet);
-        boolean preview = GogglesLook.of(stack) == GogglesLook.PREVIEW;
-        GogglesRig.Fit fit = GogglesLook.of(stack).fit();
         float hinge = GogglesPoses.frame(player.getUUID()).hinge();
         VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
 
@@ -109,17 +98,13 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
             poseStack.scale(OVER_HELMET_SCALE, OVER_HELMET_SCALE, OVER_HELMET_SCALE);
         }
         poseStack.translate(-0.5F, -0.5F, -0.5F);
-        draw(poseStack, consumer, manager.getModel(preview ? bound ? NEW_STRAP_BOUND : NEW_STRAP : bound ? STRAP_BOUND : STRAP), packedLight);
-        poseStack.translate(0.0F, (fit.pivotY() + fit.lift(hinge)) / 16.0F, (fit.pivotZ() - fit.forward(hinge)) / 16.0F);
-        poseStack.mulPose(Axis.XP.rotationDegrees(fit.angleDegrees(hinge)));
-        poseStack.translate(0.0F, -fit.pivotY() / 16.0F, -fit.pivotZ() / 16.0F);
-        draw(poseStack, consumer, manager.getModel(preview ? bound ? NEW_OPTIC_BOUND : NEW_OPTIC
-                : bound ? OPTIC_BOUND : OPTIC), packedLight);
-        if (preview) {
-            boolean live = hinge >= 1.0F;
-            draw(poseStack, consumer, manager.getModel(live ? NEW_LENS_LIVE : NEW_LENS),
-                    live ? LightTexture.FULL_BRIGHT : packedLight);
-        }
+        draw(poseStack, consumer, manager.getModel(bound ? STRAP_BOUND : STRAP), packedLight);
+        poseStack.translate(0.0F, (GogglesRig.PIVOT_Y + GogglesRig.lift(hinge)) / 16.0F, (GogglesRig.PIVOT_Z - GogglesRig.forward(hinge)) / 16.0F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(GogglesRig.angleDegrees(hinge)));
+        poseStack.translate(0.0F, -GogglesRig.PIVOT_Y / 16.0F, -GogglesRig.PIVOT_Z / 16.0F);
+        draw(poseStack, consumer, manager.getModel(bound ? OPTIC_BOUND : OPTIC), packedLight);
+        boolean live = hinge >= 1.0F;
+        draw(poseStack, consumer, manager.getModel(live ? LENS_LIVE : LENS), live ? LightTexture.FULL_BRIGHT : packedLight);
         poseStack.popPose();
     }
 

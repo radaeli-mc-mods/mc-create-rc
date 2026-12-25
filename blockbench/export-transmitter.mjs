@@ -15,7 +15,7 @@
 //   models/item/<id>/full.json                       the whole model: every group, each telescopic antenna
 //                                                    (ant_section_* or ant_<side>_section_*) retracted, each section
 //                                                    showing 1 unit (DESIGN-CONTROLE T2), and each keypad half
-//                                                    (keypad_left, keypad_right, modelled open) folded under the body
+//                                                    (keypad_left, keypad_right, modelled open) slid in under the body
 //
 // Cubes keep their names, faces and rotations. UVs go from the .bbmodel's texture pixels to Minecraft's 0..16.
 import fs from 'node:fs';
@@ -63,7 +63,7 @@ bb.outliner.forEach(node => {
   walk(node, null);
 });
 
-const round = v => Math.round(v * 1e4) / 1e4;
+const round = v => Math.round(v * 1e6) / 1e6;
 function mcElement(e) {
   const faces = {};
   for (const [face, f] of Object.entries(e.faces)) {
@@ -104,6 +104,11 @@ for (const g of groups) {
 }
 
 // ---------------------------------------------------------------- inventory model: antennas retracted, keypad closed
+// The T3 case is modelled closed, and closed it hides its controls and keys: the held item leaves them out. Its
+// antennas narrow away from the case, so retracted only the widest section shows (TransmitterShape.Telescopic).
+const CASE = groups.some(g => g.name === 'keypad_keys');
+const hidden = (e, g) => CASE && (g.name === 'keypad_keys' || g.name.startsWith('stick_') || CONTROL.test(e.name)
+  || (SECTION.test(g.name) && !g.name.endsWith('_1')));
 const SECTION = /^(ant_(?:[a-z]+_)?)section_(\d+)$/;
 const antennas = new Map(); // prefix -> { sections: [group...] sorted, base }
 for (const g of groups) {
@@ -115,21 +120,6 @@ for (const g of groups) {
 for (const a of antennas.values()) {
   a.sections.sort((x, y) => x.name.localeCompare(y.name));
   a.base = Math.max(...a.sections[0].elements.map(e => e.to[2]));
-}
-// Keypad halves turn 180 degrees about their hinge, on the z axis at the foot of a cheek (TransmitterShape.ADVANCED).
-const KEYPAD_HINGE = { keypad_left: [0, 0], keypad_right: [16, 0] };
-const flip = uv => [uv[2], uv[3], uv[0], uv[1]];
-function closed(out, [hx, hy]) {
-  const from = out.from, to = out.to;
-  out.from = [2 * hx - to[0], 2 * hy - to[1], from[2]];
-  out.to = [2 * hx - from[0], 2 * hy - from[1], to[2]];
-  // Turned half a turn about z: up and down, east and west trade places, and every face is upside down.
-  const swap = { up: 'down', down: 'up', east: 'west', west: 'east', north: 'north', south: 'south' };
-  const faces = {};
-  for (const [face, f] of Object.entries(out.faces)) faces[swap[face]] = { ...f, uv: flip(f.uv) };
-  out.faces = faces;
-  if (out.rotation) throw new Error(`${out.name}: a rotated cube cannot fold with the keypad`);
-  return out;
 }
 function retracted(e, g) {
   const out = mcElement(e);
@@ -144,27 +134,28 @@ function retracted(e, g) {
     out.to = [e.to[0], e.to[1], front + 1];
     for (const [face, f] of Object.entries(out.faces)) {
       const uv = f.uv.slice();
-      if (face === 'east' || face === 'west') uv[2] = round(uv[0] + (uv[2] - uv[0]) / length);
-      if (face === 'up' || face === 'down') uv[3] = round(uv[1] + (uv[3] - uv[1]) / length);
+      // East and down run from the south end, so their front unit is the last one.
+      if (face === 'east') uv[0] = round(uv[2] - (uv[2] - uv[0]) / length);
+      else if (face === 'down') uv[1] = round(uv[3] - (uv[3] - uv[1]) / length);
+      else if (face === 'west') uv[2] = round(uv[0] + (uv[2] - uv[0]) / length);
+      else if (face === 'up') uv[3] = round(uv[1] + (uv[3] - uv[1]) / length);
       f.uv = uv;
     }
   } else if (tip && antennas.has(tip[1])) {
     const a = antennas.get(tip[1]);
-    const shift = (a.base - a.sections.length - 1) - e.from[2];
+    const shift = (a.base - (CASE ? 1 : a.sections.length) - 1) - e.from[2];
     out.from = [e.from[0], e.from[1], e.from[2] + shift];
     out.to = [e.to[0], e.to[1], e.to[2] + shift];
-  } else if (KEYPAD_HINGE[g.name]) {
-    closed(out, KEYPAD_HINGE[g.name]);
   }
   return out;
 }
 const inventory = {
   credit: 'Create: RC, exported from blockbench/' + path.relative(path.join(ROOT, 'blockbench'), source).replaceAll('\\', '/'),
   textures: { 0: `create_rc:item/${id}`, particle: `create_rc:item/${id}` },
-  elements: groups.flatMap(g => g.elements.map(e => retracted(e, g))),
+  elements: groups.flatMap(g => g.elements.filter(e => !hidden(e, g)).map(e => retracted(e, g))),
   display: bb.display || {},
 };
-// The detailed model; models/item/<id>.json, written by transmitter-icons.mjs, shows it outside the GUI.
+// The detailed model; models/item/<id>.json, written by tools/icons.py, shows it outside the GUI.
 write(`models/item/${id}/full.json`, json(inventory));
 
 console.log(`Exported ${id}: ${controls.length} controls, ${groups.length} groups (${groups.map(g => `${g.name}:${g.elements.length}`).join(', ')}), ${bb.elements.length} cubes.`);

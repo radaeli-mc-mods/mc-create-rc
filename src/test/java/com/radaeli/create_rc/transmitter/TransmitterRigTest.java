@@ -3,6 +3,8 @@ package com.radaeli.create_rc.transmitter;
 import com.radaeli.create_rc.fpv.goggles.GogglesRig;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,22 +17,47 @@ final class TransmitterRigTest {
 
     @Test
     void hangingSitsOnTheBellyInFrontOfTheTorso() {
-        TransmitterRig.Placement hang = TransmitterRig.HANG;
-        for (float[] corner : corners()) {
-            float[] p = TransmitterRig.modelToSpace(hang, corner, TransmitterRig.SCALE);
-            assertTrue(p[2] < -2F, "in front of the torso: " + p[2]);
-            assertTrue(p[1] < -5F && p[1] > -12F, "between chest and belt: " + p[1]);
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            for (float[] corner : corners(tier)) {
+                float[] p = TransmitterRig.modelToSpace(tier.shape().hanging(), corner, TransmitterRig.SCALE);
+                assertTrue(p[2] < -2F, tier + " in front of the torso: " + p[2]);
+                assertTrue(p[1] < -4F && p[1] > -12F, tier + " between chest and belt: " + p[1]);
+            }
         }
     }
 
     @Test
     void heldUpTurnsTheFaceTowardsTheEyesAndStaysInFront() {
-        float[] near = TransmitterRig.modelToSpace(TransmitterRig.HOLD, new float[]{8F, 4F, 13F}, TransmitterRig.SCALE);
-        float[] far = TransmitterRig.modelToSpace(TransmitterRig.HOLD, new float[]{8F, 4F, 3F}, TransmitterRig.SCALE);
-        assertTrue(far[1] > near[1], "the antenna end is higher: the face looks up at the player");
-        for (float[] corner : corners()) {
-            assertTrue(TransmitterRig.modelToSpace(TransmitterRig.HOLD, corner, TransmitterRig.SCALE)[2] < -2F);
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            TransmitterRig.Placement raised = tier.shape().raised();
+            float[] near = TransmitterRig.modelToSpace(raised, new float[]{8F, 4F, 13F}, TransmitterRig.SCALE);
+            float[] far = TransmitterRig.modelToSpace(raised, new float[]{8F, 4F, 3F}, TransmitterRig.SCALE);
+            assertTrue(far[1] > near[1], tier + ": the antenna end is higher: the face looks up at the player");
+            for (float[] corner : corners(tier)) {
+                assertTrue(TransmitterRig.modelToSpace(raised, corner, TransmitterRig.SCALE)[2] < -2F, tier.toString());
+            }
         }
+    }
+
+    /** In use, the T3's keypad faces the eyes, in third person and in first, and its lid stays under the view. */
+    @Test
+    void theOpenLidFacesTheEyes() {
+        TransmitterShape shape = TransmitterShape.ADVANCED;
+        TransmitterShape.Keypad keypad = shape.keypad();
+        float[] middle = {8F, 7F, 7F};
+        for (boolean first : new boolean[]{false, true}) {
+            TransmitterRig.Placement placement = first ? shape.viewRaised() : shape.raised();
+            float scale = first ? TransmitterRig.VIEW_SCALE : TransmitterRig.SCALE;
+            float[] eyes = first ? new float[3] : new float[]{0F, 4F, -4F};
+            float[] face = TransmitterRig.modelToSpace(placement, keypad.swing(middle, 1F), scale);
+            float[] front = TransmitterRig.modelToSpace(placement, keypad.swing(new float[]{8F, 6F, 7F}, 1F), scale);
+            float[] normal = {front[0] - face[0], front[1] - face[1], front[2] - face[2]};
+            float[] toEyes = {eyes[0] - face[0], eyes[1] - face[1], eyes[2] - face[2]};
+            assertTrue(dot(normal, toEyes) / (len(normal) * len(toEyes)) > (first ? 0.9F : 0.4F), "first person " + first);
+        }
+        float[] top = TransmitterRig.modelToSpace(shape.viewRaised(), keypad.swing(new float[]{8F, 7F, 14F}, 1F),
+                TransmitterRig.VIEW_SCALE);
+        assertTrue(top[1] < 0F, "the lid ends under the crosshair: " + top[1]);
     }
 
     @Test
@@ -58,7 +85,8 @@ final class TransmitterRigTest {
     private static float[] body(TransmitterTier tier) {
         return switch (tier) {
             case BASIC -> new float[]{1F, 15F, 4F, 12F, 3F, 13F};
-            default -> new float[]{0F, 16F, 3F, 13F, 2F, 15F};
+            case INTERMEDIATE -> new float[]{0F, 16F, 3F, 13F, 2F, 15F};
+            case ADVANCED -> new float[]{-1F, 17F, 1F, 13F, 2F, 15F};
         };
     }
 
@@ -66,6 +94,9 @@ final class TransmitterRigTest {
     void theStrapClearsTheBodyHangingAndHeld() {
         for (TransmitterTier tier : TransmitterTier.values()) {
           float[] body = body(tier);
+          if (tier.shape().strapVia(true) != null) {
+              continue; // the case: theStrapGoesRoundTheClosedCase
+          }
           for (TransmitterRig.Placement placement : new TransmitterRig.Placement[]{TransmitterRig.HANG, TransmitterRig.HOLD}) {
             for (boolean right : new boolean[]{false, true}) {
                 float[] hook = TransmitterRig.modelToSpace(placement, tier.shape().hook(right), TransmitterRig.SCALE);
@@ -83,6 +114,26 @@ final class TransmitterRigTest {
                 }
             }
           }
+        }
+    }
+
+    /** Up the side of the closed case and over its edge, clear of the lid, on the way to the chest. */
+    @Test
+    void theStrapGoesRoundTheClosedCase() {
+        TransmitterShape shape = TransmitterShape.ADVANCED;
+        TransmitterRig.Placement placement = shape.hanging();
+        for (boolean right : new boolean[]{false, true}) {
+            float[] chest = toModel(placement, TransmitterRig.side(TransmitterRig.STRAP_FRONT, right));
+            float[][] way = {shape.hook(right), shape.strapVia(right), chest};
+            for (int leg = 0; leg < 2; leg++) {
+                for (int k = 0; k <= 20; k++) {
+                    float t = k / 20F;
+                    float[] p = {way[leg][0] + (way[leg + 1][0] - way[leg][0]) * t,
+                            way[leg][1] + (way[leg + 1][1] - way[leg][1]) * t, way[leg][2] + (way[leg + 1][2] - way[leg][2]) * t};
+                    assertFalse(p[0] > -1F && p[0] < 17F && p[1] > 2F && p[1] < 9F && p[2] > 1F && p[2] < 13F,
+                            "right=" + right + " leg " + leg + " t=" + t + " passes through the case");
+                }
+            }
         }
     }
 
@@ -105,7 +156,7 @@ final class TransmitterRigTest {
     void bothHandsReachTheirGripsWhenHeld() {
         for (TransmitterTier tier : TransmitterTier.values()) {
           for (boolean right : new boolean[]{false, true}) {
-            float[] grip = TransmitterRig.modelToSpace(TransmitterRig.HOLD, tier.shape().grip(right, new float[4]),
+            float[] grip = TransmitterRig.modelToSpace(tier.shape().raised(), tier.shape().grip(right, new float[4]),
                     TransmitterRig.SCALE);
             float[] target = TransmitterRig.rigToRoot(grip, UPRIGHT, NECK);
             float[] shoulder = {right ? -GogglesRig.SHOULDER_X : GogglesRig.SHOULDER_X, GogglesRig.SHOULDER_Y, 0F};
@@ -142,8 +193,8 @@ final class TransmitterRigTest {
     @Test
     void theAntennaShowsOneUnitPerSectionRetractedAndTwentyFourOut() {
         TransmitterShape.Telescopic antenna = (TransmitterShape.Telescopic) TransmitterShape.INTERMEDIATE.rightAntenna();
-        assertEquals(1F, antenna.visibleSection(0F), EPSILON);
-        assertEquals(antenna.sectionLength(), antenna.visibleSection(1F), EPSILON);
+        assertEquals(1F, antenna.visibleSection(0, 0F), EPSILON);
+        assertEquals(antenna.sectionLength(), antenna.visibleSection(3, 1F), EPSILON);
         assertEquals(25F, antenna.length(1F), EPSILON, "24 of sections and the tip");
         float[] out = antenna.grab(1F);
         float[] in = antenna.grab(0F);
@@ -160,45 +211,96 @@ final class TransmitterRigTest {
     }
 
     @Test
-    void theKeypadHalvesFoldUnderTheBodyAndOpenToEitherSide() {
-        for (TransmitterShape.KeypadHalf half : TransmitterShape.ADVANCED.keypad()) {
-            assertEquals(0F, half.angle(1F), EPSILON, "open as modelled");
-            assertEquals(180F, Math.abs(half.angle(0F)), EPSILON, "closed half a turn round");
-            boolean left = half.hinge()[0] < 8F;
-            // The open half's outer edge, swung by the closing angle about the hinge, ends under the body.
-            float[] edge = {left ? -8F : 24F, 1F, 8F};
-            float[] v = TransmitterRig.rotateZ(new float[]{edge[0] - half.hinge()[0], edge[1] - half.hinge()[1], 0F},
-                    (float) Math.toRadians(half.angle(0F)));
-            assertEquals(8F, half.hinge()[0] + v[0], EPSILON, "both halves meet under the middle");
-            assertTrue(half.hinge()[1] + v[1] < 0F, "under the body");
-            float[] midway = TransmitterRig.rotateZ(new float[]{edge[0] - half.hinge()[0], 0F, 0F},
-                    (float) Math.toRadians(half.angle(0.5F)));
-            assertTrue(midway[1] < -7F, "it swings below the body, away from the hands");
+    void theCasesAntennasGoInsideOneAnotherAndShowOneUnitClosed() {
+        for (boolean right : new boolean[]{false, true}) {
+            TransmitterShape.Telescopic antenna = (TransmitterShape.Telescopic) TransmitterShape.ADVANCED.antenna(right);
+            assertEquals(3, antenna.sections());
+            assertEquals(2F, antenna.length(0F), EPSILON, "closed: the widest section and the tip");
+            assertEquals(25F, antenna.length(1F), EPSILON);
+            assertEquals(0F, antenna.sectionTransform(1, 0F)[2], EPSILON, "the second section is inside the first");
+            assertEquals(0F, antenna.sectionTransform(2, 0F)[2], EPSILON);
+            for (float e = 0F; e <= 1F; e += 0.125F) {
+                float tip = antenna.baseZ() - 3F * antenna.sectionLength() + antenna.tipShift(e);
+                assertEquals(antenna.sectionTransform(2, e)[0], tip, EPSILON, "the tip stays on the last section, e=" + e);
+            }
+            assertEquals(1F, antenna.sectionTransform(2, 1F)[2], EPSILON);
         }
     }
 
     @Test
-    void theAdvancedHandsHoldTheNearEdgeClearOfTheKeypadThenTakeTheSticks() {
+    void theLidStandsUpAtTheBackAndClearsTheAntennasAndTheHandle() {
+        TransmitterShape shape = TransmitterShape.ADVANCED;
+        TransmitterShape.Keypad keypad = shape.keypad();
+        assertArrayEquals(keypad.latch(), keypad.grab(0F), EPSILON, "closed as modelled");
+        float[] latch = keypad.grab(1F);
+        assertTrue(latch[1] > 15F && latch[2] < 2F, "the near edge ends up, over the hinge");
+        // The outer edge of the open lid's back, its lowest point, stays over the antennas (y up to 4) and the handle.
+        float[] lowest = keypad.swing(new float[]{8F, 9F, 1F}, 1F);
+        TransmitterShape.Telescopic antenna = (TransmitterShape.Telescopic) shape.rightAntenna();
+        assertTrue(lowest[1] > antenna.y() + 0.9F, "over the antennas: " + lowest[1]);
+        // Halfway the lid passes over the controls, not through them.
+        assertTrue(keypad.grab(0.5F)[1] > 10F);
+        assertEquals(new java.util.HashSet<>(List.of(1F, 15F)), new java.util.HashSet<>(List.of(keypad.key(1)[0], keypad.key(40)[0])));
+        assertEquals(8F, keypad.key(1)[2] - keypad.key(33)[2], EPSILON, "row 5 is the one by the hinge");
+    }
+
+    @Test
+    void theLeftHandHoldsTheCaseFromBelowWhileTheRightPressesTheButtonAndSwingsTheLid() {
+        TransmitterShape shape = TransmitterShape.ADVANCED;
+        float[] hold = shape.hold(false);
+        assertTrue(hold[0] > 0F && hold[0] < 8F && hold[1] <= 2F && hold[2] > 1F && hold[2] < 13F, "under its left half");
+        float[] sticks = new float[4];
+        TransmitterMotion.Frame press = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED, TransmitterMotion.T3_PRESS_TICK);
+        float[] top = shape.button().top();
+        assertArrayEquals(new float[]{top[0], top[1] - press.casing().button(), top[2]},
+                TransmitterRig.handTarget(shape, true, press, sticks), 0.01F, "the hand goes in with the button");
+        TransmitterMotion.Frame over = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED, 4.5F);
+        assertTrue(TransmitterRig.handTarget(shape, true, over, sticks)[1] > top[1] + 3F, "from a little over it");
+        TransmitterMotion.Frame opening = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED,
+                TransmitterMotion.T3_KEYPAD_OPEN_TICK - 2.5F);
+        assertTrue(opening.keypad() > 0F && opening.keypad() < 1F);
+        assertArrayEquals(shape.keypad().grab(opening.keypad()), TransmitterRig.handTarget(shape, true, opening, sticks),
+                0.05F, "then it swings the lid by its latch");
+        for (TransmitterMotion.Frame frame : List.of(press, over, opening)) {
+            assertArrayEquals(hold, TransmitterRig.handTarget(shape, false, frame, sticks), EPSILON, "the left hand holds the case");
+        }
+        TransmitterMotion.Frame closing = TransmitterMotion.DEACTIVATE.sample(TransmitterTier.ADVANCED,
+                TransmitterMotion.T3_KEYPAD_CLOSED_TICK - 1F);
+        assertTrue(closing.keypad() > 0F && closing.keypad() < 1F);
+        assertArrayEquals(hold, TransmitterRig.handTarget(shape, false, closing, sticks), EPSILON, "and again to close it");
+        assertArrayEquals(shape.keypad().grab(closing.keypad()), TransmitterRig.handTarget(shape, true, closing, sticks), EPSILON);
+    }
+
+    /** A blow knocks the case down where it is held, and leaves it alone once it has died out. */
+    @Test
+    void aBlowKnocksTheCaseDown() {
+        TransmitterRig.Placement held = TransmitterShape.ADVANCED.raised(1F);
+        assertEquals(held, held.jolted(0F, TransmitterRig.SCALE));
+        TransmitterRig.Placement hit = held.jolted(2F, TransmitterRig.SCALE);
+        assertEquals(held.y() - 2F * TransmitterRig.SCALE, hit.y(), EPSILON);
+        assertTrue(hit.pitch() < held.pitch(), "the far side dips more");
+        assertEquals(TransmitterShape.ADVANCED.raised(), TransmitterShape.ADVANCED.raised(0F), "in use it is held where it was");
+        assertEquals(TransmitterShape.BASIC.raised(), TransmitterShape.BASIC.raised(1F), "the others have one place");
+    }
+
+    /** Carried by its handle: the case hangs below the hand, upright, its lid away from the leg. */
+    @Test
+    void theCaseHangsFromTheHandByItsHandle() {
         TransmitterShape shape = TransmitterShape.ADVANCED;
         for (boolean right : new boolean[]{false, true}) {
-            float[] hold = shape.hold(right);
-            assertTrue(hold[0] > 0F && hold[0] < 16F, "between the hinges, where the keypad never swings");
-            assertTrue(hold[2] > 13F, "by the near edge");
-            assertTrue(Math.abs(hold[0] - shape.grip(right, new float[4])[0]) > 2F, "the grip in use is elsewhere");
+            float side = right ? 1F : -1F;
+            float[] hand = {side * 6F, -10F, -2F};
+            TransmitterRig.Placement inHand = TransmitterRig.inHand(shape, hand, right);
+            assertArrayEquals(hand, TransmitterRig.modelToSpace(inHand, shape.handGrip(right), TransmitterRig.SCALE), EPSILON,
+                    "the hand is on the handle");
+            float[] near = TransmitterRig.modelToSpace(inHand, new float[]{8F, 3.5F, 13F}, TransmitterRig.SCALE);
+            assertEquals(hand[0], near[0], 0.01F, "straight down");
+            assertTrue(near[1] < hand[1] - 7F && near[1] > -24F, "below the hand and over the ground: " + near[1]);
+            float[] lid = TransmitterRig.modelToSpace(inHand, new float[]{8F, 9F, 7F}, TransmitterRig.SCALE);
+            assertTrue((lid[0] - hand[0]) * side > 2F, "the lid faces away from the leg");
+            assertArrayEquals(shape.handGrip(right), shape.carryGrip(right, 0F), EPSILON);
+            assertArrayEquals(shape.sideGrip(right), shape.carryGrip(right, 1F), EPSILON, "at the chest it is held by the side");
         }
-        float[] sticks = new float[4];
-        TransmitterMotion.Frame opening = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED,
-                (TransmitterMotion.T3_LEFT_OUT_TICK + TransmitterMotion.T3_KEYPAD_OPEN_TICK) / 2F + 3F);
-        assertTrue(opening.keypad() > 0F && opening.keypad() < 1F);
-        for (boolean right : new boolean[]{false, true}) {
-            assertArrayEquals(shape.hold(right), TransmitterRig.handTarget(shape, right, opening, sticks), EPSILON,
-                    "the hands hold while the keypad opens");
-        }
-        TransmitterMotion.Frame pullingLeft = TransmitterMotion.ACTIVATE.sample(TransmitterTier.ADVANCED, 38F);
-        assertArrayEquals(shape.leftAntenna().grab(pullingLeft.antennaLeft()),
-                TransmitterRig.handTarget(shape, false, pullingLeft, sticks), EPSILON, "the left hand pulls its antenna");
-        assertArrayEquals(shape.hold(true), TransmitterRig.handTarget(shape, true, pullingLeft, sticks), EPSILON,
-                "while the right one holds");
     }
 
     @Test
@@ -298,12 +400,27 @@ final class TransmitterRigTest {
         return TransmitterRig.place(frame, TransmitterRig.HANG, TransmitterRig.HOLD, carry, inHand);
     }
 
-    private static float[][] corners() {
+    /** In first person the T3's arms lean to the case, held further away; an arm that reaches stays where it is. */
+    @Test
+    void theArmsLeanOnlyToWhatTheyDoNotReach() {
+        float[] shoulder = {-4F, 2F, -5F};
+        assertArrayEquals(shoulder, TransmitterRig.lean(shoulder, new float[]{-4F, 2F, -16F}, 1F, 0F), EPSILON);
+        assertArrayEquals(new float[]{-4F, 2F, -7F}, TransmitterRig.lean(shoulder, new float[]{-4F, 2F, -19F}, 1F, 0F), EPSILON);
+        assertArrayEquals(new float[]{-4F, 2F, -8F}, TransmitterRig.lean(shoulder, new float[]{-4F, 2F, -40F}, 1F, 0F), EPSILON,
+                "no further than the shoulder may go without showing");
+        assertArrayEquals(shoulder, TransmitterRig.lean(shoulder, new float[]{-4F, 2F, -40F}, 0F, 0F), EPSILON);
+        assertArrayEquals(new float[]{-4F, 2F, -7F}, TransmitterRig.lean(shoulder, new float[]{-4F, 2F, -15F}, 1F, 1F), EPSILON,
+                "a hand that has to touch leans until its palm is there");
+    }
+
+    /** The corners of what hangs and is held: the case with its lid, or the body. */
+    private static float[][] corners(TransmitterTier tier) {
+        boolean box = tier == TransmitterTier.ADVANCED;
         float[][] corners = new float[8][];
         int i = 0;
-        for (float x : new float[]{0F, 16F}) {
-            for (float y : new float[]{0F, 4F}) {
-                for (float z : new float[]{3F, 13F}) {
+        for (float x : box ? new float[]{-1F, 17F} : new float[]{0F, 16F}) {
+            for (float y : box ? new float[]{2F, 9F} : new float[]{0F, 4F}) {
+                for (float z : box ? new float[]{1F, 13F} : new float[]{3F, 13F}) {
                     corners[i++] = new float[]{x, y, z};
                 }
             }

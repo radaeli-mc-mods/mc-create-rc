@@ -61,7 +61,7 @@ A tela não tem código de antena: monta os cartões da lista. Um tipo novo é u
 
 1. Clique direito no RCU sem antena: abre a home com o cartão da antena vazio ("Só o alcance nativo do link do Create, N blocos"), "0 / 1 instalados" e o modo de acesso com ícone.
 2. "Gerenciar upgrades": abre o menu com o novo acabamento. Colocar uma antena de cobre: o texto da esquerda mostra o alcance. "Voltar": a home abre sem piscar o mundo e o cartão mostra o ícone, o nome, "Alcance N blocos" e a descrição.
-3. Com a home aberta, outro jogador (ou a mão, em LAN) troca a antena: o cartão atualiza sozinho. Com a antena etérea: "Ilimitado · interdimensional".
+3. Com a home aberta, outro jogador (ou a mão, em LAN) troca a antena: o cartão atualiza sozinho. Com a antena Ender: "Ilimitado · interdimensional".
 4. "Configurar acesso": voltar pelo botão do cabeçalho leva à home com o modo novo. Não há mais "Changes apply immediately" nem "ESC close".
 5. Como jogador que não é dono: "Gerenciar upgrades" desligado com a tooltip; a tela de acesso continua somente leitura.
 6. Conferir os dois idiomas e uma janela pequena (escala de GUI alta): os cartões rolam e nada se sobrepõe.

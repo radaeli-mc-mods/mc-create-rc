@@ -25,7 +25,7 @@ O estado `powered` foi visto só na prancha offline. No jogo ele volta a apagado
 
 ![Prévia](img/new_remote_control_unit.png)
 
-`/give @s create_rc:new_remote_control_unit`. O original não mudou. A prévia é um RCU completo: vincula, aceita melhorias e abre as telas. Fonte: `blockbench/remote-control-unit/new_remote_control_unit.bbmodel`.
+**Promovido em 23/12/2026:** é o RCU do jogo. Fonte: `blockbench/remote-control-unit/remote_control_unit.bbmodel`. Blocos e itens `new_*` que ficaram em mundos de teste carregam como os definitivos (apelidos em `ModContent.addFormerNames`).
 
 | Medida | Original | Prévia | Redstone Link | Content Observer |
 | --- | ---: | ---: | ---: | ---: |
@@ -58,7 +58,7 @@ As três resolvem os pontos 1, 3 e 4 do mesmo jeito: aresta no tom do andesito, 
 | A favor | Menor mudança para quem já conhece o bloco | A bobina encosta na antena e a madeira aparece de longe | Mais profundidade |
 | Contra | A madeira some a quatro blocos | A silhueta muda um pouco | O cobre quase some, e ele é a assinatura de rádio |
 
-**Escolhida em 23/12/2026: B**, que era a recomendação. É a única dentro das duas metas, e a bobina junto da antena explica a função. O contexto com Redstone Link e Content Observer está em [prancha local](../../runs/visual-review/rcu-estudo-contexto.png). Medidas e imagens deste estudo são offline. A primeira versão da tabela somava faces que nunca aparecem, como o cobre entre a bobina e a tampa. Os números acima contam só o que se vê. As opções saem de [`rcu_study.py`](../../blockbench/tools/rcu_study.py).
+**Escolhida em 23/12/2026: B**, que era a recomendação. É a única dentro das duas metas, e a bobina junto da antena explica a função. O contexto com Redstone Link e Content Observer está em [prancha local](../../runs/visual-review/rcu-estudo-contexto.png). Medidas e imagens deste estudo são offline. A primeira versão da tabela somava faces que nunca aparecem, como o cobre entre a bobina e a tampa. Os números acima contam só o que se vê. As opções saem de `rcu_study.py`, no histórico do Git (`53c61ee`).
 
 ## 1 · Trocar o contorno preto pela aresta do material · alta
 
@@ -97,6 +97,6 @@ As três resolvem os pontos 1, 3 e 4 do mesmo jeito: aresta no tom do andesito, 
 - [x] Fase 2: seleção derivada de `ANTENNA` e `GPS`, em `rcu/RcuOutline`. A colisão é o corpo, mais os dipolos enquanto estão de pé.
 - **Aceite.** A mira pega a antena e atravessa o lugar vazio dos dipolos.
 
-Com antena, os dipolos saem do contorno e da colisão. Isso vale também para o RCU original, por ser comportamento e não visual. Antena e anel do GPS entram só no contorno da prévia.
+Com antena, os dipolos saem do contorno e da colisão. Antena e anel do GPS entram só no contorno.
 
 **Limites.** O prato, o aro, o cristal e as marcas ficam fora do contorno, porque se movem. O jogo só testa a mira no bloco que ela atravessa: a parte da antena acima do bloco aparece contornada, mas mirar só nela, de lado, não seleciona o RCU.

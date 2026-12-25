@@ -14,6 +14,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -43,6 +44,14 @@ public final class RcuUpgradeTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         return level.getBlockState(pos).useItemOn(stack, level, player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    /** The T4 antenna as worlds saved it while it was called the Aether Antenna. */
+    private static CompoundTag formerAntenna() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", "create_rc:aether_antenna");
+        tag.putInt("count", 1);
+        return tag;
     }
 
     private static int stateTier(ServerLevel level, BlockPos pos) {
@@ -276,11 +285,13 @@ public final class RcuUpgradeTests {
                     RemoteControlUnitBlockEntity loaded = new RemoteControlUnitBlockEntity(pos, level.getBlockState(pos));
                     loaded.loadWithComponents(saved, level.registryAccess());
                     check(loaded.antennaTier() == 4, "the antenna did not survive a save and load");
+                    check(ItemStack.CODEC.parse(NbtOps.INSTANCE, formerAntenna()).getOrThrow()
+                            .is(ModContent.ENDER_ANTENNA.get()), "an antenna saved under its former name was lost");
                     check(loaded.rcuId().equals(id[0]), "the identity did not survive");
 
                     level.removeBlock(pos, false);
                     List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(3));
-                    check(drops.stream().anyMatch(drop -> drop.getItem().is(ModContent.AETHER_ANTENNA.get())),
+                    check(drops.stream().anyMatch(drop -> drop.getItem().is(ModContent.ENDER_ANTENNA.get())),
                             "breaking the RCU lost its antenna: " + drops);
                     check(drops.stream().noneMatch(drop -> drop.getItem().is(ModContent.REMOTE_CONTROL_UNIT_ITEM.get())
                             && !drop.getItem().getComponentsPatch().isEmpty()), "the antenna went into the RCU item");

@@ -46,13 +46,9 @@ public final class FpvCameraBlock extends BaseEntityBlock {
     private final Map<Direction, VoxelShape> collision;
 
     public FpvCameraBlock(BlockBehaviour.Properties properties) {
-        this(properties, CameraOutline.ORIGINAL);
-    }
-
-    public FpvCameraBlock(BlockBehaviour.Properties properties, CameraOutline outline) {
         super(properties);
-        selection = shapes(outline.selection());
-        collision = shapes(outline.collision());
+        selection = shapes(CameraOutline.selection());
+        collision = shapes(CameraOutline.collision());
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OBSERVING, false));
     }
 

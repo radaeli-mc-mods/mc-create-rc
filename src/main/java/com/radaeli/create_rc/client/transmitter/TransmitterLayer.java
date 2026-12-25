@@ -74,14 +74,13 @@ public final class TransmitterLayer extends RenderLayer<AbstractClientPlayer, Pl
         // Body space (y down, x to the player's left) to rig space (y up, x to the right), in pixels.
         poseStack.mulPose(Axis.ZP.rotationDegrees(180F));
         poseStack.translate(0F, 0F, -out / 16F);
-        TransmitterLook look = TransmitterLook.of(stack);
-        TransmitterRenderer.draw(poseStack, buffer, light, look, TransmitterPoses.inUse(id), placement, 1F / 16F,
-                TransmitterRig.SCALE, frame, TransmitterPoses.sticks(id),
-                TransmitterInputs.controls(id, player == net.minecraft.client.Minecraft.getInstance().player));
+        boolean own = player == net.minecraft.client.Minecraft.getInstance().player;
+        boolean lit = TransmitterInputs.lit(stack, id, own);
+        TransmitterRenderer.draw(poseStack, buffer, light, item.tier(), lit, TransmitterInputs.beacon(lit, id), placement,
+                1F / 16F, TransmitterRig.SCALE, frame, TransmitterPoses.sticks(id), TransmitterInputs.controls(id));
 
         poseStack.scale(1F / 16F, 1F / 16F, 1F / 16F);
-        TransmitterRenderer.strap(poseStack, buffer, light, 1F, strap(item.tier().shape(), frame, placement, model, id, out),
-                look);
+        TransmitterRenderer.strap(poseStack, buffer, light, 1F, strap(item.tier().shape(), frame, placement, model, id, out));
         poseStack.popPose();
     }
 
@@ -113,7 +112,18 @@ public final class TransmitterLayer extends RenderLayer<AbstractClientPlayer, Pl
                 anchor = lerp(held, chest, on);
             }
             float[] hook = TransmitterRig.modelToSpace(placement, shape.hook(right), TransmitterRig.SCALE);
-            TransmitterRenderer.strapEnd(strap, hook, anchor, front, 1F);
+            float[] via = shape.strapVia(right);
+            if (via == null) {
+                TransmitterRenderer.strapEnd(strap, hook, anchor, front, 1F);
+            } else {
+                // Up the side of the closed case and over its edge; straight to the chest once the lid is open.
+                float[] over = TransmitterRig.modelToSpace(placement, via, TransmitterRig.SCALE);
+                float[] straight = lerp(hook, anchor, 0.5F);
+                float[] bend = lerp(over, straight, Math.max(frame.keypad(), 1F - on));
+                TransmitterRenderer.strapEnd(strap, hook, bend, new float[]{right ? 1F : -1F, 0F, 0F}, 1F);
+                strap.ribbons().add(TransmitterRenderer.Ribbon.of(front, TransmitterRig.WEBBING_WIDTH,
+                        TransmitterRig.WEBBING_THICKNESS, TransmitterRenderer.WEBBING, bend, anchor));
+            }
             if (on > 0.5F) {
                 // The padded part over the shoulder, from the chest round to the back.
                 strap.ribbons().add(TransmitterRenderer.Ribbon.of(up, TransmitterRig.PAD_WIDTH,

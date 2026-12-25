@@ -1,23 +1,29 @@
-"""Runs the game and lays the original beside its preview, from the same camera and light.
+"""Runs the game and takes captures of a piece, always from the same cameras and light, on one sheet.
 
-    python blockbench/tools/compare_in_game.py basic_controller   original x preview of a controller
-    python blockbench/tools/compare_in_game.py remote_control_unit   the RCU and its preview block
+    python blockbench/tools/compare_in_game.py basic_controller   a controller in hand, worn and in use
+    python blockbench/tools/compare_in_game.py remote_control_unit   the RCU with each upgrade
     python blockbench/tools/compare_in_game.py rcu_antennas   the antennas, the dish aiming and the hoop turning
     python blockbench/tools/compare_in_game.py rcu_gps        the heading ring, alone, under each antenna and on a vehicle
     python blockbench/tools/compare_in_game.py rcu_selection  the RCU's outline with each upgrade
     python blockbench/tools/compare_in_game.py fpv_camera     the camera, its two states, six directions and outline
     python blockbench/tools/compare_in_game.py fpv_goggles    the goggles on the head: at rest, coming down and over the eyes
     python blockbench/tools/compare_in_game.py fpv_goggles_helmets   the goggles in their Curios slot, over Minecraft's helmets
-    python blockbench/tools/compare_in_game.py blocks             bench of blocks, no pairs
+    python blockbench/tools/compare_in_game.py transmitter_keypad   the T3's keypad closed, opening, open and lit, on another player
+    python blockbench/tools/compare_in_game.py transmitter_beacon   the blinking tips of a connected T3, at night
+    python blockbench/tools/compare_in_game.py transmitter_screens  configuration and control chooser of each controller
+    python blockbench/tools/compare_in_game.py icons          the item icons in the inventory and on the hotbar
+    python blockbench/tools/compare_in_game.py blocks             bench of blocks
 
-Opens a game window for about a minute; it must stay open, though not in front. Shots and board go to runs/visual-review/jogo/<piece> (outside Git: they show
+With REVIEW_SHADERS=<a pack's file name in runs/client/shaderpacks> the game runs with Iris and that pack.
+
+Opens a game window for about a minute; it must stay open, though not in front. Shots and sheet (folha.png) go to runs/visual-review/jogo/<piece> (outside Git: they show
 Create's assets).
 """
 import os, shutil, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-INTEGRATIONS = {'fpv_goggles_helmets': ('-Pintegrations=curios',)}  # the scenes that need an optional mod
+INTEGRATIONS = {'fpv_goggles_helmets': ['curios']}  # the scenes that need an optional mod
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW = ROOT / 'runs/visual-review'
 OPTIONS = '''version:3955
@@ -51,13 +57,29 @@ def launch(command, env):
     return game.wait(), ''.join(lines)
 
 
+def shaders(game, pack):
+    """Turns the shader pack on in the review's game folder. Sodium and Iris only start from a mods folder, not from
+    -Pintegrations, so they come from runs/client/mods; returns the copies, to be taken away afterwards."""
+    source, folder = ROOT / 'runs/client/shaderpacks' / pack, game / 'shaderpacks'
+    for name in ('shaderpacks', 'config', 'mods'): (game / name).mkdir(exist_ok=True)
+    if not (folder / pack).exists(): (shutil.copytree if source.is_dir() else shutil.copy)(source, folder / pack)
+    (game / 'config/iris.properties').write_text(f'enableShaders=true\nshaderPack={pack}\ndisableUpdateMessage=true\n', encoding='utf8')
+    jars = [j for name in ('sodium', 'iris') for j in (ROOT / 'runs/client/mods').glob(f'{name}-*.jar')]
+    return [Path(shutil.copy(j, game / 'mods')) for j in jars]
+
+
 def main(piece):
-    game, out = REVIEW / 'game', REVIEW / 'jogo' / piece
+    pack = os.environ.get('REVIEW_SHADERS')
+    game, out = REVIEW / 'game', REVIEW / 'jogo' / (piece + (f'_{Path(pack).stem}' if pack else ''))
     game.mkdir(parents=True, exist_ok=True)
     if not (game / 'options.txt').exists(): (game / 'options.txt').write_text(OPTIONS)
     env = {**os.environ, 'GRADLE_USER_HOME': str(ROOT / '.gradle-create_rc')}
     wrapper = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
-    code, text = launch([str(wrapper), '--offline', 'runVisualReview', f'-Ppiece={piece}', *INTEGRATIONS.get(piece, ()), '--console=plain'], env)
+    integrations, mods = INTEGRATIONS.get(piece, ()), shaders(game, pack) if pack else []
+    extra = [f'-Pintegrations={",".join(integrations)}'] if integrations else []
+    try: code, text = launch([str(wrapper), '--offline', 'runVisualReview', f'-Ppiece={piece}', *extra, '--console=plain'], env)
+    finally:
+        for jar in mods: jar.unlink()
     (REVIEW / 'compare.log').write_text(text, encoding='utf8')
     for line in text.splitlines():
         if 'REVIEW' in line or 'BUILD' in line or 'error:' in line or 'Missing textures' in line or 'Unable to load model' in line: print(line[-200:])
@@ -66,15 +88,13 @@ def main(piece):
     if any(Image.open(s).width < 640 for s in shots): sys.exit('the game window was minimised, so the captures are empty; run again and leave it open')
     out.mkdir(parents=True, exist_ok=True)
     for s in shots: shutil.copy(s, out / s.name)
-    names = [s.stem[:-9] for s in shots if s.stem.endswith('-original')]
-    if not names: return
-    w, h = 640, 360
-    board = Image.new('RGB', (w * 2, (h + 4) * len(names))); d = ImageDraw.Draw(board); font = ImageFont.load_default(18)
-    for i, n in enumerate(names):
-        for k, side in enumerate(('original', 'previa')):
-            board.paste(Image.open(out / f'{n}-{side}.png').convert('RGB').resize((w, h), Image.LANCZOS), (k * w, i * (h + 4)))
-            d.text((k * w + 8, i * (h + 4) + 6), f'{n} / {side}', (255, 255, 255), font, stroke_width=2, stroke_fill=(0, 0, 0))
-    board.save(out / 'comparacao.png'); print('board', out / 'comparacao.png')
+    w, h = 640, 360; rows = -(-len(shots) // 3)
+    board = Image.new('RGB', (w * 3, (h + 4) * rows)); d = ImageDraw.Draw(board); font = ImageFont.load_default(18)
+    for i, shot in enumerate(shots):
+        x, y = i % 3 * w, i // 3 * (h + 4)
+        board.paste(Image.open(shot).convert('RGB').resize((w, h), Image.LANCZOS), (x, y))
+        d.text((x + 8, y + 6), shot.stem, (255, 255, 255), font, stroke_width=2, stroke_fill=(0, 0, 0))
+    board.save(out / 'folha.png'); print('sheet', out / 'folha.png')
 
 
 main(sys.argv[1])

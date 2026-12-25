@@ -29,6 +29,7 @@ public final class TransmitterRig {
     /** The point the transmitter turns about, above the middle of its face. */
     public static final float[] PIVOT = {8F, 6F, 6F};
 
+    /* Where the T1 and the T2 are; the T3 case has its own (TransmitterShape#hanging, #raised, #viewRaised). */
     /** Hanging from the neck, on the belly, slightly nose down. */
     public static final Placement HANG = new Placement(0F, -6.7F, -6.6F, -8F, 0F, 0F);
     /** Held up at the lower chest, the face turned towards the eyes. */
@@ -60,6 +61,8 @@ public final class TransmitterRig {
     /** The same in first person, on the camera: a smaller nod, so the view does not lurch. */
     public static final float VIEW_BOW_PITCH_DEGREES = 9F;
     public static final float VIEW_BOW_ROLL_DEGREES = 2.5F;
+    /** How far the camera nods for each pixel the case is knocked down. */
+    public static final float VIEW_JOLT_DEGREES = 0.35F;
 
     /* The strap on the body, in rig space for the right side (x mirrored for the left). */
     public static final float[] STRAP_FRONT = {3F, -1.6F, -2.2F};
@@ -88,6 +91,9 @@ public final class TransmitterRig {
     private TransmitterRig() {
     }
 
+    /** How many degrees the far side of the case dips for each pixel it is knocked down. */
+    private static final float JOLT_PITCH = 1.6F;
+
     /** Where the transmitter is and how it is turned: anchor (the eye) and angles in degrees. */
     public record Placement(float x, float y, float z, float pitch, float yaw, float roll) {
         public Placement lerp(Placement to, float amount) {
@@ -98,6 +104,11 @@ public final class TransmitterRig {
 
         public Placement pitched(float degrees) {
             return new Placement(x, y, z, pitch + degrees, yaw, roll);
+        }
+
+        /** Knocked down by {@code jolt} model pixels, the far side a little more. */
+        public Placement jolted(float jolt, float scale) {
+            return jolt == 0F ? this : new Placement(x, y - jolt * scale, z, pitch - jolt * JOLT_PITCH, yaw, roll);
         }
 
         public float[] anchor() {
@@ -120,20 +131,32 @@ public final class TransmitterRig {
     }
 
     /** First person: the item in the hand at the bottom of the screen on its side, as its display transform draws it. */
-    public static Placement viewInHand(boolean rightHand) {
+    public static Placement viewInHand(TransmitterShape shape, boolean rightHand) {
         float side = rightHand ? 1F : -1F;
+        TransmitterShape.InHand own = shape.inHand();
+        if (own != null) {
+            return at(new float[]{side * own.viewAt()[0], own.viewAt()[1], own.viewAt()[2]}, shape.handGrip(rightHand),
+                    own.viewPitch(), side * own.viewYaw(), side * own.viewRoll(), VIEW_SCALE);
+        }
         return new Placement(side * 0.4F, -0.38F, -0.8F, 40F, -side * 18F, 0F);
     }
 
     /**
      * Where the item is in the hand when equipping begins: hanging upright from the hand by its side grip, face
-     * towards the leg, as the held item's display transforms draw it ({@code hand} from {@link #heldHand}, in rig
+     * towards the leg, or from the T3 case's handle, its lid away from the leg, as the held item's display transforms draw it ({@code hand} from {@link #heldHand}, in rig
      * space). blockbench/transmitter-held-display.mjs solves those transforms from this placement.
      */
     public static Placement inHand(TransmitterShape shape, float[] hand, boolean rightHand) {
-        float[] grip = modelToSpace(new Placement(0F, 0F, 0F, 0F, 0F, rightHand ? 90F : -90F), shape.sideGrip(rightHand),
-                SCALE);
-        return new Placement(hand[0] - grip[0], hand[1] - grip[1], hand[2] - grip[2], 0F, 0F, rightHand ? 90F : -90F);
+        float side = rightHand ? 1F : -1F;
+        TransmitterShape.InHand own = shape.inHand();
+        return own == null ? at(hand, shape.handGrip(rightHand), 0F, 0F, side * 90F, SCALE)
+                : at(hand, shape.handGrip(rightHand), own.pitch(), side * own.yaw(), side * own.roll(), SCALE);
+    }
+
+    /** The placement turned by these angles that puts the model's {@code point} at {@code where}. */
+    private static Placement at(float[] where, float[] point, float pitch, float yaw, float roll, float scale) {
+        float[] p = modelToSpace(new Placement(0F, 0F, 0F, pitch, yaw, roll), point, scale);
+        return new Placement(where[0] - p[0], where[1] - p[1], where[2] - p[2], pitch, yaw, roll);
     }
 
     /** The arm's turn while it holds an item (vanilla's ITEM arm pose), as the model part's xRot in radians. */
@@ -174,15 +197,23 @@ public final class TransmitterRig {
 
     /**
      * Where a hand is on the transmitter while it is raised, in use or lowered, in model space: from its hold
-     * towards its grip in use by the frame's {@code pilot} for that hand, and from there towards the grab point of the
-     * antenna that hand opens by the frame's {@code antenna} reach for that hand.
+     * towards its grip in use by the frame's {@code pilot} for that hand, and from there, for the right hand, towards
+     * the antenna it opens by the frame's {@code rightAntenna}, or towards the case's button and then its lid's latch
+     * by the frame's {@code casing} and {@code lidHand}.
      */
     public static float[] handTarget(TransmitterShape shape, boolean right, TransmitterMotion.Frame frame, float[] sticks) {
         float[] target = lerp(shape.hold(right), shape.grip(right, sticks), right ? frame.rightPilot() : frame.leftPilot());
-        TransmitterShape.Antenna antenna = shape.antenna(right);
-        float toAntenna = right ? frame.rightAntenna() : frame.leftAntenna();
-        if (antenna != null && toAntenna > 0F) {
-            target = lerp(target, antenna.grab(right ? frame.antenna() : frame.antennaLeft()), toAntenna);
+        if (!right) {
+            return target;
+        }
+        if (shape.rightAntenna() != null && frame.rightAntenna() > 0F) {
+            target = lerp(target, shape.rightAntenna().grab(frame.antenna()), frame.rightAntenna());
+        }
+        if (shape.button() != null && frame.casing().hand() > 0F) {
+            target = lerp(target, shape.button().palm(frame.casing().reach(), frame.casing().button()), frame.casing().hand());
+        }
+        if (shape.hasKeypad() && frame.lidHand() > 0F) {
+            target = lerp(target, shape.keypad().grab(frame.keypad()), frame.lidHand());
         }
         return target;
     }
@@ -230,6 +261,28 @@ public final class TransmitterRig {
     public static float[] handEnd(float[] shoulder, float zRot, float yRot, float xRot) {
         float[] d = GogglesRig.rotateZYX(zRot, yRot, xRot, new float[]{0F, GogglesRig.ARM_LENGTH, 0F});
         return new float[]{shoulder[0] + d[0], shoulder[1] + d[1], shoulder[2] + d[2]};
+    }
+
+    /** How far from the shoulder a first-person palm may be and still look as if it held the thing, and the longest lean. */
+    private static final float VIEW_REACH = 12F;
+    /** The same for a hand that has to be seen touching: the arm's length less half a palm, which lands on the target. */
+    private static final float VIEW_TOUCH = 8F;
+    private static final float MAX_LEAN = 3F;
+
+    /**
+     * The shoulder of a first-person arm that leans towards {@code target} when it is too far to hold: the T3 case is
+     * held further away than the others, so that its open lid stays under the crosshair. Root space, by {@code reach}.
+     *
+     * @param touch 1 for a hand that has to land on its target, like the one on the button, 0 for one that holds
+     */
+    public static float[] lean(float[] shoulder, float[] target, float reach, float touch) {
+        float x = target[0] - shoulder[0];
+        float y = target[1] - shoulder[1];
+        float z = target[2] - shoulder[2];
+        float distance = (float) Math.sqrt(x * x + y * y + z * z);
+        float lean = Math.min(MAX_LEAN, Math.max(0F, distance - lerp(VIEW_REACH, VIEW_TOUCH, touch))) * reach;
+        return lean == 0F ? shoulder : new float[]{shoulder[0] + x / distance * lean, shoulder[1] + y / distance * lean,
+                shoulder[2] + z / distance * lean};
     }
 
     /** The arm rotation {xRot, yRot} that points an arm at {@code shoulder} towards {@code target}, root space. */

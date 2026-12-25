@@ -13,6 +13,7 @@ public final class TransmitterClient {
     public static void register(IEventBus modBus) {
         modBus.addListener(TransmitterInput::onRegisterKeyMappings);
         modBus.addListener(TransmitterRenderer::registerModels);
+        modBus.addListener(TransmitterRenderer::registerBuffers);
         modBus.addListener(TransmitterLayer::addLayers);
         NeoForge.EVENT_BUS.addListener(TransmitterInput::onClientTickPre);
         NeoForge.EVENT_BUS.addListener(TransmitterClient::onClientTickPost);

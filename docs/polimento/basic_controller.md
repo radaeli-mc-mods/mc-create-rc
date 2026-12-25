@@ -8,7 +8,7 @@
 
 ![Prévia](img/new_basic_controller.png)
 
-`/give @s create_rc:basic_controller[custom_model_data=1]`. O original não mudou. Fonte: `blockbench/transmitter-t1/new_basic_controller.bbmodel`.
+**Promovido em 23/12/2026:** este desenho agora é o do jogo, sem item de prévia. Fonte: `blockbench/transmitter-t1/basic_controller.bbmodel`. Na tabela, "Original" é o modelo substituído.
 
 | Medida | Original | Prévia | Linked Controller |
 | --- | ---: | ---: | ---: |
@@ -22,7 +22,39 @@ Os percentuais contam só o que se vê, com o mesmo critério nas três colunas:
 
 Visto no jogo, com a mesma luz e câmera: na mão, vestido, abrindo, em uso, em primeira pessoa e em quadro de itens. [Comparação](../../runs/visual-review/jogo/basic_controller/comparacao.png), arquivo local.
 
-**Pendente:** seu olhar, teclas apertadas uma a uma, tela com barras de sinal em voo, shaders, noite, segundo jogador e ícone, que fica para a fase 5.
+**Pendente:** teclas apertadas uma a uma, luz apagando ao perder o sinal em voo, shaders, noite e segundo jogador. O ícone está em [ícones](icones.md).
+
+## Segunda rodada, menos ruído · 23/12/2026
+
+Você achou a prévia do T3 ruidosa. A causa valia para os três níveis, então a pintura comum mudou nos três. Fonte: `blockbench/tools/controller_paint.py`.
+
+- **Um tom por peça pequena.** Tecla, chave, stick, luva e gatilho têm 1 a 3 px por lado. O degradê pintado neles virava pontos soltos, e o jogo já sombreia cada face.
+- **Um rebaixo por lado.** Stick e teclas dividem a mesma base escura, sem miolo mais escuro.
+- **Duas famílias de tecla.** Osso para D-pad e botões de face, latão para todo o resto.
+
+| Contraste médio | Original | Primeira rodada | Segunda rodada |
+| --- | ---: | ---: | ---: |
+| T1 | 31,9 | 15,3 | 9,7 |
+| T2 | 30,6 | 15,0 | 9,5 |
+| T3 | 36,7 | 23,9 | 7,0 |
+
+Cores por controle na segunda rodada: 16, 17 e 20. Visto no jogo de novo, nas mesmas cenas.
+
+## Terceira rodada, tampa limpa · 23/12/2026
+
+Três pedidos seus, os dois primeiros nos três níveis:
+
+- **Sem rebaixo.** Saiu a base escura atrás dos direcionais, dos botões de face e dos sticks. A tampa é andesito liso.
+- **Sem telinha.** Saíram a tela, a moldura e as barras de sinal. Ficaram 2 px de luz, e a intensidade do sinal continua no HUD do FPV.
+- **Antenas do T3 em zinco.** As hastes voltaram ao cinza. As luvas seguem em ender e as pontas em cobre. Depois o T3 virou uma [maleta](advanced_controller.md), sem luvas e com as pontas em ender.
+
+Antes a luz acendia sempre que o controle era erguido. Sem as barras, ela passou a indicar conexão: acende com o controle em uso, vinculado a um RCU e, para quem está em FPV, com sinal (`TransmitterInputs.lit`).
+
+| Contraste médio | Segunda rodada | Terceira rodada |
+| --- | ---: | ---: |
+| T1 | 9,7 | 7,0 |
+| T2 | 9,5 | 6,9 |
+| T3 | 7,0 | 5,6 |
 
 ## Evidências e limites
 

@@ -5,7 +5,7 @@ package com.radaeli.create_rc.rcu;
  *
  * <p>The dish points at a player like a small servo: once a second it takes a new direction ({@link #slot}), then
  * sweeps there in one eased move that starts and ends at rest, runs a touch past and settles back. It only takes
- * another direction once it has stopped, so nothing is looked up while it moves. The aether antenna's hoop is a
+ * another direction once it has stopped, so nothing is looked up while it moves. The ender antenna's hoop is a
  * {@link Rotor}: it gathers speed instead of starting at it, and turns faster while someone pilots. Its crystal grows
  * into place once the antenna is seated, then floats and turns the other way.
  */

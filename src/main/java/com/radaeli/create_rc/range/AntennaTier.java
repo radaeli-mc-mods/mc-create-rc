@@ -10,7 +10,7 @@ public enum AntennaTier {
     COPPER(1, "copper_antenna"),
     BRASS(2, "brass_antenna"),
     DISH(3, "dish_antenna"),
-    AETHER(4, "aether_antenna");
+    ENDER(4, "ender_antenna");
 
     private final int level;
     private final String itemId;

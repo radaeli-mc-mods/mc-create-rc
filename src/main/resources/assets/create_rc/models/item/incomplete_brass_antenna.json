@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "create_rc:item/brass_antenna"
+    "layer0": "create_rc:item/incomplete_brass_antenna"
   }
 }

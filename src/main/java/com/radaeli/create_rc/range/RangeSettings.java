@@ -7,8 +7,8 @@ package com.radaeli.create_rc.range;
  * @param tier1Blocks               range of the copper antenna
  * @param tier2Blocks               range of the brass antenna
  * @param tier3Blocks               range of the dish antenna
- * @param tier4Unlimited            the aether antenna has no limit; otherwise it reaches {@code tier4Blocks}
- * @param tier4Blocks               range of the aether antenna when it is not unlimited
+ * @param tier4Unlimited            the ender antenna has no limit; otherwise it reaches {@code tier4Blocks}
+ * @param tier4Blocks               range of the ender antenna when it is not unlimited
  * @param degradationZone           the last fraction of a range, 0 to 0.9, where the link degrades before it ends
  * @param unlimitedCrossesDimensions an unlimited antenna also reaches other dimensions
  */

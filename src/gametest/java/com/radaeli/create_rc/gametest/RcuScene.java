@@ -185,13 +185,13 @@ final class RcuScene {
     }
 
     /**
-     * Places an RCU the way a player would, with the aether antenna installed: most tests stand far from their
+     * Places an RCU the way a player would, with the ender antenna installed: most tests stand far from their
      * installation and are about something other than range, which is unlimited with it. The range tests place
      * theirs with {@link #placeBareUnit}.
      */
     static RemoteControlUnitBlockEntity placeUnit(ServerLevel level, BlockPos pos, @Nullable Player placer) {
         RemoteControlUnitBlockEntity unit = placeBareUnit(level, pos, placer);
-        unit.upgrades().setItem(UpgradeType.ANTENNA.slot(), new ItemStack(ModContent.AETHER_ANTENNA.get()));
+        unit.upgrades().setItem(UpgradeType.ANTENNA.slot(), new ItemStack(ModContent.ENDER_ANTENNA.get()));
         return unit;
     }
 

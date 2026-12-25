@@ -109,7 +109,7 @@ Não existe pesquisa de opinião publicada sobre isso. O que segue é evidência
 | 1 | Antena de cobre | 512 | Crafting comum: Redstone Link, barras de cobre, chapa de ferro |
 | 2 | Antena de latão | 2048 | Sequenced assembly sobre a antena 1: chapa de latão, válvula eletrônica (electron tube) |
 | 3 | Antena parabólica | 4096 | Mechanical crafting com a antena 2, precision mechanisms e chapas de latão |
-| 4 | Antena etérea | infinito, entre dimensões | Mechanical crafting com a antena 3, nether star e um item de endgame do Create/Aeronautics |
+| 4 | Antena Ender | infinito, entre dimensões | Mechanical crafting com a antena 3, nether star e um item de endgame do Create/Aeronautics |
 
 Valores decididos: 512, 2048, 4096 e infinito. O primeiro tier já fica bem acima dos 256 nativos, e o segundo passa dos 1500 blocos do Droneworks. São só os padrões: a config do servidor pode mudá-los.
 
