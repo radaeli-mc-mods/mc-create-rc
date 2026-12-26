@@ -9,17 +9,19 @@
 
 - Windows 11, Java 21
 - Minecraft 1.21.1, NeoForge 21.1.265, Create 6.0.10, Create Aeronautics 1.3.2, Sable 2.0.5
-- R-UI 0.15.0 **ainda não publicada**, passada com `-Pr_ui_lib_jar`. A fixação continua na 0.14.0, com a qual esta branch não compila.
+- R-UI 0.15.0 **local, ainda não publicada**: o jar fica em `libs/r-ui-lib-neoforge-0.15.0.jar`, que o Git ignora, e o Gradle o usa no lugar da fixação em todo comando fora do CI. O mod já declara `[0.15.0,)`. Falta trocar a fixação (coordenada e sha1) quando a versão sair; até lá, um checkout sem esse jar, como o do CI, não compila.
 
 ## Resultado resumido
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Build completo (inclui testes unitários) | `build --no-daemon --no-parallel` | BUILD SUCCESSFUL; 439 testes unitários, 0 falhas. `verifyPinnedDependencies` passa em separado: com a lib local ele recusa o jar, de propósito |
-| GameTests sem mods opcionais | `runGameTest` | 119 de 119 em quatro de cinco execuções; em uma falhou `aVehicleFlownFarAwayStaysUnderControl`, intermitente já registrado em VALIDACAO-CONTROLE-T2 |
-| GameTests com os três | `runGameTest -Pintegrations=tweaked,curios,ftbchunks` | "All 119 required tests passed", duas execuções |
+| Build completo (inclui testes unitários) | `build --no-daemon --no-parallel` | BUILD SUCCESSFUL; 439 testes unitários, 0 falhas. `verifyPinnedDependencies` confere os outros artefatos e avisa que a R-UI local não foi conferida |
+| GameTests sem mods opcionais | `runGameTest` | 119 de 119 em cinco de seis execuções; em uma falhou `aVehicleFlownFarAwayStaysUnderControl`, intermitente já registrado em VALIDACAO-CONTROLE-T2 |
+| GameTests com os três | `runGameTest -Pintegrations=tweaked,curios,ftbchunks` | "All 119 required tests passed", três execuções |
 | Telas no jogo | `compare_in_game.py screens` | 150 capturas (3 tamanhos, 2 idiomas), nenhum controle coberto nem texto cortado sem tooltip |
 | Arrastar um sinal para outro comando e de volta | na mesma execução | 36 de 36 trocas gravadas no transmissor vestido |
+| Arrastar um botão para um analógico, parando sobre a aba | na mesma execução, em inglês | 9 de 9: a aba abriu durante o arraste e a troca foi gravada |
+| Preencher o comando escolhido com itens do inventário | na mesma execução, em inglês | 9 de 9. Chama o que o Shift + clique chama, sem a tecla Shift de verdade |
 | R-UI 0.15.0 | `runClient -PuiValidation` | 137 checagens em cada loader |
 
 ## O que mudou
@@ -57,8 +59,8 @@
 
 1. Tirar e pôr a antena e o GPS na primeira tela: clique, Shift + clique, Q e teclas da hotbar.
 2. Limpar um comando com a lista rolada até o fim: nada fica atrás da barra.
-3. "Buscar links" perto de receptores e reorganizar arrastando, inclusive de um botão para um analógico, parando sobre a aba.
-4. Shift + clique num item do inventário com um comando selecionado: preenche a frequência dele.
+3. "Buscar links" perto de receptores e reorganizar arrastando.
+4. Shift + clique num item do inventário com um comando selecionado, com a tecla de verdade.
 5. Comparar o quadrado de teste do analógico com a pilotagem real, com teclas, mouse e gamepad.
 6. Mudar o acesso e a lista de jogadores com um segundo jogador olhando a mesma tela.
 7. Conferir as telas com o JEI aberto.
