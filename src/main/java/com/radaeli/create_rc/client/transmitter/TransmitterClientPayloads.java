@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.transmitter;
 
+import com.radaeli.create_rc.client.transmitter.config.TransmitterConfigScreen;
 import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
 import com.radaeli.create_rc.transmitter.net.TransmitterPayloads;
 import net.minecraft.client.Minecraft;

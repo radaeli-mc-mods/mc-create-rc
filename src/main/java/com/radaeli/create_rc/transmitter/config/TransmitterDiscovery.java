@@ -50,8 +50,6 @@ public final class TransmitterDiscovery {
                 .map(FrequencyPair::of).filter(pair -> !pair.isEmpty()).toList());
         PacketDistributor.sendToPlayer(player, new ConfigPayloads.DiscoveryResult(session, outcome.found(),
                 outcome.added(), outcome.alreadyBound(), outcome.notFit()));
-        player.displayClientMessage(Component.translatable("message.create_rc.transmitter.discovered",
-                outcome.added(), outcome.found()), true);
     }
 
     /** Puts {@code found} on the free buttons of {@code transmitter}; the part of discovery that needs no world. */

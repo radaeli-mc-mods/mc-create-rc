@@ -12,7 +12,6 @@ import com.radaeli.create_rc.range.ReachRules;
 import com.radaeli.create_rc.range.RemoteReach;
 import com.radaeli.create_rc.rcu.RcuEntry;
 import com.radaeli.create_rc.rcu.RcuSavedData;
-import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.rcu.UpgradeType;
@@ -114,7 +113,7 @@ public final class GpsTests {
                     RcuEntry old = reload(saved, level, id[0]);
                     check(!old.gps() && old.antennaTier() == 1, "an older save: " + old.upgrades());
 
-                    unit.upgrades().setItem(RcuUpgradesMenu.GPS_SLOT, ItemStack.EMPTY);
+                    unit.upgrades().setItem(UpgradeType.GPS.slot(), ItemStack.EMPTY);
                     check(!shown(level, pos), "the block state still shows the GPS");
                     entry = RcuScene.entry(level, id[0]);
                     check(!entry.gps() && entry.antennaTier() == 1, "taking the GPS out: " + entry.upgrades());
@@ -165,7 +164,7 @@ public final class GpsTests {
                 .thenWaitUntil(() -> check(view(observer).state() == SessionState.ACTIVE, "not back in range"))
                 .thenExecute(() -> {
                     check(status(server, observer).gps().fix() != null, "no position back in range");
-                    unit(level, installed[0], rig).upgrades().setItem(RcuUpgradesMenu.GPS_SLOT, ItemStack.EMPTY);
+                    unit(level, installed[0], rig).upgrades().setItem(UpgradeType.GPS.slot(), ItemStack.EMPTY);
                     FpvPayloads.Status status = status(server, observer);
                     check(status.gps().equals(GpsReport.NONE), "the GPS outlived its removal: " + status);
                     check(view(observer).state() == SessionState.ACTIVE, "taking the GPS out ended the view");

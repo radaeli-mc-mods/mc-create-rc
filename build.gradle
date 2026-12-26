@@ -68,6 +68,10 @@ def pins = new Properties()
 file('gradle/pinned-artifacts.properties').withInputStream { pins.load(it) }
 
 def pinned = { String name ->
+    // -Pr_ui_lib_jar=<path>: try an R-UI build that is not published yet. Never used by CI or releases.
+    if (name == 'r_ui_lib' && providers.gradleProperty('r_ui_lib_jar').isPresent()) {
+        return files(providers.gradleProperty('r_ui_lib_jar').get())
+    }
     def coordinates = pins.getProperty("${name}.coordinates")
     if (coordinates == null) throw new GradleException("No pinned coordinates for '${name}'")
     def configuration = configurations.detachedConfiguration(dependencies.create(coordinates))

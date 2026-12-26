@@ -1,5 +1,7 @@
 # Validação do ajuste A2 — transmitter: vincular, configurar e aprender um link
 
+> **Atualizado em 2026-12-25.** A tela de configuração descrita aqui (abas, linhas, prévia 3D, linha "último relatório") foi refeita; vale [VALIDACAO-UI-UX.md](VALIDACAO-UI-UX.md).
+
 **Estado:** implementado — aguardando validação em jogo. O cliente do jogo **não** foi executado: a tela de escolha, a tela de configuração nova, os toasts e o arraste do JEI não foram vistos.
 **Data:** 2026-12-11
 **Plano:** [PLANO-AJUSTES-POS-FASE-12.md](PLANO-AJUSTES-POS-FASE-12.md), fase A2 (itens 5, 6 e 7)

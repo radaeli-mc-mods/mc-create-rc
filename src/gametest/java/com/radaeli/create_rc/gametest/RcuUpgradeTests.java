@@ -3,8 +3,8 @@ package com.radaeli.create_rc.gametest;
 import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.permissions.RcuAccessPayloads;
 import com.radaeli.create_rc.permissions.RcuAccessService;
-import com.radaeli.create_rc.rcu.RcuUpgradeService;
-import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
+import com.radaeli.create_rc.rcu.RcuMenu;
+import com.radaeli.create_rc.rcu.RcuScreenLayout;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.rcu.UpgradeType;
@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -170,15 +171,14 @@ public final class RcuUpgradeTests {
                     RemoteControlUnitBlockEntity unit = RcuScene.unit(level, pos);
                     RcuScene.stand(owner, pos);
                     owner.getInventory().clearContent();
-                    RcuUpgradesMenu menu = new RcuUpgradesMenu(1, owner.getInventory(), unit, unit.rcuId());
+                    RcuMenu menu = new RcuMenu(1, owner.getInventory(), unit);
 
                     check(menu.slots.size() == 2 + 36, "the menu has " + menu.slots.size() + " slots");
-                    check(menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).x == RcuUpgradesMenu.UPGRADE_X
-                                    && menu.getSlot(RcuUpgradesMenu.ANTENNA_SLOT).y == RcuUpgradesMenu.ANTENNA_Y,
-                            "the antenna slot is not where the screen draws it");
-                    check(menu.getSlot(RcuUpgradesMenu.GPS_SLOT).x == RcuUpgradesMenu.UPGRADE_X
-                                    && menu.getSlot(RcuUpgradesMenu.GPS_SLOT).y == RcuUpgradesMenu.GPS_Y,
-                            "the GPS slot is not where the screen draws it");
+                    for (UpgradeType type : UpgradeType.values()) {
+                        check(menu.getSlot(type.slot()).x == RcuScreenLayout.UPGRADE_X
+                                        && menu.getSlot(type.slot()).y == RcuScreenLayout.upgradeY(type.slot()),
+                                "the slot of " + type + " is not where the screen draws it");
+                    }
                     check(menu.getSlot(1).mayPlace(new ItemStack(ModContent.GPS_MODULE.get())), "a GPS is refused");
                     check(!menu.getSlot(1).mayPlace(new ItemStack(ModContent.DISH_ANTENNA.get())),
                             "an antenna fits the GPS slot");
@@ -209,7 +209,7 @@ public final class RcuUpgradeTests {
                     check(owner.getInventory().countItem(ModContent.COPPER_ANTENNA.get()) == 1, "the second antenna was lost");
 
                     // Shift-click from the antenna slot: back to the inventory, and the RCU has none.
-                    menu.quickMoveStack(owner, RcuUpgradesMenu.ANTENNA_SLOT);
+                    menu.quickMoveStack(owner, UpgradeType.ANTENNA.slot());
                     check(unit.antennaTier() == 0 && stateTier(level, pos) == 0
                             && RcuScene.entry(level, id[0]).antennaTier() == 0, "taking the antenna out left it in place");
                     check(owner.getInventory().countItem(ModContent.DISH_ANTENNA.get()) == 1, "the antenna was lost");
@@ -218,7 +218,7 @@ public final class RcuUpgradeTests {
                     owner.getInventory().setItem(13, new ItemStack(ModContent.GPS_MODULE.get()));
                     menu.quickMoveStack(owner, 2 + 4);
                     check(unit.upgradeMirror().gps() && RcuScene.entry(level, id[0]).gps(), "the GPS did not reach its slot");
-                    menu.quickMoveStack(owner, RcuUpgradesMenu.GPS_SLOT);
+                    menu.quickMoveStack(owner, UpgradeType.GPS.slot());
                     check(!unit.upgradeMirror().gps()
                             && owner.getInventory().countItem(ModContent.GPS_MODULE.get()) == 1, "the GPS was lost");
 
@@ -232,7 +232,7 @@ public final class RcuUpgradeTests {
 
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "upgrade_open",
             timeoutTicks = 300)
-    public static void theMenuOpensForTheOwnerOnlyAndNearTheBlock(GameTestHelper helper) {
+    public static void theScreenOpensForAnyoneNearTheBlock(GameTestHelper helper) {
         RcuScene.releaseAll();
         ServerLevel level = helper.getLevel();
         BlockPos pos = new BlockPos(7540, 100, 3000);
@@ -248,16 +248,92 @@ public final class RcuUpgradeTests {
                     check(id[0] != null, "identity not assigned yet");
                 })
                 .thenExecute(() -> {
+                    // Anyone beside the block sees its screen; what a stranger may do in it is the next test's.
                     RcuScene.stand(stranger, pos);
-                    check(!RcuUpgradeService.open(stranger, id[0]), "a stranger opened the upgrades");
-                    check(!(stranger.containerMenu instanceof RcuUpgradesMenu), "a stranger holds the menu");
+                    check(RcuAccessService.openScreen(stranger, level, pos), "a stranger could not look at the RCU");
 
                     owner.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 50);
-                    check(!RcuUpgradeService.open(owner, id[0]), "the menu opened from 50 blocks away");
+                    check(!RcuAccessService.openScreen(owner, level, pos), "the screen opened from 50 blocks away");
 
                     RcuScene.stand(owner, pos);
-                    check(RcuUpgradeService.open(owner, id[0]), "the owner could not open the upgrades");
-                    // A fake player has no connection and keeps no menu, so the menu itself is covered by the test above.
+                    check(RcuAccessService.openScreen(owner, level, pos), "the owner could not open the screen");
+                    // A fake player has no connection and keeps no menu, so the menu itself is covered by the tests around.
+                })
+                .thenExecute(() -> RcuScene.releaseAll())
+                .thenSucceed();
+    }
+
+    /** Every way a click moves an item between the RCU's slots, the inventory, the hotbar and the ground. */
+    private static void tryEverything(RcuMenu menu, ServerPlayer player) {
+        int antenna = UpgradeType.ANTENNA.slot();
+        int gps = UpgradeType.GPS.slot();
+        menu.clicked(antenna, 0, ClickType.PICKUP, player);
+        menu.clicked(antenna, 1, ClickType.PICKUP, player);
+        menu.clicked(antenna, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(antenna, 3, ClickType.SWAP, player);
+        menu.clicked(antenna, 40, ClickType.SWAP, player);
+        menu.clicked(antenna, 0, ClickType.THROW, player);
+        menu.clicked(antenna, 1, ClickType.THROW, player);
+        // A copper antenna on the pointer gathers its likes on a double click, and must not enter by click or drag.
+        menu.setCarried(new ItemStack(ModContent.COPPER_ANTENNA.get()));
+        menu.clicked(menu.slots.size() - 1, 0, ClickType.PICKUP_ALL, player);
+        menu.clicked(antenna, 0, ClickType.PICKUP, player);
+        menu.setCarried(new ItemStack(ModContent.GPS_MODULE.get()));
+        menu.clicked(gps, 0, ClickType.PICKUP, player);
+        menu.clicked(-999, 0, ClickType.QUICK_CRAFT, player);
+        menu.clicked(gps, 1, ClickType.QUICK_CRAFT, player);
+        menu.clicked(-999, 2, ClickType.QUICK_CRAFT, player);
+        menu.setCarried(ItemStack.EMPTY);
+        // From the inventory: a shift-click on an upgrade must not fill the empty slot.
+        player.getInventory().setItem(9, new ItemStack(ModContent.GPS_MODULE.get()));
+        menu.quickMoveStack(player, UpgradeType.values().length);
+        player.getInventory().setItem(3, new ItemStack(ModContent.GPS_MODULE.get()));
+        menu.clicked(gps, 3, ClickType.SWAP, player);
+    }
+
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "upgrade_guard",
+            timeoutTicks = 300)
+    public static void onlyWhoMayChangeTheRcuMovesItsUpgrades(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = new BlockPos(7560, 100, 3000);
+        RcuScene.force(level, pos, 1);
+        ServerPlayer owner = RcuScene.placer(level);
+        ServerPlayer stranger = RcuScene.placer(level);
+        UUID[] id = new UUID[1];
+
+        helper.startSequence()
+                .thenExecute(() -> RcuScene.placeBareUnit(level, pos, owner))
+                .thenWaitUntil(() -> {
+                    id[0] = RcuScene.unitId(level, pos);
+                    check(id[0] != null, "identity not assigned yet");
+                })
+                .thenExecute(() -> {
+                    RemoteControlUnitBlockEntity unit = RcuScene.unit(level, pos);
+                    PilotScene.installAntenna(unit, 1);
+                    RcuScene.stand(stranger, pos);
+                    stranger.getInventory().clearContent();
+                    RcuMenu guarded = new RcuMenu(1, stranger.getInventory(), unit);
+                    check(guarded.stillValid(stranger), "a stranger cannot look at the RCU");
+                    tryEverything(guarded, stranger);
+                    check(unit.antennaTier() == 1 && !unit.upgradeMirror().gps(),
+                            "a stranger changed the upgrades: " + unit.upgradeMirror());
+                    check(stranger.getInventory().countItem(ModContent.COPPER_ANTENNA.get()) == 0,
+                            "a stranger walked away with the antenna");
+
+                    // The owner's menu, still open when the RCU changes hands, stops working at once.
+                    RcuScene.stand(owner, pos);
+                    owner.getInventory().clearContent();
+                    RcuMenu open = new RcuMenu(2, owner.getInventory(), unit);
+                    open.clicked(UpgradeType.ANTENNA.slot(), 0, ClickType.PICKUP, owner);
+                    check(unit.antennaTier() == 0 && open.getCarried().is(ModContent.COPPER_ANTENNA.get()),
+                            "the owner could not take the antenna out");
+                    open.clicked(UpgradeType.ANTENNA.slot(), 0, ClickType.PICKUP, owner);
+                    check(unit.antennaTier() == 1 && open.getCarried().isEmpty(), "the owner could not put it back");
+                    unit.setOwner(stranger.getUUID());
+                    tryEverything(open, owner);
+                    check(unit.antennaTier() == 1 && !unit.upgradeMirror().gps(),
+                            "the former owner changed the upgrades: " + unit.upgradeMirror());
                 })
                 .thenExecute(() -> RcuScene.releaseAll())
                 .thenSucceed();

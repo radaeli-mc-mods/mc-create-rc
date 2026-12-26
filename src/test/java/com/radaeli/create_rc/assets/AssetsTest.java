@@ -17,6 +17,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -547,6 +550,62 @@ final class AssetsTest {
     }
 
     @SuppressWarnings("unchecked")
+    /** Words of the code that mean nothing to a player; the diagnostic commands may use them. */
+    private static final Pattern INTERNAL_TERMS = Pattern.compile("sublevel|\\bsess(ion|ão|ões)|\\bstatic\\b|est[aá]tic|\\bpaired\\b"
+            + "|paread|\\bbound\\b|revok|revog|\\binstallation|instalaç|allowlist|\\bindex", Pattern.CASE_INSENSITIVE);
+
+    @Test
+    void textsSpeakThePlayersLanguage() throws IOException {
+        for (String language : List.of("en_us", "pt_br")) {
+            asObject(readJson(ASSETS.resolve("lang/" + language + ".json"))).forEach((key, text) -> {
+                if (!key.startsWith("command.create_rc.") || key.startsWith("command.create_rc.access.")) {
+                    assertFalse(INTERNAL_TERMS.matcher(text.toString()).find(), language + " " + key + ": " + text);
+                }
+            });
+        }
+    }
+
+    /** A text of a screen nobody asks for is a leftover of a screen that changed; one asked for and missing shows its key. */
+    @Test
+    void screenTextsAreAllUsedAndAllThere() throws IOException {
+        StringBuilder code = new StringBuilder();
+        try (var files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : files.filter(file -> file.toString().endsWith(".java")).toList()) {
+                code.append(Files.readString(file));
+            }
+        }
+        Set<String> named = new HashSet<>();
+        var literals = Pattern.compile("\"((?:screen|gui|message|tooltip|hud|upgrade)\\.create_rc\\.[^\"]*)\"").matcher(code);
+        while (literals.find()) {
+            named.add(literals.group(1));
+        }
+        Set<String> parts = new HashSet<>();
+        var words = Pattern.compile("\"([a-z_0-9.]+)\"").matcher(code);
+        while (words.find()) {
+            parts.add(words.group(1));
+        }
+        Set<String> texts = asObject(readJson(ASSETS.resolve("lang/en_us.json"))).keySet();
+        for (String key : named) {
+            assertTrue(key.endsWith(".") || key.endsWith("_") || texts.contains(key), "no text for " + key);
+        }
+        String transmitter = "gui.create_rc.transmitter.";
+        for (String key : texts) {
+            if (key.startsWith("screen.create_rc.")) {
+                assertTrue(named.contains(key) || named.stream().anyMatch(each -> each.endsWith(".") && key.startsWith(each)),
+                        "no screen uses " + key);
+            } else if (key.startsWith(transmitter)) {
+                // The configuration builds its keys from their last part, or from the setting and an enum's name.
+                String part = key.substring(transmitter.length());
+                String last = part.substring(part.lastIndexOf('.') + 1);
+                String family = part.contains(".") ? part.substring(0, part.indexOf('.') + 1) : part;
+                boolean built = named.stream().anyMatch(each -> each.endsWith(".") && !each.equals(transmitter)
+                        && key.startsWith(each));
+                assertTrue(built || named.contains(key) || parts.contains(part) || parts.contains(last) || parts.contains(family),
+                        "no screen uses " + key);
+            }
+        }
+    }
+
     private static void assertModel1to1(String modelRelPath, int expectedAtlas) throws IOException {
         Map<String, Object> model = asObject(readJson(ASSETS.resolve(modelRelPath)));
         Map<String, Object> textures = asObject(model.get("textures"));

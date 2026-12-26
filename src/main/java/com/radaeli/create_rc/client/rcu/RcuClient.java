@@ -5,7 +5,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
-/** Client registrations of the RCU block: the antenna renderer and its models, and the upgrades screen. */
+/** Client registrations of the RCU block: the antenna renderer and its models, and the screen. */
 public final class RcuClient {
     private RcuClient() {
     }
@@ -21,6 +21,6 @@ public final class RcuClient {
     }
 
     private static void onRegisterScreens(RegisterMenuScreensEvent event) {
-        event.register(ModContent.RCU_UPGRADES_MENU.get(), RcuUpgradesScreen::new);
+        event.register(ModContent.RCU_MENU.get(), RcuScreen::new);
     }
 }

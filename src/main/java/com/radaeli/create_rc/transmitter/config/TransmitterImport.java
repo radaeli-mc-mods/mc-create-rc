@@ -10,7 +10,6 @@ import com.radaeli.create_rc.transmitter.control.KeyRef;
 import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import dev.simulated_team.simulated.content.blocks.redstone.linked_typewriter.LinkedTypewriterBlockEntity;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
@@ -198,10 +197,6 @@ public final class TransmitterImport {
     private static void report(ServerPlayer player, int session, Outcome outcome) {
         PacketDistributor.sendToPlayer(player, new ConfigPayloads.ImportReport(session, outcome.kind().ordinal(),
                 outcome.imported(), outcome.leftOut()));
-        player.displayClientMessage(outcome.leftOut().isEmpty()
-                ? Component.translatable("message.create_rc.transmitter.imported", outcome.imported())
-                : Component.translatable("message.create_rc.transmitter.imported_partial", outcome.imported(),
-                outcome.leftOut().size()), true);
     }
 
     /**

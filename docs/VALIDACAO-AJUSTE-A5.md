@@ -1,5 +1,7 @@
 # Validação do ajuste A5 — saída de redstone configurável do RCU
 
+> **Atualizado em 2026-12-25.** A tela própria da saída virou um interruptor na tela do RCU; a regra continua a mesma. Para a tela, vale [VALIDACAO-UI-UX.md](VALIDACAO-UI-UX.md).
+
 **Estado:** implementado — aguardando validação em jogo. GameTests e testes unitários passam; a tela nova não foi aberta num cliente.
 **Data:** 2026-12-13
 **Pedido:** poder desligar a saída de redstone que o RCU emite com uma sessão aberta, porque, conforme a posição, ela aciona os controles da contraption. A saída vem desligada e uma tela nova, com a mesma regra de acesso da tela de acesso, permite ligá-la.

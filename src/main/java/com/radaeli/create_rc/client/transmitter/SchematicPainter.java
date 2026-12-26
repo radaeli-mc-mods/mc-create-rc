@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.transmitter;
 
+import com.radaeli.create_rc.client.ui.RcTheme;
 import com.radaeli.create_rc.transmitter.SchematicOutline;
 import com.radaeli.create_rc.transmitter.TransmitterSchematic;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
@@ -213,7 +214,7 @@ public final class SchematicPainter {
         if (look.bound(ref)) {
             // Smaller over a label, so the corner of the text stays readable.
             int size = Math.max(2, label.isEmpty() ? scale / 3 : scale / 5);
-            graphics.fill(box[2] - size, box[1], box[2], box[1] + size, TransmitterUi.COBALT);
+            graphics.fill(box[2] - size, box[1], box[2], box[1] + size, RcTheme.COBALT);
         }
     }
 

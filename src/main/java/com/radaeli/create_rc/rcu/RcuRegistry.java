@@ -341,7 +341,7 @@ public final class RcuRegistry {
         index.find(survivor).ifPresent(entry -> refreshOutput(server, entry.location()));
         // The survivor has its own access settings, which apply from now on to whoever came with an alias.
         PermissionService.reevaluate(server, survivor);
-        Component message = Component.translatable("message.create_rc.rcu.merged", survivor.toString().substring(0, 8));
+        Component message = Component.translatable("message.create_rc.rcu.merged");
         told.forEach(player -> player.displayClientMessage(message, true));
     }
 

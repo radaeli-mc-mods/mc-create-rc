@@ -1,5 +1,7 @@
 # Validação do ajuste A3 — home do RCU
 
+> **Atualizado em 2026-12-25.** A home, a tela de acesso e o menu de upgrades descritos aqui viraram uma tela só; vale [VALIDACAO-UI-UX.md](VALIDACAO-UI-UX.md).
+
 **Estado:** implementado — aguardando validação em jogo. O cliente do jogo **não** foi executado: a home, o "voltar" das duas telas de fluxo e o novo acabamento do menu de upgrades não foram vistos.
 **Data:** 2026-12-11
 **Plano:** [PLANO-AJUSTES-POS-FASE-12.md](PLANO-AJUSTES-POS-FASE-12.md), fase A3 (item 3)

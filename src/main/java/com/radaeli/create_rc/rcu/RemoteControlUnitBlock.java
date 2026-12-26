@@ -85,7 +85,7 @@ public final class RemoteControlUnitBlock extends BaseEntityBlock implements Blo
         return boxes.stream().map(b -> Block.box(b[0], b[1], b[2], b[3], b[4], b[5])).reduce(Shapes.empty(), Shapes::or);
     }
 
-    /** An upgrade in hand goes into its slot of the RCU; anything else opens the access screen as before. */
+    /** An upgrade in hand goes into its slot of the RCU; anything else opens the screen. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hitResult) {

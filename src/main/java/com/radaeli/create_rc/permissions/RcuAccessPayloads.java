@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Network payloads of the RCU screens: the home, the access and redstone output screens and the upgrades menu's report. One snapshot
- * feeds all three; {@link Snapshot#open()} says whether it may open the home or only refresh a screen already open.
+ * Network payloads of the RCU's screen. One {@link Snapshot} feeds it: the first comes with the menu that opens, the
+ * later ones only refresh a screen of the same RCU that is still open.
  */
 public final class RcuAccessPayloads {
     private RcuAccessPayloads() {
@@ -44,7 +44,7 @@ public final class RcuAccessPayloads {
     }
 
     /**
-     * One upgrade slot of the RCU, as the home draws it.
+     * One upgrade slot of the RCU, as the screen draws it.
      *
      * @param typeKey   translation key of the upgrade type's name
      * @param installed the item in the slot, or empty
@@ -59,14 +59,10 @@ public final class RcuAccessPayloads {
     }
 
     /**
-     * @param open           true when the player asked for the RCU's screen (it opens the home if no screen of this
-     *                       RCU is open); false for a refresh, which only updates a screen of this RCU already open
      * @param redstoneOutput whether the RCU emits redstone while piloted
      */
     public record Snapshot(
-            boolean open,
             UUID rcuId,
-            String shortId,
             String ownerName,
             boolean isSublevel,
             int activePilots,
@@ -83,9 +79,7 @@ public final class RcuAccessPayloads {
         public static final Type<Snapshot> TYPE = new Type<>(id("rcu_access_snapshot"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> STREAM_CODEC = StreamCodec.of(
                 (buf, s) -> {
-                    buf.writeBoolean(s.open());
                     buf.writeUUID(s.rcuId());
-                    buf.writeUtf(s.shortId());
                     buf.writeUtf(s.ownerName());
                     buf.writeBoolean(s.isSublevel());
                     buf.writeVarInt(s.activePilots());
@@ -100,9 +94,7 @@ public final class RcuAccessPayloads {
                     buf.writeBoolean(s.feedbackError());
                 },
                 buf -> new Snapshot(
-                        buf.readBoolean(),
                         buf.readUUID(),
-                        buf.readUtf(),
                         buf.readUtf(),
                         buf.readBoolean(),
                         buf.readVarInt(),
@@ -117,25 +109,6 @@ public final class RcuAccessPayloads {
                         buf.readBoolean()
                 )
         );
-
-        /** The same data as a refresh, so it never opens a screen by itself. */
-        public Snapshot asRefresh() {
-            return new Snapshot(false, rcuId, shortId, ownerName, isSublevel, activePilots, activeObservers,
-                    modeOrdinal, canEdit, allowed, upgrades, redstoneOutput, feedbackKey, feedbackArg, feedbackError);
-        }
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /** Client to server: back from the upgrades menu to the RCU home. The server checks reach again. */
-    public record OpenHome(UUID rcuId) implements CustomPacketPayload {
-        public static final Type<OpenHome> TYPE = new Type<>(id("rcu_open_home"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenHome> STREAM_CODEC = StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, OpenHome::rcuId,
-                OpenHome::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -164,19 +137,6 @@ public final class RcuAccessPayloads {
                         UUIDUtil.STREAM_CODEC, SetRedstoneOutput::rcuId,
                         ByteBufCodecs.BOOL, SetRedstoneOutput::enabled,
                         SetRedstoneOutput::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /** Client to server: open the upgrades menu of an RCU, from the home. The server checks everything. */
-    public record OpenUpgrades(UUID rcuId) implements CustomPacketPayload {
-        public static final Type<OpenUpgrades> TYPE = new Type<>(id("rcu_open_upgrades"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenUpgrades> STREAM_CODEC = StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, OpenUpgrades::rcuId,
-                OpenUpgrades::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
