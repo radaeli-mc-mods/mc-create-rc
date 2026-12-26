@@ -82,7 +82,7 @@ const partModel = (elements, texture) => json({ textures: { 0: `create_rc:item/$
 
 // Buttons, switches, triggers and paddles of the body (btn_*, trig_*) are also exported one model each, and left
 // out of the body's own model, so the renderer can press, flip and light them one by one (DESIGN-CONTROLE D5, D7).
-// Their faces carry a tintindex: the game only colours faces that have one, and a pressed control glows red.
+// Their faces carry a tintindex, so that the game can colour a control; nothing does today.
 const CONTROL = /^(btn|trig)_/;
 const controls = [];
 const tinted = e => ({ ...e, faces: Object.fromEntries(Object.entries(e.faces).map(([k, f]) => [k, { ...f, tintindex: 0 }])) });

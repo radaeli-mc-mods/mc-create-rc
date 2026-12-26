@@ -146,7 +146,7 @@ final class AssetsTest {
                 String path = "models/item/" + id + "/" + part + ".json";
                 assertUvOneToOne(path, 64);
                 assertOnlySwapsTexture(path, "models/item/" + id + "/" + part + "_bound.json");
-                // A held control glows red, and the game colours only faces that carry an index.
+                // Controls keep a colour index, which the exporter writes on every one of them.
                 boolean control = part.startsWith("btn_") || part.startsWith("trig_");
                 for (Object element : (List<Object>) asObject(readJson(ASSETS.resolve(path))).get("elements")) {
                     for (Object face : asObject(asObject(element).get("faces")).values()) {
@@ -406,10 +406,11 @@ final class AssetsTest {
             assertEquals(middle[2] - half, at(cube, "from", 2), 1e-4, name);
             assertEquals(middle[2] + half, at(cube, "to", 2), 1e-4, name);
         }
-        // Held keys are painted with a texel of the connection light (TransmitterControls.LIT).
+        // Held keys are painted with the keys' own dark side (TransmitterControls.HELD).
         java.awt.image.BufferedImage bound = javax.imageio.ImageIO.read(
                 ASSETS.resolve("textures/item/" + id + "_bound.png").toFile());
-        assertEquals(0xFFFD0000, bound.getRGB(8, 4), "the light of the held keys");
+        assertEquals(0xFFFD0000, bound.getRGB(8, 4), "the connection light");
+        assertEquals(0xFFA8997B, bound.getRGB(41, 21), "the shade of the held keys");
     }
 
     @Test
