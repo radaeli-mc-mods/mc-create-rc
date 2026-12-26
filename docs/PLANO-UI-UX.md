@@ -151,6 +151,8 @@ Regras: falar do que o jogador vê e faz; uma frase; sem caixa alta; erro diz o 
 
 **7. Publicação.** Você publica a R-UI 0.15.0 no CurseForge; aí eu troco o pin (coordenada e sha1) e `r_ui_lib_version_range=[0.15.0,)`. Até lá a branch não vai para `main`, que gera release.
 
+**Atualização de 26/12/2026.** O trabalho segue com a 0.15.0 local (jar em `libs/`, fora do Git) e o mod já exige `[0.15.0,)`. Resta trocar a fixação quando a versão estiver no CurseForge.
+
 ## Verificação
 
 - Lib: `runClient -PuiValidation` em NeoForge e Forge, e `buildAll`.

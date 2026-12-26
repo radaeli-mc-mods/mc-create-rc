@@ -74,6 +74,9 @@ import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
 import com.radaeli.create_rc.transmitter.net.TransmitterPayloads;
 
 import com.radaeli.ruilib.ui.Bounds;
+import com.radaeli.ruilib.ui.QuickFillTarget;
+import com.radaeli.ruilib.ui.Tabs;
+import com.radaeli.ruilib.ui.UiComponent;
 import com.radaeli.ruilib.ui.UiLayoutAudit;
 import com.radaeli.ruilib.ui.UiView;
 
@@ -436,6 +439,10 @@ public final class VisualReview {
             audited(name + "-aba" + i);
         }
         swaps(name, layout, set);
+        if (name.startsWith(LANGUAGES.get(0))) {
+            swapsOverATab(name, layout, set, tier == TransmitterTier.ADVANCED ? 2 : 1);
+            quickFills(name, layout);
+        }
         config(TransmitterConfigScreen::openCopy);
         pause(6);
         audited(name + "-copiar");
@@ -489,6 +496,107 @@ public final class VisualReview {
                 right &= from == 0 || SWAPPED.get(name + 0);
                 System.out.println((right ? "REVIEW SWAP OK " : "REVIEW AUDIT the drag did not swap: ") + name + " " + from);
             });
+        }
+    }
+
+    /** The cells of the open tab, {@code SignalRow}s or {@code DirectionCell}s. */
+    private static List<UiComponent> cells(TransmitterConfigScreen screen, String type) {
+        List<UiComponent> cells = new ArrayList<>();
+        screen.root().visitComponents(found -> {
+            if (found.getClass().getSimpleName().equals(type) && found.bounds().width() > 0) {
+                cells.add(found);
+            }
+        });
+        return cells;
+    }
+
+    /** Drags the first button's signal over the tab of a stick, which opens, and drops it on one of its directions. */
+    private static void swapsOverATab(String name, ControlLayout layout, TransmitterBindings before, int tab) {
+        ControlLayout.Slot[] given = new ControlLayout.Slot[1];
+        config(screen -> screen.openTab(0));
+        pause(2);
+        config(screen -> {
+            Bounds row = cells(screen, "SignalRow").get(0).bounds();
+            screen.root().visitComponents(found -> {
+                if (found instanceof Tabs tabs) {
+                    int y = tabs.bounds().y() + 5;
+                    int x = tabs.bounds().x();
+                    while (x < tabs.bounds().right() && !Integer.valueOf(tab).equals(reflect(Tabs.class, "tabAt", tabs, (double) x, (double) y))) {
+                        x++;
+                    }
+                    screen.mouseClicked(row.x() + 14, row.centerY(), 0);
+                    screen.mouseDragged(x + 6, y, 0, 0, 0);
+                    pointer(x + 6, y);
+                }
+            });
+        });
+        pause(14);
+        config(screen -> {
+            List<UiComponent> directions = cells(screen, "DirectionCell");
+            if (directions.size() < 2) {
+                System.out.println("REVIEW AUDIT the tab did not open under the drag: " + name);
+                return;
+            }
+            UiComponent target = directions.get(1);
+            given[0] = (ControlLayout.Slot) field(target.getClass().getSuperclass(), "slot", target);
+            Bounds b = target.bounds();
+            pointer(b.centerX(), b.centerY());
+            screen.mouseDragged(b.centerX(), b.centerY(), 0, 0, 0);
+            screen.mouseReleased(b.centerX(), b.centerY(), 0);
+        });
+        pause(6);
+        server(p -> {
+            TransmitterBindings now = TransmitterBindings.of(p.getItemBySlot(EquipmentSlot.CHEST));
+            ControlLayout.Slot first = layout.slots().get(0);
+            boolean right = given[0] != null && !before.pair(layout, first).isEmpty()
+                    && now.pair(layout, given[0]).equals(before.pair(layout, first))
+                    && now.pair(layout, first).equals(before.pair(layout, given[0]));
+            System.out.println((right ? "REVIEW TAB SWAP OK " : "REVIEW AUDIT the drag over a tab did not swap: ") + name);
+        });
+        client(() -> pointer(-20, -20));
+    }
+
+    /** What a shift-click on the inventory does, past the held key: two items fill the pair of the picked button. */
+    private static void quickFills(String name, ControlLayout layout) {
+        config(screen -> screen.openTab(0));
+        pause(2);
+        config(screen -> {
+            Bounds row = cells(screen, "SignalRow").get(1).bounds();
+            screen.mouseClicked(row.x() + 14, row.centerY(), 0);
+            screen.mouseReleased(row.x() + 14, row.centerY(), 0);
+            for (var item : List.of(Items.REDSTONE, Items.ENDER_PEARL)) {
+                if (reflect(TransmitterConfigScreen.class, "quickFillTarget", screen) instanceof QuickFillTarget target) {
+                    target.quickFill(new ItemStack(item, 3));
+                }
+            }
+        });
+        pause(6);
+        server(p -> {
+            FrequencyPair filled = TransmitterBindings.of(p.getItemBySlot(EquipmentSlot.CHEST)).pair(layout, layout.slots().get(1));
+            boolean right = filled.equals(FrequencyPair.of(new ItemStack(Items.REDSTONE), new ItemStack(Items.ENDER_PEARL)));
+            System.out.println((right ? "REVIEW FILL OK " : "REVIEW AUDIT the shift-click did not fill the picked button: ") + name);
+        });
+    }
+
+    private static Object reflect(Class<?> type, String method, Object on, Object... args) {
+        try {
+            Class<?>[] types = new Class<?>[args.length];
+            java.util.Arrays.fill(types, double.class);
+            var found = type.getDeclaredMethod(method, types);
+            found.setAccessible(true);
+            return found.invoke(on, args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Object field(Class<?> type, String name, Object on) {
+        try {
+            var found = type.getDeclaredField(name);
+            found.setAccessible(true);
+            return found.get(on);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -634,9 +742,15 @@ public final class VisualReview {
         if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) {
             return;
         }
+        pointer(screen.getGuiLeft() + x, screen.getGuiTop() + y);
+    }
+
+    /** Puts the pointer at a place of the window, in GUI pixels. */
+    private static void pointer(int x, int y) {
+        Minecraft mc = Minecraft.getInstance();
         double scale = mc.getWindow().getGuiScale();
         try {
-            for (var axis : java.util.Map.of("xpos", screen.getGuiLeft() + x, "ypos", screen.getGuiTop() + y).entrySet()) {
+            for (var axis : java.util.Map.of("xpos", x, "ypos", y).entrySet()) {
                 var field = net.minecraft.client.MouseHandler.class.getDeclaredField(axis.getKey());
                 field.setAccessible(true);
                 field.setDouble(mc.mouseHandler, axis.getValue() * scale);

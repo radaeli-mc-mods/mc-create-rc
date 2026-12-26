@@ -67,11 +67,19 @@ configurations {
 def pins = new Properties()
 file('gradle/pinned-artifacts.properties').withInputStream { pins.load(it) }
 
+// An R-UI build that is not published yet, in place of the pinned one: -Pr_ui_lib_jar=<path>, or the
+// one libs/r-ui-lib-neoforge-*.jar (ignored by Git). CI and releases always use the pinned artifact.
+def localRUiLib = null
+if (System.getenv('CI') == null) {
+    def found = fileTree('libs') { include 'r-ui-lib-neoforge-*.jar' }.files
+    if (found.size() > 1) throw new GradleException("More than one R-UI in libs/: ${found*.name.join(', ')}")
+    localRUiLib = providers.gradleProperty('r_ui_lib_jar').isPresent()
+            ? file(providers.gradleProperty('r_ui_lib_jar').get()) : found.find()
+    if (localRUiLib != null) logger.lifecycle("R-UI: local ${localRUiLib.name}, not the pinned artifact")
+}
+
 def pinned = { String name ->
-    // -Pr_ui_lib_jar=<path>: try an R-UI build that is not published yet. Never used by CI or releases.
-    if (name == 'r_ui_lib' && providers.gradleProperty('r_ui_lib_jar').isPresent()) {
-        return files(providers.gradleProperty('r_ui_lib_jar').get())
-    }
+    if (name == 'r_ui_lib' && localRUiLib != null) return files(localRUiLib)
     def coordinates = pins.getProperty("${name}.coordinates")
     if (coordinates == null) throw new GradleException("No pinned coordinates for '${name}'")
     def configuration = configurations.detachedConfiguration(dependencies.create(coordinates))
@@ -250,7 +258,7 @@ tasks.register('verifyPinnedDependencies') {
     group = 'verification'
     description = 'Compares every pinned mod artifact against its recorded SHA-1.'
     def artifacts = pins.stringPropertyNames()
-            .findAll { it.endsWith('.coordinates') }
+            .findAll { it.endsWith('.coordinates') && !(localRUiLib != null && it == 'r_ui_lib.coordinates') }
             .collectEntries { key ->
                 def name = key - '.coordinates'
                 [(name): [files: pinned(name), sha1: pins.getProperty("${name}.sha1")]]
@@ -264,6 +272,7 @@ tasks.register('verifyPinnedDependencies') {
             }
             logger.lifecycle("ok ${name} ${actual}")
         }
+        if (localRUiLib != null) logger.warn("not verified: r_ui_lib is the local ${localRUiLib.name}")
     }
 }
 
