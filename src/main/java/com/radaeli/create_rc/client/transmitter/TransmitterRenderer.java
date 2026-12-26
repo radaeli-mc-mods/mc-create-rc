@@ -95,7 +95,7 @@ public final class TransmitterRenderer {
         // A closed case hides its controls: they are not drawn at all.
         boolean shut = shape.hasKeypad() && frame.keypad() <= 0F;
         for (TransmitterControls.Control control : shut ? List.<TransmitterControls.Control>of() : TransmitterControls.of(tier)) {
-            control(poseStack, consumer, tier, control, controls.press(control.input()), lit, light);
+            control(poseStack, consumer, tier, control, controls, lit, light);
         }
         for (TransmitterShape.Stick stick : shut ? List.<TransmitterShape.Stick>of() : shape.sticks()) {
             String click = TransmitterControls.clickOf(tier, stick.part());
@@ -121,7 +121,7 @@ public final class TransmitterRenderer {
             }
             if (!shut) {
                 model(poseStack, consumer, tier, keypad.keys(), lit, light);
-                TransmitterControls.keypad(poseStack, buffer, tier, keypad, controls);
+                TransmitterControls.keypad(poseStack, buffer, tier, keypad, controls, light);
             }
             poseStack.popPose();
         }
@@ -251,10 +251,12 @@ public final class TransmitterRenderer {
 
     /**
      * One control of the body, moved by how far it is pressed: keys sink, switches flip about their hinge,
-     * triggers and paddles slide into the body. A pressed control glows redstone red (D7).
+     * triggers and paddles slide into the body. It only moves: what is held stands out in the FPV HUD (D7).
      */
     private static void control(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier,
-                                TransmitterControls.Control control, float press, boolean lit, int light) {
+                                TransmitterControls.Control control, TransmitterControls.Pose controls,
+                                boolean lit, int light) {
+        float press = controls.press(control.input());
         poseStack.pushPose();
         switch (control.kind()) {
             case KEY -> poseStack.translate(0F, -TransmitterControls.KEY_TRAVEL * press / 16F, 0F);
@@ -267,28 +269,15 @@ public final class TransmitterRenderer {
                 poseStack.translate(-pivot[0] / 16F, -pivot[1] / 16F, -pivot[2] / 16F);
             }
         }
-        // Keys and switches light once they are down; triggers as soon as they are pulled.
-        float glow = control.kind() == TransmitterControls.Kind.TRIGGER ? Math.min(1F, press * 4F)
-                : press > 0.5F ? 1F : 0F;
-        if (glow > 0F) {
-            model(poseStack, consumer, tier, control.part(), lit, LightTexture.FULL_BRIGHT, 1F, 1F - 0.75F * glow,
-                    1F - 0.8F * glow);
-        } else {
-            model(poseStack, consumer, tier, control.part(), lit, light);
-        }
+        model(poseStack, consumer, tier, control.part(), lit, light);
         poseStack.popPose();
     }
 
     private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
                               boolean lit, int light) {
-        model(poseStack, consumer, tier, part, lit, light, 1F, 1F, 1F);
-    }
-
-    private static void model(PoseStack poseStack, VertexConsumer consumer, TransmitterTier tier, String part,
-                              boolean lit, int light, float r, float g, float b) {
         BakedModel model = Minecraft.getInstance().getModelManager().getModel(part(tier, part, lit));
         Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(poseStack.last(), consumer, null,
-                model, r, g, b, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout());
+                model, 1F, 1F, 1F, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.cutout());
     }
 
     /* The strap. */

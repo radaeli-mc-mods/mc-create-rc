@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.transmitter.TransmitterShape;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -19,7 +18,7 @@ import java.util.List;
  * towards the near edge by up to 0.75 with their value and paddles by 0.5. Each control is its own model, exported by
  * blockbench/export-transmitter.mjs, named after its cube.
  *
- * <p>Also draws what the textures cannot: the keys of the T3 keypad that are held (lit in place, the row does not
+ * <p>Also draws what the textures cannot: the keys of the T3 keypad that are held (shaded in place, the row does not
  * sink).
  */
 public final class TransmitterControls {
@@ -42,7 +41,6 @@ public final class TransmitterControls {
 
         /** Whether keypad key {@code key} (1..40) is held. */
         boolean keypad(int key);
-
     }
 
     /** Degrees a switch turns when thrown: from +22.5 to -22.5 about x. */
@@ -76,8 +74,8 @@ public final class TransmitterControls {
             new Control("btn_paddle_2", "paddle_2", Kind.PADDLE, null),
             key("fn1"), key("fn2")), gamepad());
 
-    /** The texel of the T3's bound texture a held key is lit with: the connection light (AssetsTest). */
-    private static final int[] LIT = {8, 4};
+    /** The texel of the T3's bound texture a held key is drawn with: the dark side of the keys themselves (AssetsTest). */
+    private static final int[] HELD = {41, 21};
     private static final float TEXTURE_SIZE = 64F;
     private TransmitterControls() {
     }
@@ -116,9 +114,9 @@ public final class TransmitterControls {
         return ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "textures/item/" + tier.modelId() + "_bound.png");
     }
 
-    /** Lights the held keys of the keypad, drawn in the lid's pose (it is modelled closed, the keys facing down). */
+    /** Shows the held keys of the keypad, drawn in the lid's pose (it is modelled closed, the keys facing down). */
     static void keypad(PoseStack poseStack, MultiBufferSource buffer, TransmitterTier tier,
-                       TransmitterShape.Keypad keypad, Pose controls) {
+                       TransmitterShape.Keypad keypad, Pose controls, int light) {
         VertexConsumer consumer = null;
         for (int key = 1; key <= TransmitterShape.Keypad.ROWS * TransmitterShape.Keypad.COLUMNS; key++) {
             if (!controls.keypad(key)) {
@@ -129,20 +127,20 @@ public final class TransmitterControls {
             }
             float[] middle = keypad.key(key);
             float half = keypad.keySize() / 2F;
-            texel(consumer, poseStack.last(), LIT, middle[0] - half, middle[2] - half, middle[0] + half, middle[2] + half,
+            texel(consumer, poseStack.last(), light, middle[0] - half, middle[2] - half, middle[0] + half, middle[2] + half,
                     (middle[1] - 0.01F) / 16F);
         }
     }
 
-    /** A flat, downward facing quad from (x1, z1) to (x2, z2) at height {@code y}, painted with one texel. */
-    private static void texel(VertexConsumer consumer, PoseStack.Pose pose, int[] texel, float x1, float z1, float x2,
-                              float z2, float y) {
-        float u = (texel[0] + 0.5F) / TEXTURE_SIZE;
-        float v = (texel[1] + 0.5F) / TEXTURE_SIZE;
+    /** A flat, downward facing quad from (x1, z1) to (x2, z2) at height {@code y}, painted with {@link #HELD}. */
+    private static void texel(VertexConsumer consumer, PoseStack.Pose pose, int light, float x1, float z1,
+                              float x2, float z2, float y) {
+        float u = (HELD[0] + 0.5F) / TEXTURE_SIZE;
+        float v = (HELD[1] + 0.5F) / TEXTURE_SIZE;
         float[][] corners = {{x1, z1}, {x1, z2}, {x2, z2}, {x2, z1}};
         for (float[] c : corners) {
             consumer.addVertex(pose, c[0] / 16F, y, c[1] / 16F).setColor(255, 255, 255, 255).setUv(u, v)
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0F, -1F, 0F);
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0F, -1F, 0F);
         }
     }
 }

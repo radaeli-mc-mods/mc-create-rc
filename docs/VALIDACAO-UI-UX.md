@@ -16,7 +16,7 @@
 | Verificação | Comando | Resultado |
 |---|---|---|
 | Build completo (inclui testes unitários) | `build --no-daemon --no-parallel` | BUILD SUCCESSFUL; 439 testes unitários, 0 falhas. `verifyPinnedDependencies` passa em separado: com a lib local ele recusa o jar, de propósito |
-| GameTests sem mods opcionais | `runGameTest` | 119 de 119 em três de quatro execuções; em uma falhou `aVehicleFlownFarAwayStaysUnderControl`, intermitente já registrado em VALIDACAO-CONTROLE-T2 |
+| GameTests sem mods opcionais | `runGameTest` | 119 de 119 em quatro de cinco execuções; em uma falhou `aVehicleFlownFarAwayStaysUnderControl`, intermitente já registrado em VALIDACAO-CONTROLE-T2 |
 | GameTests com os três | `runGameTest -Pintegrations=tweaked,curios,ftbchunks` | "All 119 required tests passed", duas execuções |
 | Telas no jogo | `compare_in_game.py screens` | 150 capturas (3 tamanhos, 2 idiomas), nenhum controle coberto nem texto cortado sem tooltip |
 | Arrastar um sinal para outro comando e de volta | na mesma execução | 36 de 36 trocas gravadas no transmissor vestido |
@@ -35,6 +35,8 @@
 - "Copiar de…" lista os controles que você carrega e mostra o que ficou de fora.
 
 **Textos.** Os dois idiomas foram reescritos juntos. O id do RCU só aparece na tooltip com F3+H.
+
+**Controle na mão.** Tecla, chave ou gatilho apertado só se move, sem ficar vermelho; no teclado do T3, que não afunda, a tecla apertada fica um tom mais escura. O destaque em vermelho que restava na tela de configuração saiu com o modelo 3D dela. Conferido nas capturas `transmitter_controls` e `transmitter_keypad`.
 
 **R-UI 0.15.0.** A barra de rolagem ganhou uma faixa própria em todos os temas, que era a causa do X escondido. Entraram também as telas com slots, o arraste entre componentes e o verificador de layout.
 

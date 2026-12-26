@@ -26,7 +26,7 @@ Leia antes: `docs/GUIA-VISUAL.md` (régua), `docs/PLANO-REMODELAGEM-VISUAL.md` (
 | Óculos | `python blockbench/tools/export_block.py <arquivo.bbmodel> --item`. A pose está em `GogglesRig` |
 | Ícone | `python blockbench/tools/icons.py --export`, que grava também os modelos de item e o slot do Curios |
 
-O jogo lê da textura vinculada a cor das teclas acesas (`TransmitterControls.LIT`, o texel da luz da tampa): não o mova. Peça que muda de lugar no controle muda também em `TransmitterShape` e `TransmitterSchematic`, e os testes cobram.
+O jogo lê da textura vinculada a cor das teclas apertadas do T3 (`TransmitterControls.HELD`, o lado escuro das teclas): não mova esse texel. Peça que muda de lugar no controle muda também em `TransmitterShape` e `TransmitterSchematic`, e os testes cobram.
 
 ## Verificar
 
