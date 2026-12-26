@@ -98,3 +98,17 @@ Mudou a geometria, muda junto:
 - [ ] Seleção igual à malha em todas as orientações.
 - [ ] Contratos e testes atualizados. Build verde.
 - [ ] Relatório e matriz atualizados, dizendo o que foi e o que não foi verificado.
+
+## 10. Telas
+
+Estrutura do Fly by Instruments com as cores ardósia e cobre do RC. As travas são `UiConventionsTest`, `RcuScreenLayoutTest`, `AssetsTest` e a peça `screens` da revisão visual.
+
+1. Tudo é componente da R-UI. Cores só de `client/ui/RcTheme`; título e linhas de `TitlePlate` e `RcPanel`. Desenho próprio só no esquema do controle e no HUD.
+2. Moldura de 1 px nos quatro lados, cantos retos, sem faixa lateral. Soquete e título à esquerda, estado à direita.
+3. Linha com rótulo apagado à esquerda e valor à direita. Seções separadas por uma linha fina.
+4. Cor só com função: cobre é o que se escolhe, verde é ativo, âmbar pede atenção.
+5. Item se mexe na primeira tela, num slot de verdade, com o inventário embaixo. Outra tela só para criar ou copiar algo.
+6. Tudo aplica na hora. O que desconecta alguém pede um segundo clique.
+7. Nenhuma ação só no clique direito, nem em alvo menor que 12 px.
+8. Toda tela cabe em 320x240, nos dois idiomas. Texto cortado tem tooltip com o texto inteiro.
+9. Texto em uma frase, sem caixa alta e sem termo interno (sessão, sublevel, id). Um erro diz o que fazer. Cada conceito tem um só nome: sinal é o par de frequências, comando é o botão ou a direção.

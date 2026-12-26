@@ -51,7 +51,7 @@ public final class PairingService {
             stack.set(ModContent.RCU_BINDING.get(), new RcuBinding(target));
             level.playSound(null, pos, ModSounds.PAIRING_BIND.get(), SoundSource.BLOCKS, 0.45F, 1.0F);
         }
-        player.displayClientMessage(feedback(outcome, current, target), true);
+        player.displayClientMessage(feedback(outcome), true);
         return outcome;
     }
 
@@ -59,12 +59,11 @@ public final class PairingService {
         return id.toString().substring(0, 8);
     }
 
-    private static Component feedback(PairingRules.Outcome outcome, UUID previous, UUID target) {
+    private static Component feedback(PairingRules.Outcome outcome) {
         return switch (outcome) {
-            case CREATED -> Component.translatable("message.create_rc.pairing.created", shortId(target));
-            case REPLACED -> Component.translatable("message.create_rc.pairing.replaced",
-                    shortId(previous), shortId(target));
-            case UNCHANGED -> Component.translatable("message.create_rc.pairing.unchanged", shortId(target));
+            case CREATED -> Component.translatable("message.create_rc.pairing.created");
+            case REPLACED -> Component.translatable("message.create_rc.pairing.replaced");
+            case UNCHANGED -> Component.translatable("message.create_rc.pairing.unchanged");
             case DENIED -> Component.translatable("message.create_rc.pairing.denied");
             case UNKNOWN_RCU -> Component.translatable("message.create_rc.pairing.unknown");
         };

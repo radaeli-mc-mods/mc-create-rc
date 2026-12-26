@@ -1,9 +1,10 @@
 package com.radaeli.create_rc.rcu;
 
+import com.radaeli.create_rc.permissions.RcuAccessPayloads;
 import com.radaeli.create_rc.permissions.RcuAccessService;
 import com.radaeli.create_rc.registry.ModContent;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -14,26 +15,19 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.UUID;
-
 /**
- * The menu of an RCU's upgrade slots (PROPOSTA A11): a vanilla container menu, separate from the permissions
- * screen. The upgrade slots come first, then the player's inventory and hotbar, laid out for a 176 x 166 screen.
+ * The menu behind the RCU's screen: its upgrade slots, then the player's inventory and hotbar, placed by
+ * {@link RcuScreenLayout}. Anyone who reaches the block opens it; only who may configure the RCU moves its upgrades,
+ * asked again on every click, so losing the right with the screen open locks the slots at once.
  *
- * <p>The server builds it around the block entity's own container; the client builds it from the block position the
- * server sent, with an empty stand-in container that the server's slot updates fill.
+ * <p>The server builds it around the block entity's own container; the client builds it from the position and the
+ * snapshot the server sent, with an empty stand-in container that the server's slot updates fill.
  */
-public final class RcuUpgradesMenu extends AbstractContainerMenu {
+public final class RcuMenu extends AbstractContainerMenu {
     /** Menu slot of the antenna. */
     public static final int ANTENNA_SLOT = UpgradeType.ANTENNA.slot();
     /** Menu slot of the GPS module. */
     public static final int GPS_SLOT = UpgradeType.GPS.slot();
-    /** Where the upgrade slots are drawn, one above the other, relative to the screen's top left corner. */
-    public static final int UPGRADE_X = 94;
-    public static final int ANTENNA_Y = 26;
-    public static final int GPS_Y = 62;
-    public static final int INVENTORY_Y = 96;
-    public static final int HOTBAR_Y = 154;
 
     private static final int UPGRADE_SLOTS = UpgradeType.values().length;
     private static final int INVENTORY_START = UPGRADE_SLOTS;
@@ -41,34 +35,39 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
     private static final int END = HOTBAR_START + 9;
 
     private final BlockPos pos;
-    private final UUID rcuId;
     @Nullable
     private final RemoteControlUnitBlockEntity unit;
-    private final Container upgrades;
+    /** What the server last said about the RCU; on the server itself, {@code null}. */
+    @Nullable
+    private RcuAccessPayloads.Snapshot snapshot;
 
-    /** Client side, from the extra data of {@code openMenu}: the position of the RCU block and its installation id. */
-    public RcuUpgradesMenu(int id, Inventory inventory, FriendlyByteBuf data) {
-        this(id, inventory, data.readBlockPos(), data.readUUID(), new RcuUpgradeContainer(() -> {
-        }), null);
+    /** Client side, from the extra data of {@code openMenu}. */
+    public RcuMenu(int id, Inventory inventory, RegistryFriendlyByteBuf data) {
+        this(id, inventory, data.readBlockPos(), new RcuUpgradeContainer(() -> {
+        }), null, RcuAccessPayloads.Snapshot.STREAM_CODEC.decode(data));
     }
 
-    /** Server side, around the real container of {@code unit}, the installation {@code rcuId}. */
-    public RcuUpgradesMenu(int id, Inventory inventory, RemoteControlUnitBlockEntity unit, UUID rcuId) {
-        this(id, inventory, unit.getBlockPos(), rcuId, unit.upgrades(), unit);
+    /** Server side, around the real container of {@code unit}. */
+    public RcuMenu(int id, Inventory inventory, RemoteControlUnitBlockEntity unit) {
+        this(id, inventory, unit.getBlockPos(), unit.upgrades(), unit, null);
     }
 
-    private RcuUpgradesMenu(int id, Inventory inventory, BlockPos pos, UUID rcuId, Container upgrades,
-                            @Nullable RemoteControlUnitBlockEntity unit) {
-        super(ModContent.RCU_UPGRADES_MENU.get(), id);
+    private RcuMenu(int id, Inventory inventory, BlockPos pos, Container upgrades,
+                    @Nullable RemoteControlUnitBlockEntity unit, @Nullable RcuAccessPayloads.Snapshot snapshot) {
+        super(ModContent.RCU_MENU.get(), id);
         this.pos = pos;
-        this.rcuId = rcuId;
         this.unit = unit;
-        this.upgrades = upgrades;
+        this.snapshot = snapshot;
         for (UpgradeType type : UpgradeType.values()) {
-            addSlot(new Slot(upgrades, type.slot(), UPGRADE_X, slotY(type)) {
+            addSlot(new Slot(upgrades, type.slot(), RcuScreenLayout.UPGRADE_X, RcuScreenLayout.upgradeY(type.slot())) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return upgrades.canPlaceItem(getContainerSlot(), stack);
+                    return mayChange(inventory.player) && upgrades.canPlaceItem(getContainerSlot(), stack);
+                }
+
+                @Override
+                public boolean mayPickup(Player player) {
+                    return mayChange(player);
                 }
 
                 @Override
@@ -79,30 +78,36 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
         }
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(inventory, 9 + row * 9 + column, 8 + column * 18, INVENTORY_Y + row * 18));
+                addSlot(new Slot(inventory, 9 + row * 9 + column, RcuScreenLayout.INVENTORY_X + column * 18,
+                        RcuScreenLayout.INVENTORY_Y + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(inventory, column, 8 + column * 18, HOTBAR_Y));
+            addSlot(new Slot(inventory, column, RcuScreenLayout.INVENTORY_X + column * 18, RcuScreenLayout.HOTBAR_Y));
         }
     }
 
-    /** The height on the screen of {@code type}'s slot. */
-    public static int slotY(UpgradeType type) {
-        return switch (type) {
-            case ANTENNA -> ANTENNA_Y;
-            case GPS -> GPS_Y;
-        };
+    /** Whether {@code player} may move the upgrades now. The client only repeats what the server last told it. */
+    private boolean mayChange(Player player) {
+        if (unit == null) {
+            return snapshot != null && snapshot.canEdit();
+        }
+        return player instanceof ServerPlayer serverPlayer && RcuUpgradeService.mayChange(serverPlayer, unit.owner());
+    }
+
+    /** Client side: what the screen shows. */
+    public RcuAccessPayloads.Snapshot snapshot() {
+        return snapshot;
+    }
+
+    /** Client side: the server's newer word on this RCU. */
+    public void setSnapshot(RcuAccessPayloads.Snapshot snapshot) {
+        this.snapshot = snapshot;
     }
 
     /** The RCU block this menu is about, in its own level's coordinates (a plot position on a sublevel). */
     public BlockPos pos() {
         return pos;
-    }
-
-    /** The installation this menu belongs to, so the screen can go back to its home. */
-    public UUID rcuId() {
-        return rcuId;
     }
 
     /**
@@ -121,10 +126,16 @@ public final class RcuUpgradesMenu extends AbstractContainerMenu {
                 && RcuAccessService.withinReach(serverPlayer, level, pos);
     }
 
+    /** A double click gathers from the inventory only: an installed upgrade never jumps to the pointer. */
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return slot.index >= UPGRADE_SLOTS;
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) {
+        if (!slot.hasItem() || !slot.mayPickup(player)) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();

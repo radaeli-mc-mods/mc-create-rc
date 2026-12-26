@@ -2,7 +2,8 @@ package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.radaeli.create_rc.client.RcGuiIcons;
-import com.radaeli.create_rc.client.rcu.RcuTheme;
+import com.radaeli.create_rc.client.ui.RcPanel;
+import com.radaeli.create_rc.client.ui.RcTheme;
 import com.radaeli.create_rc.client.transmitter.TransmitterHud;
 import com.radaeli.create_rc.fpv.hud.HudBox;
 import com.radaeli.create_rc.fpv.hud.HudElement;
@@ -20,13 +21,15 @@ import com.radaeli.ruilib.ui.Row;
 import com.radaeli.ruilib.ui.ScrollView;
 import com.radaeli.ruilib.ui.Spacer;
 import com.radaeli.ruilib.ui.Toggle;
-import com.radaeli.ruilib.ui.UiComponent;
 import com.radaeli.ruilib.ui.UiIcons;
 import com.radaeli.ruilib.ui.UiPalette;
 import com.radaeli.ruilib.ui.UiScreen;
-import com.radaeli.ruilib.ui.UiText;
+import com.radaeli.ruilib.ui.UiSize;
+import com.radaeli.ruilib.ui.UiContainer;
+import com.radaeli.ruilib.ui.Tooltip;
+import com.radaeli.ruilib.ui.InfoBox;
 import com.radaeli.ruilib.ui.UiTheme;
-import com.radaeli.ruilib.ui.UiTokens;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
@@ -56,18 +59,12 @@ public final class HudEditorScreen extends UiScreen {
     private static final int GAP = 4;
     private static final int SWITCH_W = 28;
     private static final int SCALE_W = 26;
-    /** Kept clear at the right of the rows for the list's scroll bar. */
-    private static final int SCROLLBAR_W = 6;
-    private static final int NAME_W = CONTENT_W - SWITCH_W - SCALE_W - CONTROL_H - 3 * GAP - SCROLLBAR_W;
     private static final int FOLDED_SIZE = 16;
-    /** Below this height the panel has no room for the written help; the title's tooltip still gives it. */
-    private static final int HINT_MIN_PANEL_H = 220;
-
     private static final int GUIDE = 0x28FFFFFF;
     private static final int GUIDE_ACTIVE = 0x80D67B5B;
     private static final int OUTLINE = 0x70FFFFFF;
     private static final int OUTLINE_OFF = 0x508A93A2;
-    private static final int OUTLINE_HOVER = 0xFFD67B5B;
+    private static final int OUTLINE_HOVER = RcTheme.COPPER;
     private static final int TAG_BG = 0xE0141619;
     private static final float OFF_ALPHA = 0.3F;
     private static final float PANEL_Z = 100F;
@@ -75,8 +72,8 @@ public final class HudEditorScreen extends UiScreen {
     private static final int HOTBAR_W = 182;
     private static final int HOTBAR_H = 22;
 
-    /** The RCU screens' look, with no backdrop: the view stays clear behind the editor. */
-    private static final UiTheme THEME = theme(RcuTheme.PALETTE);
+    /** The mod's look, with no backdrop: the view stays clear behind the editor. */
+    private static final UiTheme THEME = theme(RcTheme.PALETTE);
 
     private final HudLayout layout;
     private final HudLayout before;
@@ -84,11 +81,8 @@ public final class HudEditorScreen extends UiScreen {
     private final Panel panel;
     private final Column body;
     private final IconButton unfold;
-    private final Label hint;
     private final ScrollView list;
     private final Button restoreAll;
-    /** The panel's blocks, top to bottom. */
-    private final List<UiComponent> parts;
     private final Map<HudElement, ElementRow> rows = new EnumMap<>(HudElement.class);
 
     private final Map<HudElement, HudContent> contents = new EnumMap<>(HudElement.class);
@@ -112,24 +106,23 @@ public final class HudEditorScreen extends UiScreen {
 
         this.body = new Column(GAP, Alignment.START, Alignment.STRETCH);
         Row header = new Row(GAP, Alignment.START, Alignment.CENTER);
-        Label title = new Label(Component.translatable("hud.create_rc.editor.title"), RcuTheme.PALETTE.text());
-        title.tooltip(Component.translatable("hud.create_rc.editor.hint"));
+        Label title = new Label(Component.translatable("hud.create_rc.editor.title"), RcTheme.TEXT);
         header.add(title);
+        header.add(new InfoBox(Component.translatable("hud.create_rc.editor.hint.move"),
+                Component.translatable("hud.create_rc.editor.hint.free").withColor(RcTheme.MUTED),
+                Component.translatable("hud.create_rc.editor.hint.scale"),
+                Component.translatable("hud.create_rc.editor.hint.toggle")));
         header.add(Spacer.flex());
         IconButton fold = new IconButton(Component.translatable("hud.create_rc.editor.hide_panel"), UiIcons.RIGHT,
                 () -> setFolded(true));
         fold.setPreferredSize(CONTROL_H, CONTROL_H);
         header.add(fold);
 
-        this.hint = new Label(Component.translatable("hud.create_rc.editor.hint"), RcuTheme.PALETTE.mutedText())
-                .setOverflow(UiText.Overflow.WRAP, 5);
-        hint.setPreferredSize(CONTENT_W, null);
-
         this.list = new ScrollView(1);
         for (HudElement element : HudElement.values()) {
             ElementRow row = new ElementRow(element);
             rows.put(element, row);
-            list.add(row.component);
+            list.add(row);
         }
 
         this.restoreAll = new Button(Component.translatable("hud.create_rc.editor.restore_all"), () -> {
@@ -151,8 +144,7 @@ public final class HudEditorScreen extends UiScreen {
         footer.add(cancel);
         footer.add(done);
 
-        this.parts = List.of(header, hint, list, restoreAll, footer);
-        fillBody(true);
+        List.of(header, list, restoreAll, footer).forEach(body::add);
         this.panel = new Panel(body, Insets.all(PANEL_PAD));
         this.unfold = new IconButton(Component.translatable("hud.create_rc.editor.show_panel"), UiIcons.LEFT,
                 () -> setFolded(false));
@@ -162,39 +154,48 @@ public final class HudEditorScreen extends UiScreen {
     }
 
     private static UiTheme theme(UiPalette p) {
-        UiPalette clear = new UiPalette(0x00000000, p.panel(), p.card(), p.border(), p.divider(), p.text(),
+        UiPalette clear = new UiPalette(RcTheme.CLEAR, p.panel(), p.card(), p.border(), p.divider(), p.text(),
                 p.mutedText(), p.accent(), p.button(), p.buttonHover(), p.buttonPressed(), p.disabled(), p.focus(),
-                p.overlay(), p.success(), p.warning(), p.error());
-        return new UiTheme(clear, new UiTokens(Insets.all(8), Insets.all(6), GAP, 8, 16, Insets.symmetric(4, 3),
-                CONTROL_H, CONTROL_H));
+                p.overlay(), p.success(), p.warning(), p.error(), RcTheme.WELL);
+        return RcTheme.theme(clear);
     }
 
     /** One element's line in the panel: on or off, its name, its scale and the way back to the default. */
-    private final class ElementRow {
-        private final Row component = new Row(GAP, Alignment.START, Alignment.CENTER);
+    private final class ElementRow extends UiContainer {
         private final Toggle toggle;
-        private final Label scale = new Label(Component.empty(), RcuTheme.PALETTE.mutedText());
+        private final Label name;
+        private final Label scale = new Label(Component.empty(), RcTheme.MUTED);
         private final IconButton reset;
 
         ElementRow(HudElement element) {
-            this.toggle = new Toggle(Component.empty(), layout.enabled(element), on -> {
+            this.toggle = add(new Toggle(Component.empty(), layout.enabled(element), on -> {
                 layout.setEnabled(element, on);
                 sync();
-            });
-            Label name = new Label(Component.translatable(element.translationKey()), RcuTheme.PALETTE.text())
-                    .setOverflow(UiText.Overflow.ELLIPSIS, 1);
-            name.setPreferredSize(NAME_W, null);
-            toggle.setPreferredSize(SWITCH_W, CONTROL_H);
-            scale.setPreferredSize(SCALE_W, null);
-            this.reset = new IconButton(Component.translatable("hud.create_rc.editor.reset"), UiIcons.REFRESH, () -> {
+            }));
+            Component text = Component.translatable(element.translationKey());
+            this.name = add(RcPanel.line(text, RcTheme.TEXT, Tooltip.of(text)));
+            add(scale);
+            this.reset = add(new IconButton(Component.translatable("hud.create_rc.editor.reset"), UiIcons.REFRESH, () -> {
                 layout.reset(element);
                 sync();
-            });
-            reset.setPreferredSize(CONTROL_H, CONTROL_H);
-            component.add(toggle);
-            component.add(name);
-            component.add(scale);
-            component.add(reset);
+            }));
+        }
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return new UiSize(maxWidth, CONTROL_H).constrain(maxWidth, maxHeight);
+        }
+
+        @Override
+        protected void layoutChildren(Font font, UiTheme theme) {
+            Bounds b = bounds();
+            int text = b.y() + (CONTROL_H - 8) / 2;
+            int right = b.right() - CONTROL_H;
+            toggle.layout(font, theme, new Bounds(b.x(), b.y(), SWITCH_W, CONTROL_H));
+            reset.layout(font, theme, new Bounds(right, b.y(), CONTROL_H, CONTROL_H));
+            scale.layout(font, theme, new Bounds(right - GAP - SCALE_W, text, SCALE_W, 9));
+            int nameX = b.x() + SWITCH_W + 2 * GAP;
+            name.layout(font, theme, new Bounds(nameX, text, right - 2 * GAP - SCALE_W - nameX, 9));
         }
 
         void refresh(HudElement element) {
@@ -204,17 +205,6 @@ public final class HudEditorScreen extends UiScreen {
                     Math.round(layout.placement(element).scale() * 100F))
                     : Component.empty());
             reset.setEnabled(!layout.isDefault(element));
-        }
-    }
-
-    private void fillBody(boolean withHint) {
-        for (var child : List.copyOf(body.children())) {
-            body.remove(child);
-        }
-        for (UiComponent part : parts) {
-            if (withHint || part != hint) {
-                body.add(part);
-            }
         }
     }
 
@@ -243,13 +233,8 @@ public final class HudEditorScreen extends UiScreen {
             return;
         }
         int panelH = Math.max(100, height - 2 * PANEL_TOP);
-        boolean withHint = panelH >= HINT_MIN_PANEL_H;
-        if (body.children().contains(hint) != withHint) {
-            fillBody(withHint);
-        }
         // The list takes what the rest of the panel leaves, and no more than its rows need.
-        int hintH = withHint ? hint.measure(font, theme, CONTENT_W, Integer.MAX_VALUE).height() + GAP : 0;
-        int fixed = 2 * PANEL_PAD + 3 * CONTROL_H + 3 * GAP + hintH;
+        int fixed = 2 * PANEL_PAD + 3 * CONTROL_H + 3 * GAP;
         int wanted = rows.size() * (CONTROL_H + 1);
         int listH = Math.max(CONTROL_H, Math.min(wanted, panelH - fixed));
         list.setPreferredSize(CONTENT_W, listH);
@@ -321,7 +306,7 @@ public final class HudEditorScreen extends UiScreen {
         int x = Math.max(0, Math.min(box.x(), width - w));
         int y = box.y() - h >= 0 ? box.y() - h : Math.min(box.bottom(), height - h);
         graphics.fill(x, y, x + w, y + h, TAG_BG);
-        graphics.drawString(font, name, x + 3, y + 2, RcuTheme.PALETTE.text(), false);
+        graphics.drawString(font, name, x + 3, y + 2, RcTheme.TEXT, false);
     }
 
     @Nullable

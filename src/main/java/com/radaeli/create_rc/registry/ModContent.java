@@ -8,7 +8,7 @@ import com.radaeli.create_rc.fpv.gps.GpsModuleItem;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.range.AntennaItem;
 import com.radaeli.create_rc.range.AntennaTier;
-import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
+import com.radaeli.create_rc.rcu.RcuMenu;
 import com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem;
 import com.radaeli.create_rc.rcu.RcuOutline;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
@@ -106,8 +106,8 @@ public final class ModContent {
             () -> new TransmitterItem(TransmitterTier.ADVANCED, new Item.Properties().stacksTo(1)));
 
     /** The menu of an RCU's upgrade slots; the extra data is the block position. */
-    public static final DeferredHolder<MenuType<?>, MenuType<RcuUpgradesMenu>> RCU_UPGRADES_MENU =
-            MENUS.register("rcu_upgrades", () -> IMenuTypeExtension.create(RcuUpgradesMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<RcuMenu>> RCU_MENU =
+            MENUS.register("remote_control_unit", () -> IMenuTypeExtension.create(RcuMenu::new));
 
     public static final DeferredItem<AntennaItem> COPPER_ANTENNA = antenna(AntennaTier.COPPER);
     public static final DeferredItem<AntennaItem> BRASS_ANTENNA = antenna(AntennaTier.BRASS);

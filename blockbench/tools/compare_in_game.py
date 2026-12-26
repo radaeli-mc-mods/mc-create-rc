@@ -10,13 +10,14 @@
     python blockbench/tools/compare_in_game.py fpv_goggles_helmets   the goggles in their Curios slot, over Minecraft's helmets
     python blockbench/tools/compare_in_game.py transmitter_keypad   the T3's keypad closed, opening, open and lit, on another player
     python blockbench/tools/compare_in_game.py transmitter_controls   each controller's body with its controls held, on another player
-    python blockbench/tools/compare_in_game.py rcu_upgrades   the upgrades menu with each antenna and the GPS, in both languages
     python blockbench/tools/compare_in_game.py transmitter_beacon   the blinking tips of a connected T3, at night
-    python blockbench/tools/compare_in_game.py transmitter_screens  configuration and control chooser of each controller
+    python blockbench/tools/compare_in_game.py screens        every screen in three sizes and both languages; fails on hidden controls and cut texts
     python blockbench/tools/compare_in_game.py icons          the item icons in the inventory and on the hotbar
     python blockbench/tools/compare_in_game.py blocks             bench of blocks
 
 With REVIEW_SHADERS=<a pack's file name in runs/client/shaderpacks> the game runs with Iris and that pack.
+REVIEW_QUICK=1 keeps the screens to one size and one language, to look at a change before the whole round.
+REVIEW_GRADLE_ARGS are passed on to Gradle, as in -Pr_ui_lib_jar=<path> to review with a library not yet published.
 
 Opens a game window for about a minute; it must stay open, though not in front. Shots and sheet (folha.png) go to runs/visual-review/jogo/<piece> (outside Git: they show
 Create's assets).
@@ -51,8 +52,8 @@ def launch(command, env):
     lines = []
     for line in game.stdout:
         lines.append(line)
-        if 'broken mod state' in line:
-            lines.append('REVIEW MOD LOADING FAILED\n')
+        if 'broken mod state' in line or 'Reported exception thrown' in line or '#@!@# Game crashed' in line:
+            lines.append('REVIEW THE GAME FAILED\n')
             if os.name == 'nt': subprocess.run(['taskkill', '/T', '/F', '/PID', str(game.pid)], capture_output=True)
             else: game.terminate()
             break
@@ -75,10 +76,11 @@ def main(piece):
     game, out = REVIEW / 'game', REVIEW / 'jogo' / (piece + (f'_{Path(pack).stem}' if pack else ''))
     game.mkdir(parents=True, exist_ok=True)
     if not (game / 'options.txt').exists(): (game / 'options.txt').write_text(OPTIONS)
-    env = {**os.environ, 'GRADLE_USER_HOME': str(ROOT / '.gradle-create_rc')}
+    env = {**os.environ, 'GRADLE_USER_HOME': os.environ.get('GRADLE_USER_HOME') or str(ROOT / '.gradle-create_rc')}
     wrapper = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
     integrations, mods = INTEGRATIONS.get(piece, ()), shaders(game, pack) if pack else []
     extra = [f'-Pintegrations={",".join(integrations)}'] if integrations else []
+    extra += os.environ.get('REVIEW_GRADLE_ARGS', '').split()
     try: code, text = launch([str(wrapper), '--offline', 'runVisualReview', f'-Ppiece={piece}', *extra, '--console=plain'], env)
     finally:
         for jar in mods: jar.unlink()
@@ -97,6 +99,8 @@ def main(piece):
         board.paste(Image.open(shot).convert('RGB').resize((w, h), Image.LANCZOS), (x, y))
         d.text((x + 8, y + 6), shot.stem, (255, 255, 255), font, stroke_width=2, stroke_fill=(0, 0, 0))
     board.save(out / 'folha.png'); print('sheet', out / 'folha.png')
+    if 'REVIEW DONE' not in text: sys.exit(f'the game stopped before the last capture; see {REVIEW / "compare.log"}')
+    if 'REVIEW AUDIT' in text: sys.exit('a screen has hidden controls or cut texts; see the REVIEW AUDIT lines')
 
 
 main(sys.argv[1])

@@ -1,18 +1,14 @@
 package com.radaeli.create_rc.rcu;
 
-import com.radaeli.create_rc.permissions.PermissionService;
 import com.radaeli.create_rc.permissions.RcuAccess;
-import com.radaeli.create_rc.permissions.RcuAccessService;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Locale;
@@ -20,9 +16,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The two ways a player changes an RCU's upgrades: the upgrades menu, opened from the RCU home, and an upgrade
- * installed straight from the hand. Both ask for the same permission as configuring the RCU (the owner, or an
- * operator), and both are decided on the server.
+ * Who may change an RCU's upgrades, and installing one straight from the hand; the other way is the RCU's own screen
+ * ({@link RcuMenu}). Both ask for the same permission as configuring the RCU (the owner, or an operator), and both
+ * are decided on the server.
  */
 public final class RcuUpgradeService {
     private RcuUpgradeService() {
@@ -31,40 +27,6 @@ public final class RcuUpgradeService {
     /** Whether {@code player} may change the upgrades of an RCU owned by {@code owner}. */
     static boolean mayChange(ServerPlayer player, UUID owner) {
         return RcuAccess.mayConfigure(owner, player.getUUID(), player.hasPermissions(Commands.LEVEL_GAMEMASTERS));
-    }
-
-    /** Opens the upgrades menu of the installation {@code rcuId} for {@code player}. */
-    public static boolean open(ServerPlayer player, UUID rcuId) {
-        MinecraftServer server = player.server;
-        Optional<RcuEntry> entry = PermissionService.entry(server, RcuRegistry.resolve(server, rcuId));
-        if (entry.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.create_rc.session.unknown_rcu"), true);
-            return false;
-        }
-        ServerLevel level = RcuRegistry.levelOf(server, entry.get());
-        BlockPos pos = RcuRegistry.blockPosOf(entry.get());
-        RemoteControlUnitBlockEntity unit = level == null ? null : RcuRegistry.unitAt(level, pos);
-        if (unit == null) {
-            player.displayClientMessage(Component.translatable("command.create_rc.access.no_unit", pos.toShortString()), true);
-            return false;
-        }
-        if (player.level() != level || !RcuAccessService.withinReach(player, level, pos)) {
-            player.displayClientMessage(Component.translatable("command.create_rc.access.out_of_reach", pos.toShortString()), true);
-            return false;
-        }
-        if (!mayChange(player, entry.get().owner())) {
-            player.displayClientMessage(Component.translatable("command.create_rc.access.no_permission"), true);
-            return false;
-        }
-        UUID id = entry.get().id();
-        player.openMenu(new SimpleMenuProvider((menuId, inventory, ignored) -> new RcuUpgradesMenu(menuId, inventory, unit, id),
-                Component.translatable("container.create_rc.rcu_upgrades")), buffer -> {
-            buffer.writeBlockPos(pos);
-            buffer.writeUUID(id);
-        });
-        // The menu's report of what the upgrades do comes from the server's config, in a refresh of the home's data.
-        RcuAccessService.sendRefresh(player, entry.get(), unit);
-        return true;
     }
 
     /**

@@ -87,7 +87,7 @@ public final class CameraLinkHandler {
         if (outcome == CameraLinkRules.Outcome.LINKED) {
             camera.setLinkedRcu(rcuId);
         }
-        player.displayClientMessage(feedback(outcome, rcuId), true);
+        player.displayClientMessage(feedback(outcome), true);
         return outcome;
     }
 
@@ -107,9 +107,9 @@ public final class CameraLinkHandler {
         return true;
     }
 
-    private static Component feedback(CameraLinkRules.Outcome outcome, UUID rcuId) {
+    private static Component feedback(CameraLinkRules.Outcome outcome) {
         return switch (outcome) {
-            case LINKED -> Component.translatable("message.create_rc.camera.linked", shortId(rcuId));
+            case LINKED -> Component.translatable("message.create_rc.camera.linked");
             case UNBOUND_ITEM -> Component.translatable("message.create_rc.camera.unbound_item");
             case UNKNOWN_RCU -> Component.translatable("message.create_rc.camera.unknown_rcu");
             case DENIED -> Component.translatable("message.create_rc.camera.denied");
@@ -120,7 +120,4 @@ public final class CameraLinkHandler {
         };
     }
 
-    private static String shortId(UUID id) {
-        return id.toString().substring(0, 8);
-    }
 }

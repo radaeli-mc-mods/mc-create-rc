@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.client.transmitter;
 
+import com.radaeli.create_rc.client.ui.RcTheme;
+import com.radaeli.create_rc.client.ui.TitlePlate;
 import com.radaeli.create_rc.transmitter.TransmitterSchematic;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
@@ -21,6 +23,7 @@ import com.radaeli.ruilib.ui.Row;
 import com.radaeli.ruilib.ui.Spacer;
 import com.radaeli.ruilib.ui.Tooltip;
 import com.radaeli.ruilib.ui.UiComponent;
+import com.radaeli.ruilib.ui.UiContainer;
 import com.radaeli.ruilib.ui.UiContext;
 import com.radaeli.ruilib.ui.UiPaint;
 import com.radaeli.ruilib.ui.UiScreen;
@@ -38,67 +41,54 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 /**
  * Where a Redstone Link is bound (D2): the player right-clicked a link with a transmitter in hand, and this shows the
  * link's frequency pair at the top and the transmitter of that tier drawn flat below ({@link TransmitterSchematic}),
  * every button, trigger and stick direction clickable, each with the key or mouse input mapped to it written on it.
- * Pointing at a control tells its input, what it sends now and that it will be replaced; a click binds the link there and closes, Esc closes without binding. The server writes the pair
- * ({@link ConfigPayloads.Learn}).
+ * Pointing at a control tells its input and what it sends now; a click binds the link there and closes, Esc closes
+ * without binding. The server writes the pair ({@link ConfigPayloads.Learn}).
  */
 public final class TransmitterLearnScreen extends UiScreen {
     private static final int MAX_DRAWING_W = 480;
     private static final int MAX_SCALE = 20;
-    private static final int PAD = 10;
-    /** Height the panel takes besides the drawing: header, hint, status and margins. */
-    private static final int CHROME_H = 100;
+    private static final int PAD = 6;
+    private static final int HEADER_H = 22;
+    /** Height the panel takes besides the drawing: header, hint and margins. */
+    private static final int CHROME_H = 64;
 
     private final ConfigPayloads.LearnOffer offer;
     private final TransmitterTier tier;
     private final ControlLayout layout;
     private final TransmitterBindings bindings;
     private final Panel panel;
-    private final Label status;
 
     public TransmitterLearnScreen(ConfigPayloads.LearnOffer offer) {
         this(offer, new Column(0, Alignment.CENTER, Alignment.CENTER));
     }
 
     private TransmitterLearnScreen(ConfigPayloads.LearnOffer offer, Column root) {
-        super(Component.translatable("gui.create_rc.transmitter.learn.title"), root, TransmitterUi.THEME);
+        super(Component.translatable("gui.create_rc.transmitter.learn.title"), root, RcTheme.THEME);
         this.offer = offer;
         TransmitterTier[] tiers = TransmitterTier.values();
         this.tier = tiers[Math.max(0, Math.min(tiers.length - 1, offer.tier()))];
         this.layout = ControlLayout.of(tier);
         this.bindings = offer.bindings();
 
-        Column body = new Column(6, Alignment.START, Alignment.STRETCH);
-        Row header = new Row(6, Alignment.START, Alignment.CENTER);
-        Column titles = new Column(1, Alignment.START, Alignment.START);
-        titles.add(new Label(Component.translatable("gui.create_rc.transmitter.learn.title"), TransmitterUi.TEXT));
-        titles.add(new Label(Component.translatable("gui.create_rc.transmitter.tier."
-                + tier.name().toLowerCase(Locale.ROOT)), TransmitterUi.COPPER));
-        header.add(titles);
-        header.add(Spacer.flex());
-        header.add(new Label(Component.translatable("gui.create_rc.transmitter.learn.link"), TransmitterUi.MUTED));
-        header.add(new PairView(offer.pair()));
-        body.add(header);
-        body.add(new Label(Component.translatable("gui.create_rc.transmitter.learn.hint"), TransmitterUi.MUTED));
+        Column body = new Column(PAD, Alignment.START, Alignment.CENTER);
+        body.add(new Label(Component.translatable("gui.create_rc.transmitter.learn.hint"), RcTheme.MUTED));
         body.add(new Drawing());
-        status = new Label(Component.empty(), TransmitterUi.MUTED);
-        body.add(status);
-
-        Row padded = new Row(0, Alignment.START, Alignment.STRETCH);
+        Column content = new Column(0, Alignment.START, Alignment.STRETCH);
+        content.add(new Header());
+        Row padded = new Row(0, Alignment.CENTER, Alignment.CENTER);
         padded.add(Spacer.fixed(PAD, 1));
-        Column vertical = new Column(0, Alignment.START, Alignment.STRETCH);
-        vertical.add(Spacer.fixed(1, PAD));
-        vertical.add(body);
-        vertical.add(Spacer.fixed(1, PAD));
-        padded.add(vertical);
+        padded.add(body);
         padded.add(Spacer.fixed(PAD, 1));
-        panel = new Panel(padded, Insets.ZERO).setBackground(TransmitterUi.PALETTE.panel());
+        content.add(Spacer.fixed(1, PAD));
+        content.add(padded);
+        content.add(Spacer.fixed(1, PAD));
+        panel = new Panel(content, Insets.all(1));
         root.add(panel);
     }
 
@@ -157,22 +147,34 @@ public final class TransmitterLearnScreen extends UiScreen {
         onClose();
     }
 
-    private void showStatus(@Nullable String slotRef) {
-        if (slotRef == null) {
-            status.setText(Component.empty());
-            return;
-        }
-        FrequencyPair current = pairOf(slotRef);
-        Component name = controlName(slotRef);
-        status.setText(current.isEmpty()
-                ? Component.translatable("gui.create_rc.transmitter.learn.free", name)
-                : current.equals(offer.pair())
-                ? Component.translatable("gui.create_rc.transmitter.learn.same", name)
-                : Component.translatable("gui.create_rc.transmitter.learn.replace", name, TransmitterUi.pairName(current)));
-    }
-
     /** An input of a control: its full name, and the few characters drawn on the control. */
     private record Input(Component name, String label) {
+    }
+
+    /** The title, with the link's pair at its right. */
+    private final class Header extends UiContainer {
+        private final TitlePlate plate = add(new TitlePlate(getTitle()));
+        private final PairView pair = add(new PairView(offer.pair()));
+
+        @Override
+        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
+            return new UiSize(plate.measure(font, theme, maxWidth, HEADER_H).width() + 44, HEADER_H).constrain(maxWidth, maxHeight);
+        }
+
+        @Override
+        protected void layoutChildren(Font font, UiTheme theme) {
+            Bounds b = bounds();
+            pair.layout(font, theme, new Bounds(b.right() - 40, b.y() + 1, 38, 18));
+            plate.layout(font, theme, new Bounds(b.x(), b.y(), b.width() - 44, HEADER_H));
+        }
+
+        @Override
+        public void render(UiContext context) {
+            Bounds b = bounds();
+            UiPaint.rect(context, b, RcTheme.CARD);
+            UiPaint.rect(context, new Bounds(b.x(), b.bottom() - 1, b.width(), 1), RcTheme.EDGE);
+            super.render(context);
+        }
     }
 
     /** The link's pair, red then blue, like Create's frequency slots. */
@@ -193,7 +195,7 @@ public final class TransmitterLearnScreen extends UiScreen {
         public void render(UiContext context) {
             for (int part = 0; part < 2; part++) {
                 Bounds slot = slot(part);
-                UiPaint.rect(context, slot, TransmitterUi.WELL);
+                UiPaint.rect(context, slot, RcTheme.WELL);
                 UiPaint.rect(context, new Bounds(slot.x() + 1, slot.y() + 1, slot.width() - 2, slot.height() - 2),
                         (part == 0 ? RedstoneLinkFrequencySlots.DEFAULT_FIRST_COLOR
                                 : RedstoneLinkFrequencySlots.DEFAULT_SECOND_COLOR).argb());
@@ -254,12 +256,8 @@ public final class TransmitterLearnScreen extends UiScreen {
 
         @Override
         public void render(UiContext context) {
-            UiPaint.rect(context, bounds(), TransmitterUi.WELL);
-            String now = slotAt(context.mouseX(), context.mouseY()).orElse(null);
-            if (!java.util.Objects.equals(now, hovered)) {
-                hovered = now;
-                showStatus(now);
-            }
+            UiPaint.rect(context, bounds(), RcTheme.WELL);
+            hovered = slotAt(context.mouseX(), context.mouseY()).orElse(null);
             SchematicPainter.draw(context.graphics(), schematic, left(), top(), scale, new SchematicPainter.Look() {
                 @Override
                 public boolean bound(String slotRef) {
@@ -297,11 +295,14 @@ public final class TransmitterLearnScreen extends UiScreen {
             }
             FrequencyPair current = pairOf(slot.get());
             List<Component> lines = new ArrayList<>();
-            lines.add(controlName(slot.get()).copy().withColor(TransmitterUi.COPPER));
-            lines.add(Component.translatable("gui.create_rc.transmitter.learn.sends", TransmitterUi.pairName(current))
-                    .withColor(TransmitterUi.MUTED));
-            if (!current.isEmpty() && !current.equals(offer.pair())) {
-                lines.add(Component.translatable("gui.create_rc.transmitter.learn.replaced").withColor(TransmitterUi.AMBER));
+            lines.add(controlName(slot.get()).copy().withColor(RcTheme.COPPER));
+            if (current.isEmpty()) {
+                lines.add(Component.translatable("gui.create_rc.transmitter.learn.free").withColor(RcTheme.GREEN));
+            } else if (current.equals(offer.pair())) {
+                lines.add(Component.translatable("gui.create_rc.transmitter.learn.same").withColor(RcTheme.MUTED));
+            } else {
+                lines.add(Component.translatable("gui.create_rc.transmitter.learn.replaces", TransmitterUi.pairName(current))
+                        .withColor(RcTheme.AMBER));
             }
             return Tooltip.of(lines.toArray(Component[]::new));
         }

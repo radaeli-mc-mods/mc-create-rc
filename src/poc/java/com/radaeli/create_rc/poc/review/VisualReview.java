@@ -47,10 +47,18 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.Entity;
 
 import com.radaeli.create_rc.client.fpv.GogglesPoses;
+import com.radaeli.create_rc.client.fpv.HudEditorScreen;
+import com.radaeli.create_rc.client.rcu.RcuScreen;
+import com.radaeli.create_rc.client.transmitter.config.TransmitterConfigScreen;
+import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.pairing.RcuBinding;
-import com.radaeli.create_rc.rcu.RcuUpgradeService;
-import com.radaeli.create_rc.rcu.RcuUpgradesMenu;
+import com.radaeli.create_rc.rcu.AccessMode;
+import com.radaeli.create_rc.permissions.RcuAccessPayloads;
+import com.radaeli.create_rc.permissions.RcuAccessService;
+import com.radaeli.create_rc.rcu.RcuEntry;
+import com.radaeli.create_rc.rcu.RcuRegistry;
+import com.radaeli.create_rc.rcu.RcuScreenLayout;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.registry.ModContent;
@@ -61,16 +69,23 @@ import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
 import com.radaeli.create_rc.transmitter.bindings.TransmitterBindings;
 import com.radaeli.create_rc.transmitter.config.TransmitterConfigService;
 import com.radaeli.create_rc.transmitter.control.ControlLayout;
+import com.radaeli.create_rc.transmitter.control.KeyRef;
 import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
 import com.radaeli.create_rc.transmitter.net.TransmitterPayloads;
+
+import com.radaeli.ruilib.ui.Bounds;
+import com.radaeli.ruilib.ui.UiLayoutAudit;
+import com.radaeli.ruilib.ui.UiView;
 
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -157,12 +172,10 @@ public final class VisualReview {
             goggles();
         } else if (PIECE.equals("icons")) {
             icons();
-        } else if (PIECE.equals("transmitter_screens")) {
+        } else if (PIECE.equals("screens")) {
             screens();
         } else if (PIECE.equals("transmitter_controls")) {
             controls();
-        } else if (PIECE.equals("rcu_upgrades")) {
-            upgrades();
         } else if (PIECE.equals("transmitter_keypad")) {
             keypad();
         } else if (PIECE.equals("rcu_gps")) {
@@ -176,7 +189,10 @@ public final class VisualReview {
             }
         }
         pause(10);
-        client(() -> Minecraft.getInstance().stop());
+        client(() -> {
+            System.out.println("REVIEW DONE");
+            Minecraft.getInstance().stop();
+        });
     }
 
     /** The inventory: every item, then the ones that bind bound to an RCU beside Create's items; the same on the hotbar. */
@@ -278,47 +294,210 @@ public final class VisualReview {
         pause(35);
     }
 
-    /** The screens that draw the worn controller, for each tier: its configuration and the control chooser. */
+    /** The window sizes a screen must work in, at GUI scale 3: 320x240, the smallest there is, 427x240 and 480x270. */
+    /** REVIEW_QUICK=1 keeps to one language and one size, to look at a change before the whole round. */
+    private static final boolean QUICK = System.getenv("REVIEW_QUICK") != null;
+    private static final int[][] WINDOWS = QUICK ? new int[][]{{960, 720}}
+            : new int[][]{{960, 720}, {1281, 720}, {1440, 810}};
+    private static final Map<String, Boolean> SWAPPED = new ConcurrentHashMap<>();
+    private static final List<String> LANGUAGES = QUICK ? List.of("pt_br") : List.of("en_us", "pt_br");
+    private static final String LONG_NAME = "SixteenLetterMan";
+
+    /** Every screen of the mod, in each size and language, checked for hidden controls and cut texts. */
     private static void screens() {
-        for (TransmitterTier tier : TransmitterTier.values()) {
-            String name = "t" + (tier.ordinal() + 1);
-            server(p -> p.setItemSlot(EquipmentSlot.CHEST, item("create_rc:" + tier.modelId())));
-            pause(10);
-            server(TransmitterConfigService::openWorn);
-            pause(10);
-            shot(name + "-config");
-            if (tier.shape().hasKeypad()) {
-                client(() -> selectTab("KEYPAD"));
-                pause(6);
-                shot(name + "-config-teclado");
+        BlockPos unit = new BlockPos(0, Y, 0);
+        BlockPos raft = new BlockPos(15, Y + 3, -7);
+        server(p -> {
+            fly(p);
+            look(p, .5, Y + 1.6, -1.6, .5, Y + 1, .5);
+            put(p.serverLevel(), 0, 0, state(RCU));
+            raft(p.serverLevel(), raft, true, RCU, "brass_antenna", "gps_module");
+            p.getInventory().clearContent();
+            ItemStack[] kit = {item("create:linked_controller"), item("create_rc:basic_controller"),
+                    item("create_rc:copper_antenna"), new ItemStack(Items.REDSTONE, 12), new ItemStack(Items.ENDER_PEARL, 3)};
+            for (int i = 0; i < kit.length; i++) {
+                p.getInventory().setItem(9 + i, kit[i]);
             }
-            server(p -> PacketDistributor.sendToPlayer(p, new ConfigPayloads.LearnOffer(p.blockPosition(), true, tier.ordinal(),
-                    FrequencyPair.of(new ItemStack(Items.REDSTONE), new ItemStack(Items.ENDER_PEARL)), TransmitterBindings.EMPTY)));
-            client(() -> Minecraft.getInstance().setScreen(null));
-            pause(10);
-            shot(name + "-escolha");
-            client(() -> Minecraft.getInstance().setScreen(null));
-            pause(4);
+        });
+        pause(10);
+        server(p -> {
+            install(p.serverLevel(), 0, "ender_antenna");
+            ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(unit)).setOwner(p.getUUID());
+        });
+        pause(10);
+        pause(80);
+        for (String language : LANGUAGES) {
+            for (int[] window : WINDOWS) {
+                String name = prepare(language, window);
+                rcuScreen(name, unit);
+                for (TransmitterTier tier : TransmitterTier.values()) {
+                    transmitterScreens(name + "-t" + (tier.ordinal() + 1), tier);
+                }
+            }
+        }
+        // The HUD editor needs a view: the camera of a vehicle, which other screens would close.
+        server(p -> {
+            RcuEntry entry = RcuRegistry.indexOf(p.server).entries().stream().filter(each -> each.sublevelId() != null).findFirst().orElseThrow();
+            System.out.println("REVIEW FPV " + FpvService.start(p.server, p, entry.id(), 0, true));
+        });
+        pause(100);
+        for (String language : LANGUAGES) {
+            for (int[] window : WINDOWS) {
+                String name = prepare(language, window);
+                client(() -> Minecraft.getInstance().setScreen(new HudEditorScreen()));
+                pause(5);
+                audited(name + "-hud");
+                client(() -> Minecraft.getInstance().setScreen(null));
+            }
+        }
+        client(() -> Minecraft.getInstance().getLanguageManager().setSelected("en_us"));
+    }
+
+    private static String prepare(String language, int[] window) {
+        client(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.getWindow().setWindowed(window[0], window[1]);
+            if (!mc.getLanguageManager().getSelected().equals(language)) {
+                mc.getLanguageManager().setSelected(language);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+            }
+        });
+        pause(8);
+        return language + "-" + window[0] / 3 + "x" + window[1] / 3;
+    }
+
+    /** A capture, after the layout of what it shows is checked; compare_in_game.py fails on what this reports. */
+    private static void audited(String name) {
+        client(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof UiView view) {
+                UiLayoutAudit.audit(view, mc.font, mc.screen.width, mc.screen.height)
+                        .forEach(problem -> System.out.println("REVIEW AUDIT " + name + ": " + problem));
+            } else {
+                System.out.println("REVIEW AUDIT " + name + ": the screen is not open, but " + mc.screen);
+            }
+        });
+        shot(name);
+    }
+
+    /** The RCU's screen as its owner sees it, shared with players, and as a visitor sees it. */
+    private static void rcuScreen(String name, BlockPos unit) {
+        server(p -> RcuAccessService.openScreen(p, p.serverLevel(), unit));
+        pause(8);
+        audited(name + "-rcu");
+        client(() -> pointAt(RcuScreenLayout.UPGRADE_X + 8, RcuScreenLayout.upgradeY(0) + 8));
+        pause(2);
+        shot(name + "-rcu-antena");
+        client(() -> pointAt(-20, -20));
+        client(() -> shown(AccessMode.SHARED, true));
+        pause(2);
+        audited(name + "-rcu-jogadores");
+        client(() -> shown(AccessMode.SHARED, false));
+        pause(2);
+        audited(name + "-rcu-visitante");
+        server(ServerPlayer::closeContainer);
+        pause(3);
+    }
+
+    private static void shown(AccessMode mode, boolean canEdit) {
+        if (Minecraft.getInstance().screen instanceof RcuScreen screen) {
+            RcuAccessPayloads.Snapshot now = screen.getMenu().snapshot();
+            List<RcuAccessPayloads.AllowedPlayer> players = new ArrayList<>();
+            for (int i = 0; i < 14; i++) {
+                players.add(new RcuAccessPayloads.AllowedPlayer(new UUID(9, i), i == 0 ? LONG_NAME : "Player" + i, i == 1));
+            }
+            screen.update(new RcuAccessPayloads.Snapshot(now.rcuId(), LONG_NAME, true, 1, 2, mode.ordinal(), canEdit,
+                    players, now.upgrades(), true, "", "", false));
         }
     }
 
-    /** The tab as a click on it would show it; the tabs are the screen's own. */
-    private static void selectTab(String name) {
-        try {
-            Object screen = Minecraft.getInstance().screen;
-            for (var method : screen.getClass().getDeclaredMethods()) {
-                if (method.getName().equals("selectTab")) {
-                    for (Object tab : method.getParameterTypes()[0].getEnumConstants()) {
-                        if (tab.toString().equals(name)) {
-                            method.setAccessible(true);
-                            method.invoke(screen, tab);
-                        }
-                    }
-                }
-            }
-        } catch (ReflectiveOperationException | NullPointerException e) {
-            System.out.println("REVIEW no tab " + name + ": " + e);
+    /** The configuration tab by tab, its dialogs, and the choice of a control for a link. */
+    private static void transmitterScreens(String name, TransmitterTier tier) {
+        ControlLayout layout = ControlLayout.of(tier);
+        TransmitterBindings bindings = TransmitterBindings.EMPTY;
+        FrequencyPair pair = FrequencyPair.of(new ItemStack(Items.REDSTONE), new ItemStack(Items.ENDER_PEARL));
+        for (int i = 0; i < layout.slots().size(); i += 2) {
+            bindings = bindings.withPair(layout, layout.slots().get(i), pair);
         }
+        TransmitterBindings set = bindings;
+        server(p -> {
+            ItemStack worn = item("create_rc:" + tier.modelId());
+            worn.set(ModContent.RCU_BINDING.get(), new RcuBinding(new UUID(1, 2)));
+            TransmitterBindings.store(worn, set);
+            p.setItemSlot(EquipmentSlot.CHEST, worn);
+            TransmitterConfigService.openWorn(p);
+        });
+        pause(8);
+        int tabs = tier.ordinal() + 2 + (tier == TransmitterTier.BASIC ? 0 : 1);
+        for (int i = 0; i < tabs; i++) {
+            int tab = i;
+            config(screen -> screen.openTab(tab));
+            pause(2);
+            audited(name + "-aba" + i);
+        }
+        swaps(name, layout, set);
+        config(TransmitterConfigScreen::openCopy);
+        pause(6);
+        audited(name + "-copiar");
+        config(screen -> screen.importReport(new ConfigPayloads.ImportReport(0, 0, 6, List.of(
+                new ConfigPayloads.LeftOut("typewriter", KeyRef.key(InputConstants.KEY_SPACE), pair),
+                new ConfigPayloads.LeftOut("tweaked.axis.2", KeyRef.NONE, pair),
+                new ConfigPayloads.LeftOut("linked.4", KeyRef.NONE, pair)))));
+        pause(6);
+        audited(name + "-sobrou");
+        server(p -> PacketDistributor.sendToPlayer(p, new ConfigPayloads.LearnOffer(p.blockPosition(), true, tier.ordinal(),
+                pair, set)));
+        client(() -> Minecraft.getInstance().setScreen(null));
+        pause(6);
+        audited(name + "-vincular");
+        client(() -> Minecraft.getInstance().setScreen(null));
+        pause(2);
+    }
+
+    /** Drags the first button's signal, by its name, onto the second one, and back; the worn transmitter must follow. */
+    private static void swaps(String name, ControlLayout layout, TransmitterBindings before) {
+        config(screen -> screen.openTab(0));
+        pause(2);
+        for (int turn = 0; turn < 2; turn++) {
+            int from = turn;
+            config(screen -> {
+                List<Bounds> rows = new ArrayList<>();
+                screen.root().visitComponents(found -> {
+                    if (found.getClass().getSimpleName().equals("SignalRow") && found.bounds().width() > 0) {
+                        rows.add(found.bounds());
+                    }
+                });
+                Bounds taken = rows.get(from);
+                Bounds given = rows.get(1 - from);
+                double x = taken.x() + 14;
+                double y = taken.centerY();
+                double dy = given.centerY() - y;
+                screen.mouseClicked(x, y, 0);
+                screen.mouseDragged(x, y + dy / 2, 0, 0, dy / 2);
+                screen.mouseDragged(x, y + dy, 0, 0, dy / 2);
+                screen.mouseReleased(x, y + dy, 0);
+            });
+            pause(6);
+            server(p -> {
+                TransmitterBindings now = TransmitterBindings.of(p.getItemBySlot(EquipmentSlot.CHEST));
+                ControlLayout.Slot first = layout.slots().get(0);
+                ControlLayout.Slot second = layout.slots().get(1);
+                FrequencyPair signal = before.pair(layout, first);
+                boolean right = now.pair(layout, from == 0 ? first : second).isEmpty()
+                        && now.pair(layout, from == 0 ? second : first).equals(signal);
+                SWAPPED.put(name + from, right);
+                right &= from == 0 || SWAPPED.get(name + 0);
+                System.out.println((right ? "REVIEW SWAP OK " : "REVIEW AUDIT the drag did not swap: ") + name + " " + from);
+            });
+        }
+    }
+
+    private static void config(Consumer<TransmitterConfigScreen> action) {
+        client(() -> {
+            if (Minecraft.getInstance().screen instanceof TransmitterConfigScreen screen) {
+                action.accept(screen);
+            }
+        });
     }
 
     /** The T1's or the T2's antenna opened and stowed by another player, then what that player holds, from the side. */
@@ -447,52 +626,6 @@ public final class VisualReview {
             pause(5);
         }
         client(() -> Minecraft.getInstance().level.removeEntity(-80, Entity.RemovalReason.DISCARDED));
-    }
-
-    /** The upgrades menu in both languages: empty, with each antenna, and with the pointer on the GPS module. */
-    private static void upgrades() {
-        String[] antennas = {null, "copper_antenna", "brass_antenna", "dish_antenna", "ender_antenna"};
-        server(p -> {
-            fly(p);
-            look(p, 4.5, Y + 1.6, -1.6, 4.5, Y + 1, .5);
-            for (int i = 0; i < antennas.length; i++) {
-                put(p.serverLevel(), 2 * i, 0, state(RCU));
-            }
-        });
-        pause(5);
-        server(p -> {
-            for (int i = 1; i < antennas.length; i++) {
-                install(p.serverLevel(), 2 * i, antennas[i]);
-            }
-            install(p.serverLevel(), 8, "gps_module");
-        });
-        pause(20);
-        for (String language : List.of("en_us", "pt_br")) {
-            client(() -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.getLanguageManager().setSelected(language);
-                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
-            });
-            pause(10);
-            for (int i = 0; i < antennas.length; i++) {
-                BlockPos unit = new BlockPos(2 * i, Y, 0);
-                server(p -> {
-                    look(p, unit.getX() + .5, Y + 1.6, -1.6, unit.getX() + .5, Y + 1, .5);
-                    RcuUpgradeService.open(p, ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(unit)).rcuId());
-                });
-                pause(30);
-                shot(language + "-t" + i);
-                if (i == antennas.length - 1) {
-                    client(() -> pointAt(RcuUpgradesMenu.UPGRADE_X + 8, RcuUpgradesMenu.GPS_Y + 8));
-                    pause(3);
-                    shot(language + "-gps");
-                    client(() -> pointAt(-20, -20));
-                }
-                server(ServerPlayer::closeContainer);
-                pause(5);
-            }
-        }
-        client(() -> Minecraft.getInstance().getLanguageManager().setSelected("en_us"));
     }
 
     /** Tells the game the pointer is at (x, y) of the open menu, without moving the computer's own. */
@@ -638,7 +771,7 @@ public final class VisualReview {
             for (int i = 0; i < 4; i++) {
                 put(l, 11 + 2 * i, 0, state(RCU));
             }
-            raft(l, new BlockPos(15, Y + 3, -7), RCU, "dish_antenna");
+            raft(l, new BlockPos(15, Y + 3, -7), false, RCU, "dish_antenna");
         });
         pause(10);
         server(p -> {
@@ -700,8 +833,7 @@ public final class VisualReview {
         for (int unit : new int[]{dish, crystal}) {
             server(p -> {
                 look(p, unit + .5, Y + 1.6, -1.6, unit + .5, Y + 1, .5);
-                System.out.println("REVIEW MENU " + RcuUpgradeService.open(p,
-                        ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(new BlockPos(unit, Y, 0))).rcuId()));
+                System.out.println("REVIEW MENU " + RcuAccessService.openScreen(p, p.serverLevel(), new BlockPos(unit, Y, 0)));
             });
             pause(40);
             shot("menu-" + (unit == dish ? "t3" : "t4"));
@@ -724,7 +856,7 @@ public final class VisualReview {
             for (int i = 0; i < 5; i++) {
                 put(l, 2 * i, 0, state(RCU));
             }
-            raft(l, new BlockPos(15, Y + 3, -7), RCU, "brass_antenna", "gps_module");
+            raft(l, new BlockPos(15, Y + 3, -7), false, RCU, "brass_antenna", "gps_module");
         });
         pause(10);
         server(p -> {
@@ -767,8 +899,7 @@ public final class VisualReview {
         client(() -> Minecraft.getInstance().options.hideGui = false);
         server(p -> {
             look(p, 4.5, Y + 1.6, -1.6, 4.5, Y + 1, .5);
-            System.out.println("REVIEW MENU " + RcuUpgradeService.open(p,
-                    ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(piloted)).rcuId()));
+            System.out.println("REVIEW MENU " + RcuAccessService.openScreen(p, p.serverLevel(), piloted));
         });
         pause(40);
         shot("menu");
@@ -801,7 +932,7 @@ public final class VisualReview {
     /**
      * An RCU with {@code upgrades} on a raft, dropped turning onto a slab so that it comes to rest turned and leaning.
      */
-    private static void raft(ServerLevel l, BlockPos raft, String rcu, String... upgrades) {
+    private static void raft(ServerLevel l, BlockPos raft, boolean camera, String rcu, String... upgrades) {
         l.setBlock(new BlockPos(raft.getX() + 1, Y, raft.getZ()), Blocks.STONE_SLAB.defaultBlockState(), 2);
         Set<BlockPos> blocks = new HashSet<>();
         BlockPos.betweenClosed(raft.offset(-1, 0, -1), raft.offset(1, 0, 1)).forEach(pos -> {
@@ -810,6 +941,10 @@ public final class VisualReview {
         });
         l.setBlock(raft.above(), state(rcu), Block.UPDATE_ALL);
         blocks.add(raft.above());
+        if (camera) {
+            l.setBlock(raft.above().south(), state("create_rc:fpv_camera", "facing=south"), Block.UPDATE_ALL);
+            blocks.add(raft.above().south());
+        }
         for (String upgrade : upgrades) {
             install(l, raft.above(), upgrade);
         }
@@ -1131,6 +1266,11 @@ public final class VisualReview {
                 script();
                 open(mc);
             }
+            return;
+        }
+        if (t > 9 && mc.level == null) {
+            System.out.println("REVIEW STOPPED: the game left the world");
+            mc.stop();
             return;
         }
         var server = mc.getSingleplayerServer();

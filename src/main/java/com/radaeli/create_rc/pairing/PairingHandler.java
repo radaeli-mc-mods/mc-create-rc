@@ -56,8 +56,11 @@ public final class PairingHandler {
         UUID bound = PairableItems.boundRcu(stack);
         Component line = bound == null
                 ? Component.translatable("tooltip.create_rc.pairing.unbound").withStyle(ChatFormatting.GRAY)
-                : Component.translatable("tooltip.create_rc.pairing.bound", PairingService.shortId(bound))
-                        .withStyle(ChatFormatting.AQUA);
+                : Component.translatable("tooltip.create_rc.pairing.bound").withStyle(ChatFormatting.AQUA);
         event.getToolTip().add(line);
+        if (bound != null && event.getFlags().isAdvanced()) {
+            event.getToolTip().add(Component.translatable("tooltip.create_rc.pairing.bound.id", PairingService.shortId(bound))
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
     }
 }
