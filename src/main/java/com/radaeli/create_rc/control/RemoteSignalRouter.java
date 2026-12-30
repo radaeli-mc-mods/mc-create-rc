@@ -22,12 +22,13 @@ import java.util.UUID;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Carries the inputs of remote pilots to the Redstone Link receivers of one sublevel, in any dimension.
+ * Carries the inputs of remote pilots to the Redstone Link receivers of one structure, in any dimension: the
+ * sublevel the installation sits on and every sublevel joined to it ({@link ConnectedStructure}).
  *
  * <p>The remote contribution never enters Create's networks: Create computes a network's power around one
  * actor and delivers it to every listener near that actor, so a virtual transmitter would leak to the
  * neighbours. Instead the contribution is merged into the value at the moment Create delivers it to a
- * receiver that belongs to the target sublevel, using the strongest value like Create does. The pilot's
+ * receiver that belongs to the target structure, using the strongest value like Create does. The pilot's
  * own local input and every other network are left as Create computes them.
  *
  * <p>Inputs arrive on a {@link Channel}: on/off buttons (Linked Controller, Tweaked buttons) and analog axes
@@ -41,7 +42,8 @@ public final class RemoteSignalRouter {
     public record Target(ResourceKey<Level> dimension, UUID subLevelId) {
     }
 
-    private record Binding(UUID player, Target target) {
+    /** {@code members} are the sublevels of the target's structure, brought up to date once per tick. */
+    private record Binding(UUID player, Target target, Set<UUID> members) {
     }
 
     /** Where an input comes from. Each controller kind sends its buttons and axes in separate packets. */
@@ -66,7 +68,7 @@ public final class RemoteSignalRouter {
             retarget(server, session, target);
             return;
         }
-        bindings.put(session, new Binding(player, target));
+        bindings.put(session, new Binding(player, target, membersOf(server, target)));
         inputs.open(session);
     }
 
@@ -79,10 +81,11 @@ public final class RemoteSignalRouter {
         if (previous == null || previous.target().equals(target)) {
             return;
         }
-        bindings.put(session, new Binding(previous.player(), target));
+        Binding next = new Binding(previous.player(), target, membersOf(server, target));
+        bindings.put(session, next);
         Set<Couple<Frequency>> keys = frequencies(inputs.keys(session));
-        refresh(server, previous.target(), keys);
-        refresh(server, target, keys);
+        refresh(server, previous.target(), previous.members(), keys);
+        refresh(server, target, next.members(), keys);
     }
 
     /** Ends the routing of {@code session}: its inputs are removed and the receivers recomputed at once. */
@@ -90,7 +93,7 @@ public final class RemoteSignalRouter {
         Binding removed = bindings.remove(session);
         Set<Couple<Frequency>> keys = frequencies(inputs.close(session));
         if (removed != null) {
-            refresh(server, removed.target(), keys);
+            refresh(server, removed.target(), removed.members(), keys);
         }
     }
 
@@ -133,24 +136,47 @@ public final class RemoteSignalRouter {
                     changed.add(frequency);
                 }
             }
-            refresh(server, binding.target(), changed);
+            refresh(server, binding.target(), binding.members(), changed);
         }
     }
 
-    /** Expires inputs that were not refreshed within {@link RemoteInputBook#TIMEOUT_TICKS}. Once per tick. */
+    /**
+     * Follows what joined or left each target's structure, and expires inputs that were not refreshed within
+     * {@link RemoteInputBook#TIMEOUT_TICKS}. Once per tick.
+     */
     public void tick(MinecraftServer server) {
+        for (UUID session : new ArrayList<>(bindings.keySet())) {
+            followStructure(server, session);
+        }
         Map<UUID, Set<Key>> expired = inputs.expire(server.getTickCount());
         expired.forEach((session, keys) -> {
             Binding binding = bindings.get(session);
             if (binding != null) {
-                refresh(server, binding.target(), frequencies(keys));
+                refresh(server, binding.target(), binding.members(), frequencies(keys));
             }
         });
     }
 
+    /** A part that came off falls back to its native values right away, and one that was joined gets the inputs. */
+    private void followStructure(MinecraftServer server, UUID session) {
+        Binding binding = bindings.get(session);
+        if (binding == null) {
+            return;
+        }
+        Set<UUID> members = membersOf(server, binding.target());
+        if (members.equals(binding.members())) {
+            return;
+        }
+        bindings.put(session, new Binding(binding.player(), binding.target(), members));
+        Set<UUID> changed = new HashSet<>(members);
+        changed.addAll(binding.members());
+        changed.removeIf(id -> members.contains(id) && binding.members().contains(id));
+        refresh(server, binding.target(), changed, frequencies(inputs.keys(session)));
+    }
+
     /**
      * Called from the mixin on every delivery of a network value to a receiver. Only receivers of a bound
-     * target, on a frequency where that session has an input, see a stronger value.
+     * target's structure, on a frequency where that session has an input, see a stronger value.
      */
     public int combine(LevelAccessor world, IRedstoneLinkable listener, int nativeStrength) {
         if (bindings.isEmpty() || nativeStrength >= RemoteInputBook.MAX_STRENGTH || !(world instanceof ServerLevel level)) {
@@ -170,7 +196,7 @@ public final class RemoteSignalRouter {
                 containing = containingSubLevel(level, listener);
                 resolved = true;
             }
-            if (!target.subLevelId().equals(containing)) {
+            if (containing == null || !entry.getValue().members().contains(containing)) {
                 continue;
             }
             for (Channel channel : CHANNELS) {
@@ -199,13 +225,19 @@ public final class RemoteSignalRouter {
         return frequencies;
     }
 
+    private static Set<UUID> membersOf(MinecraftServer server, Target target) {
+        ServerLevel level = server.getLevel(target.dimension());
+        return level == null ? Set.of(target.subLevelId()) : ConnectedStructure.of(level, target.subLevelId());
+    }
+
     private static UUID containingSubLevel(ServerLevel level, IRedstoneLinkable linkable) {
         SubLevel subLevel = Sable.HELPER.getContaining(level, linkable.getLocation());
         return subLevel == null ? null : subLevel.getUniqueId();
     }
 
-    /** Asks Create to recompute only the target's own receivers on the given frequencies. */
-    private static void refresh(MinecraftServer server, Target target, Set<Couple<Frequency>> frequencies) {
+    /** Asks Create to recompute only the receivers on {@code subLevels} that are on the given frequencies. */
+    private static void refresh(MinecraftServer server, Target target, Set<UUID> subLevels,
+                                Set<Couple<Frequency>> frequencies) {
         if (frequencies.isEmpty()) {
             return;
         }
@@ -220,8 +252,11 @@ public final class RemoteSignalRouter {
                 continue;
             }
             for (IRedstoneLinkable linkable : new ArrayList<>(network)) {
-                if (linkable.isListening() && linkable.isAlive()
-                        && target.subLevelId().equals(containingSubLevel(level, linkable))) {
+                if (!linkable.isListening() || !linkable.isAlive()) {
+                    continue;
+                }
+                UUID containing = containingSubLevel(level, linkable);
+                if (containing != null && subLevels.contains(containing)) {
                     Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(level, linkable);
                 }
             }

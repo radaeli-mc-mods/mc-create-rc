@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.range;
 
+import com.radaeli.create_rc.control.ConnectedStructure;
 import com.radaeli.create_rc.control.RemoteSignalRouter;
 import com.radaeli.create_rc.fpv.FpvService;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
@@ -266,13 +267,12 @@ public final class RemoteReach {
                 extension.encode(), nativeRange(), routed, census[0], census[1]);
     }
 
-    /** How far from the installation a receiver on another sublevel still counts as part of the same craft. */
+    /** How far from the installation the receivers of other structures are counted. */
     static final double NEARBY_SUBLEVEL_RANGE = 64;
 
     /**
-     * Redstone Link receivers on the installation's sublevel, and on other sublevels near it. The extension only
-     * reaches the first group (PRD 5.4): a part mounted on its own sublevel (a bearing, a hinge) answers only
-     * within Create's native range. Debug aid for the range work.
+     * Redstone Link receivers on the installation's structure (its sublevel and those joined to it), and on other
+     * sublevels near it. The extension only reaches the first group (PRD 5.3). Debug aid for the range work.
      */
     static int[] receiverCensus(MinecraftServer server, UUID rcuId) {
         int[] census = new int[2];
@@ -286,6 +286,7 @@ public final class RemoteReach {
         if (centre.isEmpty()) {
             return census;
         }
+        Set<UUID> structure = ConnectedStructure.of(level, entry.sublevelId());
         Set<IRedstoneLinkable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Set<IRedstoneLinkable> network : Create.REDSTONE_LINK_NETWORK_HANDLER.networksIn(level).values()) {
             for (IRedstoneLinkable link : network) {
@@ -296,7 +297,7 @@ public final class RemoteReach {
                 if (containing == null) {
                     continue;
                 }
-                if (entry.sublevelId().equals(containing.getUniqueId())) {
+                if (structure.contains(containing.getUniqueId())) {
                     census[0]++;
                 } else if (containing.logicalPose().position().distance(centre.get().x, centre.get().y, centre.get().z)
                         <= NEARBY_SUBLEVEL_RANGE) {
@@ -351,8 +352,8 @@ public final class RemoteReach {
     }
 
     /**
-     * The frequency pairs the listening Redstone Links on the installation's own sublevel are tuned to, each once,
-     * for discovery. Reads Create's in-memory networks, so it loads nothing and has no side effect.
+     * The frequency pairs the listening Redstone Links on the installation's structure are tuned to, for
+     * discovery: its own sublevel and those joined to it, like a wing on a swivel bearing. Reads Create's in-memory networks, so it loads nothing and has no side effect.
      */
     public static List<Couple<Frequency>> receiverPairs(MinecraftServer server, UUID rcuId) {
         List<Couple<Frequency>> pairs = new ArrayList<>();
@@ -364,6 +365,7 @@ public final class RemoteReach {
         if (level == null) {
             return pairs;
         }
+        Set<UUID> structure = ConnectedStructure.of(level, found.get().sublevelId());
         Set<IRedstoneLinkable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Set<IRedstoneLinkable> network : Create.REDSTONE_LINK_NETWORK_HANDLER.networksIn(level).values()) {
             for (IRedstoneLinkable link : network) {
@@ -371,7 +373,7 @@ public final class RemoteReach {
                     continue;
                 }
                 SubLevel containing = Sable.HELPER.getContaining(level, link.getLocation());
-                if (containing != null && found.get().sublevelId().equals(containing.getUniqueId())) {
+                if (containing != null && structure.contains(containing.getUniqueId())) {
                     pairs.add(link.getNetworkKey());
                 }
             }

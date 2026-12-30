@@ -205,7 +205,7 @@ O alcance estendido deverá existir somente no contexto de uma conexão remota v
 
 ## 5.3. Isolamento de comunicação
 
-A extensão de alcance deverá ser aplicada exclusivamente aos Redstone Links pertencentes ao sublevel associado ao RCU.
+A extensão de alcance deverá ser aplicada exclusivamente aos Redstone Links pertencentes à estrutura do RCU: o sublevel associado a ele e todos os sublevels conectados a esse, direta ou indiretamente (swivel bearing, mola, corda, docking connector). Uma parte que se solta deixa de receber os sinais imediatamente.
 
 Redstone Links localizados em outras estruturas ou no ambiente próximo ao destino não deverão receber sinais em razão da extensão remota de alcance.
 
@@ -1073,7 +1073,7 @@ Investigar:
 - Validação de alcance.
 - Isolamento de redes por dimensão.
 
-Identificar como estender o alcance exclusivamente para receptores do sublevel de destino, preservando a rede original.
+Identificar como estender o alcance exclusivamente para receptores da estrutura de destino (o sublevel do RCU e os conectados a ele), preservando a rede original.
 
 Não implementar um bypass global de distância.
 

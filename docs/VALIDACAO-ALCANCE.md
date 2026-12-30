@@ -39,7 +39,7 @@ Fluxos revisados, sem defeito encontrado no servidor:
 
 O cenário 3 reproduz o relato no servidor e passa. Até agora não se confirmou nenhuma causa ligada ao carregamento. Para o próximo teste em jogo, foram adicionados:
 
-- **HUD:** uma linha com os receptores no sublevel do RCU e os receptores em outros sublevels próximos (até 64 blocos). O alcance estendido só atinge o sublevel do RCU (PRD 5.4). Uma peça montada em rolamento ou dobradiça, que vira outro sublevel, responde só no alcance nativo: perder o controle dela perto de 256 blocos é esperado pelas regras atuais.
+- **HUD:** uma linha com os receptores na estrutura do RCU e os receptores em outras estruturas próximas (até 64 blocos). O alcance estendido só atinge a estrutura do RCU (PRD 5.3), que desde 2026-12-29 inclui os sublevels conectados a ela.
 - **Log `create_rc.range`:** cada vez que o link estendido de um piloto liga ou desliga, com o motivo (sem FPV ativo, pose desconhecida, fora do alcance).
 
 ## Roteiro em jogo
@@ -50,6 +50,26 @@ O cenário 3 reproduz o relato no servidor e passa. Até agora não se confirmou
 4. Abrir o FPV (tecla `Y`): o HUD mostra "Alcance: ilimitado" e "Link: estendido" enquanto o controller está ativo. Pilotar a qualquer distância.
 5. Com uma tecla apertada e o veículo longe, fechar o FPV: o input remoto deve sumir na hora.
 6. Voar para além do alcance nativo e da distância de visão com o FPV aberto. Se o controle cair, anotar o HUD (distância, "Link", contagem de receptores) e procurar no log por `extended link off`.
+
+## Sublevels conectados (2026-12-29)
+
+Antes, só os receptores do próprio sublevel do RCU recebiam o sinal remoto. Um Redstone Link numa asa em swivel bearing respondia ao Linked Controller só no alcance nativo, e aos transmissores nunca. Agora a rota e a descoberta alcançam toda a estrutura conectada (decisão R-07).
+
+`ConnectedStructureTests` (`runGameTest`, 124 testes no total; os 124 passaram sem os mods opcionais e com `tweaked,curios,ftbchunks`):
+
+| Cenário | O que o teste verifica |
+|---|---|
+| Swivel bearing | Asa num swivel bearing real e uma ponta em outro, preso à asa: as duas recebem 15 a 600 blocos e 0 ao soltar; um veículo vizinho não conectado fica em 0. Quebrar o swivel com o botão apertado zera asa e ponta, e o corpo segue em 15 |
+| Transmissor | Sem FPV, a 8 blocos: a descoberta acha o par da asa, o botão a acende e abaixar o transmissor a apaga |
+| Mola, corda e docking connector | Dois veículos conectados: o segundo recebe 15 e volta a 0 quando o conector do primeiro é quebrado. O teste de docking pareia os conectores diretamente, sem a extensão nem o ímã |
+
+No jogo:
+
+1. Avião com RCU no corpo e Redstone Link receptor na asa em swivel bearing: controlar de perto com um transmissor e de longe com FPV e antena.
+2. Descobrir receptores com o transmissor: o par da asa aparece.
+3. Com um botão apertado, desmontar a asa: o sinal dela apaga.
+4. Acoplar outra nave por docking connector: ela responde às mesmas frequências até desacoplar.
+5. Sair do mundo e voltar com a asa montada: ela continua respondendo.
 
 ## Não exercitado
 
