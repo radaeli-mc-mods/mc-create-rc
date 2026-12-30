@@ -127,7 +127,8 @@ public final class PilotReachTests {
         RcuScene.releaseAll();
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
-        BlockPos origin = new BlockPos(3800, 100, 3000);
+        // A lane of its own: the flight along X must not meet the blocks another test left in the world.
+        BlockPos origin = new BlockPos(3800, 100, 4600);
         ServerPlayer pilot = PilotScene.pilot(level, origin.offset(0, 0, PilotScene.STANDOFF));
         PilotScene.Rig rig = PilotScene.Rig.at(level, origin);
         PilotScene.Holding holding = new PilotScene.Holding().withHeartbeats(server);

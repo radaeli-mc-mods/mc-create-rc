@@ -20,7 +20,7 @@ import java.util.UUID;
 
 /**
  * Discovery (C8): the transmitter assembles itself from the vehicle. The listening Redstone Links on the bound RCU's
- * sublevel give their frequency pairs; those the transmitter does not send yet go to its free buttons in layout order
+ * structure (its sublevel and those joined to it) give their frequency pairs; those the transmitter does not send yet go to its free buttons in layout order
  * (the body first, then the keypad), and the player only organises them. Create does not say whether a receiver is
  * used as a button or as an axis, so all of them arrive as buttons.
  */
