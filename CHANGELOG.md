@@ -2,6 +2,33 @@
 
 All notable player-facing changes to Create: RC are listed here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.1] - 2026-12-30
+
+### Added
+
+- Added an animation for putting the FPV goggles on from the hand.
+- Added names for RCUs: click the title on the RCU's screen to rename it. The name also shows on linked gear and in the FPV HUD.
+- Added descriptions to the RCU, camera, goggles, transmitters, antennas, and GPS module: what each one is on its tooltip, and how to use it while holding Shift.
+- Added sounds for widening and narrowing the field of view, and for reaching its limits.
+- Added the field of view box to the camera's other faces.
+
+### Changed
+
+- Changed the default controls so that the left stick of every transmitter uses `WASD`; the d-pad of the basic transmitter now uses `IJKL`.
+- Changed copying from a Linked Controller to put its directions on the left stick.
+- Changed the field of view set while watching to last only until you leave FPV; the camera's own setting always applies when you come back.
+- Changed the FPV HUD to show a single link reading, the weaker of the antenna's and the picture's.
+- Redrew the FPV HUD's compass with the eight directions as upright letters around a smooth ring.
+- Moved the bottom elements of the default FPV HUD inside its corner brackets.
+- Changed the transmitter drawing in the FPV HUD to move the stick itself in the direction you push it.
+- Shortened the transition into FPV from 2 seconds to 1.
+- Hid the crosshair while watching through a camera.
+
+### Fixed
+
+- Fixed goggles and transmitters being duplicated when put on from the hand in creative mode.
+- Fixed the goggles and transmitter indicators blinking when the HUD slides out and back.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
