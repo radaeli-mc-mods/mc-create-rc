@@ -27,7 +27,8 @@ final class OptionalIsolationTest {
             "com/getitemfromblock/create_tweaked_controllers/", OWN + "integration/tweaked/",
             "top/theillusivec4/curios/", OWN + "integration/curios/",
             "dev/ftb/mods/", OWN + "integration/ftbchunks/",
-            "dev/architectury/", OWN + "integration/ftbchunks/");
+            "dev/architectury/", OWN + "integration/ftbchunks/",
+            "punchy/api/", OWN + "integration/punchy/");
 
     @Test
     void onlyIntegrationPackagesReferenceOptionalMods() throws IOException {
@@ -57,6 +58,7 @@ final class OptionalIsolationTest {
         List<Path> roots = mainClassDirectories();
         for (String expected : List.of("integration/tweaked/client/TweakedClientMode.class",
                 "integration/curios/CuriosGoggles.class", "integration/ftbchunks/FtbChunksClaims.class",
+                "integration/punchy/PunchyHands.class",
                 "mixin/TweakedControllerServerHandlerMixin.class")) {
             assertTrue(roots.stream().anyMatch(root -> Files.isRegularFile(root.resolve(OWN + expected))), expected);
         }

@@ -15,6 +15,10 @@ public final class Integrations {
     public static final String CURIOS = "curios";
     public static final String FTB_CHUNKS = "ftbchunks";
     public static final String VOXY = "voxy";
+    /** Punchy!, animated first-person hands. */
+    public static final String PUNCHY = "punchy";
+    /** Punchy! Moves, animated players in third person. */
+    public static final String PUNCHY_MOVES = "punchy_moves";
 
     private Integrations() {
     }
@@ -33,6 +37,14 @@ public final class Integrations {
 
     public static boolean voxy() {
         return isLoaded(VOXY);
+    }
+
+    public static boolean punchy() {
+        return isLoaded(PUNCHY);
+    }
+
+    public static boolean punchyMoves() {
+        return isLoaded(PUNCHY_MOVES);
     }
 
     /** Works before the mods are constructed too, when only the loading list exists. */

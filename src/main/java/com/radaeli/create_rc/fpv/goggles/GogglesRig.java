@@ -218,4 +218,24 @@ public final class GogglesRig {
     public static float palmScreenX(boolean rightArm) {
         return rightArm ? 0.82F : -0.82F;
     }
+
+    /**
+     * A first-person arm's own space in camera space, as a column-major 4x4 matrix. In the arm's space the shoulder is
+     * the origin and the arm hangs along -y, x to the right and z towards the viewer, in blocks of the player model.
+     */
+    public static float[] armToView(float[] shoulder, float xRot, float yRot) {
+        float[] origin = rootToView(shoulder, 0F);
+        float[] out = new float[16];
+        for (int axis = 0; axis < 3; axis++) {
+            // The arm part's own space has x and y the other way round, as root space has to camera space.
+            float[] unit = {axis == 0 ? -1F : 0F, axis == 1 ? -1F : 0F, axis == 2 ? 1F : 0F};
+            float[] turned = rotateZYX(0F, yRot, xRot, unit);
+            out[axis * 4] = -turned[0] * PIXEL * 16F;
+            out[axis * 4 + 1] = -turned[1] * PIXEL * 16F;
+            out[axis * 4 + 2] = turned[2] * PIXEL * 16F;
+        }
+        System.arraycopy(origin, 0, out, 12, 3);
+        out[15] = 1F;
+        return out;
+    }
 }

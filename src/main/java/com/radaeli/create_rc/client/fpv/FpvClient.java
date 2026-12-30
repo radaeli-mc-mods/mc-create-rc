@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.fpv;
 
+import com.radaeli.create_rc.client.FirstPersonArms;
 import com.radaeli.create_rc.client.transmitter.TransmitterArms;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
@@ -206,6 +207,7 @@ public final class FpvClient {
      * one may leave it for the goggles), or the free hand may be handling the goggles.
      */
     private static void onRenderHand(RenderHandEvent event) {
+        FirstPersonArms.capture(event);
         if (RemoteView.isRendering()) {
             event.setCanceled(true);
         } else if (!TransmitterArms.renderFirstPerson(event)) {

@@ -1,0 +1,16 @@
+{
+  "id": "create_rc/held",
+  "requires_api": 3,
+  "display_context": [
+    {
+      "as": "firstperson",
+      "items": [
+        "create_rc:basic_controller",
+        "create_rc:intermediate_controller",
+        "create_rc:advanced_controller",
+        "create_rc:remote_control_unit",
+        "create_rc:fpv_camera"
+      ]
+    }
+  ]
+}

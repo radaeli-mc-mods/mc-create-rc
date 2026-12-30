@@ -92,14 +92,16 @@ def optionalMods = [
         tweaked  : ['tweaked'],
         curios   : ['curios'],
         ftbchunks: ['architectury', 'ftblibrary', 'ftbteams', 'ftbchunks'],
+        punchy   : ['punchy', 'punchy_moves'],
         sodium   : ['sodium'],
         iris     : ['sodium', 'iris']
 ]
 
 // -Pintegrations=curios,tweaked  or  -Pintegrations=all  (default: none at runtime)
+// 'all' leaves punchy out: Punchy! only loads on a client, and would stop the server and GameTest runs.
 def requestedIntegrations = providers.gradleProperty('integrations').getOrElse('')
         .split(',').collect { it.trim() }.findAll { it }
-if (requestedIntegrations == ['all']) requestedIntegrations = optionalMods.keySet().toList()
+if (requestedIntegrations == ['all']) requestedIntegrations = optionalMods.keySet().findAll { it != 'punchy' }.toList()
 requestedIntegrations.each {
     if (!optionalMods.containsKey(it)) {
         throw new GradleException("Unknown integration '${it}'. Known: ${optionalMods.keySet().join(', ')}, all")
@@ -128,7 +130,7 @@ def extractNestedJars = requiredMods.collect { name ->
 // Optional integrations are compile-visible to every source set. Only the classes in
 // com.radaeli.create_rc.integration and the mixins applied when the mod is installed may
 // reference them; OptionalIsolationTest checks the compiled classes for it.
-def compiledOptional = ['tweaked', 'curios', 'architectury', 'ftblibrary', 'ftbteams', 'ftbchunks']
+def compiledOptional = ['tweaked', 'curios', 'architectury', 'ftblibrary', 'ftbteams', 'ftbchunks', 'punchy']
 
 dependencies {
     compiledOptional.each { compileOnly files(pinned(it)) }

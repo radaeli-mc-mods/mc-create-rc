@@ -7,7 +7,10 @@ import com.radaeli.create_rc.client.rcu.RcuClient;
 import com.radaeli.create_rc.client.rcu.RcuNames;
 import com.radaeli.create_rc.client.transmitter.TransmitterClient;
 import com.radaeli.create_rc.client.transmitter.TransmitterHud;
+import com.radaeli.create_rc.integration.Integrations;
+import com.radaeli.create_rc.integration.punchy.PunchyHands;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -31,5 +34,8 @@ public final class ClientHooks {
         modBus.addListener(TransmitterHud::register);
         modBus.addListener(EquipmentIndicators::register);
         RetractingHud.register();
+        if (Integrations.punchy()) {
+            modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(PunchyHands::register));
+        }
     }
 }

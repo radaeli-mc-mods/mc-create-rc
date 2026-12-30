@@ -1,0 +1,119 @@
+{
+  "itemSpecific": {
+    "create_rc:basic_controller": {
+      "kind": "INGREDIENT",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": -0.154,
+          "offY": -0.035,
+          "offZ": 0.14,
+          "rotX": -9.479,
+          "rotY": -6.379,
+          "rotZ": 8.624
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0.154,
+          "offY": -0.035,
+          "offZ": 0.14,
+          "rotX": -9.479,
+          "rotY": 6.379,
+          "rotZ": -8.624
+        }
+      }
+    },
+    "create_rc:intermediate_controller": {
+      "kind": "INGREDIENT",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": -0.185,
+          "offY": -0.035,
+          "offZ": 0.131,
+          "rotX": -9.479,
+          "rotY": -6.379,
+          "rotZ": 8.624
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0.185,
+          "offY": -0.035,
+          "offZ": 0.131,
+          "rotX": -9.479,
+          "rotY": 6.379,
+          "rotZ": -8.624
+        }
+      }
+    },
+    "create_rc:advanced_controller": {
+      "kind": "INGREDIENT",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": 0.006,
+          "offY": -0.346,
+          "offZ": 0.213,
+          "rotX": -9.476,
+          "rotY": -6.38,
+          "rotZ": 8.627
+        },
+        "left": {
+          "scale": 1,
+          "offX": -0.006,
+          "offY": -0.346,
+          "offZ": 0.213,
+          "rotX": -9.476,
+          "rotY": 6.38,
+          "rotZ": -8.627
+        }
+      }
+    },
+    "create_rc:remote_control_unit": {
+      "kind": "BLOCK",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": -0.144,
+          "offY": 0.12,
+          "offZ": 0.049,
+          "rotX": 1.416,
+          "rotY": -21.877,
+          "rotZ": 10.123
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0.144,
+          "offY": 0.12,
+          "offZ": 0.049,
+          "rotX": 1.416,
+          "rotY": 21.877,
+          "rotZ": -10.123
+        }
+      }
+    },
+    "create_rc:fpv_camera": {
+      "kind": "BLOCK",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": -0.144,
+          "offY": 0.12,
+          "offZ": 0.049,
+          "rotX": 1.416,
+          "rotY": -21.877,
+          "rotZ": 10.123
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0.144,
+          "offY": 0.12,
+          "offZ": 0.049,
+          "rotX": 1.416,
+          "rotY": 21.877,
+          "rotZ": -10.123
+        }
+      }
+    }
+  }
+}

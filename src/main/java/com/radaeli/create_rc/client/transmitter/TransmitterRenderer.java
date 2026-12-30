@@ -85,6 +85,7 @@ public final class TransmitterRenderer {
         VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
         poseStack.pushPose();
         poseStack.translate(placement.x() * unit, placement.y() * unit, placement.z() * unit);
+        poseStack.mulPose(Axis.XP.rotationDegrees(placement.lean()));
         poseStack.mulPose(Axis.ZP.rotationDegrees(placement.roll()));
         poseStack.mulPose(Axis.YP.rotationDegrees(placement.yaw()));
         poseStack.mulPose(Axis.XP.rotationDegrees(placement.pitch()));

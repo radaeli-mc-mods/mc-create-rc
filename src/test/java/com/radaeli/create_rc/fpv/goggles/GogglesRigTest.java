@@ -153,4 +153,27 @@ final class GogglesRigTest {
             previous = y;
         }
     }
+
+    @Test
+    void theArmMatrixPutsThePalmWhereTheArmPoints() {
+        for (boolean right : new boolean[]{false, true}) {
+            float[] shoulder = GogglesRig.firstPersonShoulder(right);
+            float[] angles = GogglesRig.reachInFirstPerson(right, 0.3F, 0.2F, 1.6F);
+            float[] m = GogglesRig.armToView(shoulder, angles[0], angles[1]);
+            float[] direction = GogglesRig.armDirection(angles[0], angles[1]);
+            float[] root = new float[3];
+            float[] palm = new float[3];
+            for (int i = 0; i < 3; i++) {
+                root[i] = shoulder[i] + direction[i] * GogglesRig.ARM_LENGTH;
+                // The palm in arm space: straight down from the shoulder, in blocks.
+                palm[i] = m[4 + i] * -GogglesRig.ARM_LENGTH / 16F + m[12 + i];
+            }
+            assertArrayEquals(GogglesRig.rootToView(root, 0F), palm, 1.0E-4F);
+        }
+        // Hanging, the arm's axes are the camera's.
+        float[] hanging = GogglesRig.armToView(GogglesRig.firstPersonShoulder(true), 0F, 0F);
+        assertEquals(0.9375F, hanging[0], 1.0E-5F);
+        assertEquals(0.9375F, hanging[5], 1.0E-5F);
+        assertEquals(0.9375F, hanging[10], 1.0E-5F);
+    }
 }

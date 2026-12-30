@@ -79,3 +79,18 @@ type="optional"
 versionRange="[2101.1.22,)"
 ordering="AFTER"
 side="BOTH"
+
+# Animated hands: held item poses in assets/punchy, arms through its API (integration/punchy).
+[[dependencies.${mod_id}]]
+modId="punchy"
+type="optional"
+versionRange="[3.2,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="punchy_moves"
+type="optional"
+versionRange="[1.0,)"
+ordering="AFTER"
+side="CLIENT"
