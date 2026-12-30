@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.client.hud;
 
+import java.util.OptionalInt;
+
 /**
  * When and how the bottom of the vanilla HUD (hotbar, bars, hearts and food) slides down out of the screen and back.
  * Pure: no Minecraft classes, time in milliseconds.
@@ -94,6 +96,14 @@ public final class HudRetraction {
     /** Whether {@code row} is all the way down, out of the screen. */
     public boolean gone(int row, long now) {
         return hidden && progress(row, now) >= 1F;
+    }
+
+    /**
+     * Where what belongs to {@code row} is drawn now: its {@link #offset}, or nothing once the row is {@link #gone}. A
+     * negative offset is a row on the screen, a little above its place.
+     */
+    public OptionalInt place(int row, long now) {
+        return gone(row, now) ? OptionalInt.empty() : OptionalInt.of(offset(row, now));
     }
 
     /** Whether every row is in its place and staying there: nothing to move. */

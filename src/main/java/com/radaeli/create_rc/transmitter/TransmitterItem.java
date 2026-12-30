@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.transmitter;
 
+import com.radaeli.create_rc.equipment.HandEquip;
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.integration.curios.CuriosTransmitter;
 import com.radaeli.create_rc.transmitter.config.TransmitterConfigService;
@@ -59,7 +60,7 @@ public final class TransmitterItem extends Item implements Equipable {
         InteractionResultHolder<ItemStack> result;
         if (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() || !Integrations.curios()
                 || !CuriosTransmitter.hasFreeSlot(player)) {
-            result = swapWithEquipmentSlot(this, level, player, hand);
+            result = HandEquip.swap(this, EquipmentSlot.CHEST, level, player, hand);
         } else {
             if (!level.isClientSide()) {
                 CuriosTransmitter.equip(player, stack.copyAndClear());

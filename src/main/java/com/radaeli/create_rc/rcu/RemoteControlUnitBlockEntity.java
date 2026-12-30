@@ -33,6 +33,7 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private static final String TAG_ALLOWED = "AllowedPlayers";
     private static final String TAG_UPGRADES = "Upgrades";
     private static final String TAG_REDSTONE_OUTPUT = "RedstoneOutput";
+    private static final String TAG_NAME = "UnitName";
 
     /** {@code null} until the server assigns an identity. */
     private UUID rcuId;
@@ -41,6 +42,8 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private Set<UUID> allowedPlayers = new LinkedHashSet<>();
     /** Whether the block emits redstone while piloted; off until the owner turns it on. */
     private boolean redstoneOutput;
+    /** The name the owner gave it, or empty. It goes with the block: breaking the RCU loses it. */
+    private String unitName = "";
     private final RcuUpgradeContainer upgrades = new RcuUpgradeContainer(this::upgradesChanged);
 
     public RemoteControlUnitBlockEntity(BlockPos pos, BlockState state) {
@@ -92,6 +95,16 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     /** The caller is responsible for authorisation and for updating the neighbours. */
     public void setRedstoneOutput(boolean enabled) {
         this.redstoneOutput = enabled;
+        setChanged();
+    }
+
+    public String unitName() {
+        return unitName;
+    }
+
+    /** The caller is responsible for authorisation and for the index ({@link RcuRegistry#rename}). */
+    void setUnitName(String name) {
+        this.unitName = name;
         setChanged();
     }
 
@@ -159,6 +172,7 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         allowedPlayers = UuidLists.read(tag.getList(TAG_ALLOWED, Tag.TAG_STRING));
         upgrades.load(tag.getCompound(TAG_UPGRADES), registries);
         redstoneOutput = tag.getBoolean(TAG_REDSTONE_OUTPUT);
+        unitName = RcuName.clean(tag.getString(TAG_NAME));
     }
 
     @Override
@@ -174,5 +188,8 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         tag.put(TAG_ALLOWED, UuidLists.write(allowedPlayers));
         tag.put(TAG_UPGRADES, upgrades.save(registries));
         tag.putBoolean(TAG_REDSTONE_OUTPUT, redstoneOutput);
+        if (!unitName.isEmpty()) {
+            tag.putString(TAG_NAME, unitName);
+        }
     }
 }

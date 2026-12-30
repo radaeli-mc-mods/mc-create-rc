@@ -3,6 +3,7 @@ package com.radaeli.create_rc.client.fpv;
 import com.radaeli.create_rc.client.transmitter.TransmitterPoses;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
+import com.radaeli.create_rc.fpv.goggles.GogglesPutOn;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -35,6 +36,8 @@ public final class GogglesPoses {
     private static final float TICK_MILLIS = 50F;
     /** Without an answer for this long, a predicted lowering gives up as a tap. */
     private static final float PENDING_TIMEOUT_TICKS = 30F;
+    /** The goggles being put on are on the player's head by then. */
+    private static final float EQUIPMENT_TIMEOUT_TICKS = 5F;
 
     private static final class Entry {
         private GogglesMotion motion;
@@ -97,6 +100,24 @@ public final class GogglesPoses {
         return player.getMainArm().getOpposite();
     }
 
+    /**
+     * How {@code player} is putting the goggles on, or {@code null} while they are not. The transmitter has the first
+     * claim on the hands: with it in them, the goggles are simply on.
+     */
+    @Nullable
+    public static GogglesPutOn.Pose putOn(UUID player) {
+        Entry entry = ENTRIES.get(player);
+        long now = Util.getMillis();
+        return entry == null || !entry.motion.putsOn() || !entry.moving(now) || TransmitterPoses.handsBusy(player)
+                ? null : GogglesPutOn.sample(entry.ticks(now));
+    }
+
+    /** While {@link #putOn}, whether the right hand brings them and the left one takes the strap. */
+    public static boolean putsOnWithRight(UUID player) {
+        Entry entry = ENTRIES.get(player);
+        return entry == null || entry.motion != GogglesMotion.PUT_ON_LEFT;
+    }
+
     /* The local player. */
 
     /** The local player's goggles while they move, or {@code null} while they are still. */
@@ -104,7 +125,7 @@ public final class GogglesPoses {
     public static GogglesMotion.Frame ownMovingFrame() {
         Entry entry = own();
         long now = Util.getMillis();
-        return entry == null || !entry.moving(now) ? null : entry.frame(now);
+        return entry == null || entry.motion.putsOn() || !entry.moving(now) ? null : entry.frame(now);
     }
 
     /** How much of the screen the local player's moving goggles cover, or -1 while they do not move. */
@@ -202,6 +223,12 @@ public final class GogglesPoses {
                     ENTRIES.put(id, new Entry(motion, now - (long) (motion.timeAtHinge(hinge) * TICK_MILLIS)));
                 }
             }
+            case PUT_ON_RIGHT, PUT_ON_LEFT -> {
+                // The goggles may still be on their way here: the equipment is told at the end of the tick.
+                if (player != null && (entry == null || !entry.motion.endsDown())) {
+                    ENTRIES.put(id, new Entry(motion, now));
+                }
+            }
             case SET_DOWN -> {
                 if (entry == null || !entry.motion.endsDown()) {
                     ENTRIES.put(id, new Entry(GogglesMotion.SET_DOWN, now));
@@ -215,6 +242,11 @@ public final class GogglesPoses {
         }
     }
 
+    /** For the visual review: {@code motion} as it is {@code tick} ticks after its start. */
+    public static void applyAt(UUID id, GogglesMotion motion, float tick) {
+        ENTRIES.put(id, new Entry(motion, Util.getMillis() - (long) (tick * TICK_MILLIS)));
+    }
+
     /* Ticking. */
 
     static void tick() {
@@ -226,6 +258,11 @@ public final class GogglesPoses {
             if (entry.pending && entry.ticks(now) > PENDING_TIMEOUT_TICKS) {
                 entry.continueAs(GogglesMotion.TAP, GogglesMotion.TOUCH_TICK, now);
             }
+            if (entry.motion.putsOn() && entry.ticks(now) > EQUIPMENT_TIMEOUT_TICKS && !wears(next.getKey())) {
+                // Taken off, or never put on.
+                iterator.remove();
+                continue;
+            }
             if (!entry.locked && !entry.pending && entry.ticks(now) >= entry.motion.lockTick()) {
                 entry.locked = true;
                 locked(next.getKey(), entry.motion);
@@ -236,6 +273,12 @@ public final class GogglesPoses {
         }
     }
 
+    private static boolean wears(UUID id) {
+        ClientLevel level = Minecraft.getInstance().level;
+        Player player = level == null ? null : level.getPlayerByUUID(id);
+        return player != null && !FpvGoggles.worn(player).isEmpty();
+    }
+
     /** The goggles clicked into place, or the hand touched them. */
     private static void locked(UUID id, GogglesMotion motion) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -243,13 +286,15 @@ public final class GogglesPoses {
         Player player = level == null ? null : level.getPlayerByUUID(id);
         if (player != null) {
             SoundEvent sound = motion == GogglesMotion.TAP
-                    ? SoundEvents.ARMOR_EQUIP_GENERIC.value() : SoundEvents.ARMOR_EQUIP_IRON.value();
+                    ? SoundEvents.ARMOR_EQUIP_GENERIC.value() : motion.putsOn()
+                    ? SoundEvents.ARMOR_EQUIP_LEATHER.value() : SoundEvents.ARMOR_EQUIP_IRON.value();
             float pitch = switch (motion) {
                 case LOWER -> 1.3F;
                 case TAP -> 1.7F;
+                case PUT_ON_RIGHT, PUT_ON_LEFT -> 1.25F;
                 default -> 1.6F;
             };
-            float volume = motion == GogglesMotion.LOWER ? 0.5F : 0.35F;
+            float volume = motion == GogglesMotion.LOWER || motion.putsOn() ? 0.5F : 0.35F;
             level.playLocalSound(player.getX(), player.getEyeY(), player.getZ(), sound, SoundSource.PLAYERS,
                     volume, pitch, false);
         }

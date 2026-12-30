@@ -7,6 +7,8 @@ import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionState;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -27,6 +29,7 @@ import java.util.UUID;
  *     <li>Going up is {@link GogglesMotion#RAISE}, with the arm, when the player ended the session; any other end
  *     (lost signal, RCU destroyed, death) is {@link GogglesMotion#RAISE_FORCED}, without it.</li>
  *     <li>A start the server refused is {@link GogglesMotion#TAP}, sent at once.</li>
+ *     <li>Put on from the hand is {@link GogglesMotion#PUT_ON_RIGHT} or {@link GogglesMotion#PUT_ON_LEFT}, at once.</li>
  *     <li>A player coming into sight is sent as {@link GogglesMotion#SET_DOWN} or {@link GogglesMotion#SET_UP},
  *     so a client that stopped seeing them while they moved never keeps a stale position.</li>
  * </ul>
@@ -72,6 +75,15 @@ public final class GogglesPoseService {
             send(player, motion);
         }
         CLOSED_THIS_TICK.clear();
+    }
+
+    /** The player put the goggles on from {@code hand}; a head equipped any other way shows them at rest. */
+    public static void equippedFromHand(ServerPlayer player, InteractionHand hand) {
+        if (DOWN.contains(player.getUUID())) {
+            return;
+        }
+        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        send(player, arm == HumanoidArm.RIGHT ? GogglesMotion.PUT_ON_RIGHT : GogglesMotion.PUT_ON_LEFT);
     }
 
     /** The server refused to open a view from the FPV key: the hand touches the goggles and goes back. */

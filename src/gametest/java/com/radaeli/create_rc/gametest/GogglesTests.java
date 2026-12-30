@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.gametest;
 
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
+import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.pilot.ActiveController;
 import com.radaeli.create_rc.pilot.PilotActivity;
@@ -10,13 +11,19 @@ import com.radaeli.create_rc.registry.ModContent;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionService;
+import com.radaeli.create_rc.transmitter.Transmitters;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -99,6 +106,49 @@ public final class GogglesTests {
                 })
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
+    }
+
+    /** Vanilla leaves a copy in the hand in creative; the mod's worn items move, or change places with what is worn. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "goggles_creative_equip",
+            timeoutTicks = 100)
+    public static void equippingFromTheHandInCreativeNeverDuplicates(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerPlayer player = RcuScene.placer(helper.getLevel());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    player.setGameMode(GameType.CREATIVE);
+                    for (Item item : List.of(ModContent.FPV_GOGGLES.get(), ModContent.BASIC_CONTROLLER.get(),
+                            ModContent.INTERMEDIATE_CONTROLLER.get(), ModContent.ADVANCED_CONTROLLER.get())) {
+                        EquipmentSlot slot = item == ModContent.FPV_GOGGLES.get() ? EquipmentSlot.HEAD : EquipmentSlot.CHEST;
+                        player.setItemSlot(slot, ItemStack.EMPTY);
+                        RcuScene.hold(player, new ItemStack(item));
+                        use(player);
+                        check(player.getItemBySlot(slot).is(item), item + " was not put on");
+                        check(player.getMainHandItem().isEmpty(), item + " stayed in the hand too");
+
+                        player.setItemSlot(slot, new ItemStack(slot == EquipmentSlot.HEAD ? Items.IRON_HELMET
+                                : Items.IRON_CHESTPLATE));
+                        RcuScene.hold(player, new ItemStack(item));
+                        use(player);
+                        if (slot == EquipmentSlot.CHEST && Integrations.curios()) {
+                            // Its free body slot comes before taking off a chestplate.
+                            check(Transmitters.worn(player).is(item), item + " did not go to the body slot");
+                            check(player.getMainHandItem().isEmpty(), item + " stayed in the hand too");
+                            Transmitters.worn(player).copyAndClear();
+                            continue;
+                        }
+                        check(player.getItemBySlot(slot).is(item), item + " did not take the occupied slot");
+                        check(player.getMainHandItem().is(slot == EquipmentSlot.HEAD ? Items.IRON_HELMET
+                                : Items.IRON_CHESTPLATE), "what was worn did not come to the hand");
+                    }
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    /** As the game mode does with an item used in the air. */
+    private static void use(ServerPlayer player) {
+        player.gameMode.useItem(player, player.serverLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
     }
 
     @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "goggles_not_controller",

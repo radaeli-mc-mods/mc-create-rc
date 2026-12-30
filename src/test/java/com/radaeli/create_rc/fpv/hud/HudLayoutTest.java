@@ -12,15 +12,15 @@ class HudLayoutTest {
     private static final int LINE = 11;
     private final HudLayout layout = new HudLayout();
 
-    /** The sizes the client measures, next to where the fixed HUD drew each one before it became editable. */
+    /** The sizes the client measures, and where each element is drawn with nothing customised. */
     @Test
-    void defaultsReproduceTheFixedHud() {
+    void defaultsSitInsideTheFrame() {
         for (int[] screen : new int[][]{{427, 240}, {854, 480}, {961, 541}, {1920, 1080}}) {
             int w = screen[0];
             int h = screen[1];
             // Top left and top right blocks: a 4x2 scrim around text starting 10 pixels in.
             assertBox(6, 8, layout.resolve(HudElement.CAMERA_STATUS, 90, 3 * LINE + 2, w, h));
-            assertBox(w - 10 - 70 - 4, 8, layout.resolve(HudElement.LINK, 70 + 8, 3 * LINE + 2, w, h));
+            assertBox(w - 10 - 70 - 4, 8, layout.resolve(HudElement.LINK, 70 + 8, 2 * LINE + 2, w, h));
             // Centred texts, at both parities of the text's width.
             for (int text : new int[]{100, 101}) {
                 assertBox((w - text) / 2 - 4, 34, layout.resolve(HudElement.SIGNAL_WARNING, text + 8, 13, w, h));
@@ -33,16 +33,15 @@ class HudLayoutTest {
                 assertEquals((w - text) / 2,
                         layout.resolve(HudElement.MODE, box, LINE + 9, w, h).x() + Math.floorDiv(box - text, 2));
             }
-            // Speed flush in the corner, with the text one pixel under the top of its box.
-            assertBox(0, h - 9 - 1, layout.resolve(HudElement.SPEED, 50, 10, w, h));
-            // Altitude: its text at (w - 10 - its width, h - 40).
-            assertBox(w - 10 - 40 - 4, h - 40 - 2, layout.resolve(HudElement.ALTITUDE, 48, 13, w, h));
-            // The controller: at x 1, its bottom 3 pixels above the speed's text.
-            // The GPS stacks above the altitude, the wide ones clear of the line of the camera keys.
-            assertBox(w - 6 - 70, h - 46 - 13, layout.resolve(HudElement.GPS_DISTANCE, 70, 13, w, h));
-            assertBox(w - 6 - 110, h - 84 - 13, layout.resolve(HudElement.GPS_COORDINATES, 110, 13, w, h));
-            assertBox(w - 6 - 78, h - 101 - 78, layout.resolve(HudElement.GPS_COMPASS, 78, 78, w, h));
-            assertBox(1, h - 9 - 3 - 57, layout.resolve(HudElement.CONTROLLER, 120, 57, w, h));
+            // The bottom corners mirror the top ones: speed and altitude 6 pixels in and 8 up.
+            assertBox(6, h - 8 - 13, layout.resolve(HudElement.SPEED, 50, 13, w, h));
+            assertBox(w - 6 - 48, h - 8 - 13, layout.resolve(HudElement.ALTITUDE, 48, 13, w, h));
+            // The GPS stacks above the altitude, 4 apart, the wide ones under the line of the camera keys.
+            assertBox(w - 6 - 70, h - 25 - 13, layout.resolve(HudElement.GPS_DISTANCE, 70, 13, w, h));
+            assertBox(w - 6 - 110, h - 42 - 13, layout.resolve(HudElement.GPS_COORDINATES, 110, 13, w, h));
+            assertBox(w - 6 - 78, h - 59 - 78, layout.resolve(HudElement.GPS_COMPASS, 78, 78, w, h));
+            // The controller above the speed.
+            assertBox(6, h - 24 - 57, layout.resolve(HudElement.CONTROLLER, 120, 57, w, h));
             // The reticle around the centre pixel.
             assertBox(w / 2 - 7, h / 2 - 7, layout.resolve(HudElement.RETICLE, 14, 14, w, h));
         }

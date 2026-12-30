@@ -15,7 +15,7 @@ import java.util.TreeMap;
 /**
  * A {@link TransmitterSchematic} as line art, for the FPV HUD (A4.3): the strokes that draw the controller as outlines
  * only. The chassis is one silhouette (the body and its cheeks, or grips, merged, so the line follows the shape and
- * not the boxes it is made of), the directional pad is one cross, a stick is a rounded cap with its stem, and each
+ * not the boxes it is made of), the directional pad is one cross, a stick is a rounded cap with a stem that moves, and each
  * control is its own outline, rounded for the keys that are round and square for the rest. Pure: no Minecraft classes.
  *
  * <p>A stroke is a list of straight segments in the model pixels of the schematic, along the grid or at 45 degrees
@@ -32,10 +32,36 @@ public final class SchematicOutline {
 
     /**
      * One outline. {@code slotRef} is the control it stands for, {@code null} for a part that is only drawn; {@code idle}
-     * whether it is drawn while the control is not held (the directions of a stick and the arms of a pad are not: the
-     * stick's cap and the pad's cross already show where they are).
+     * whether it is drawn while the control is not held (the arms of a pad are not: the pad's cross already shows where
+     * they are). {@code stick} is set on a stick's stem, which moves inside the cap with the stick's axes.
      */
-    public record Stroke(String slotRef, boolean idle, List<Seg> segments) {
+    public record Stroke(String slotRef, boolean idle, List<Seg> segments, Stick stick) {
+        public Stroke(String slotRef, boolean idle, List<Seg> segments) {
+            this(slotRef, idle, segments, null);
+        }
+    }
+
+    /** The slots that move a stick's stem, and the one its click presses ({@code null} without a click). */
+    public record Stick(String up, String down, String left, String right, String click) {
+        /** How far the stem goes at full deflection, in model pixels: up to the inside of the cap's line. */
+        public static final float TRAVEL = 0.85F;
+
+        /**
+         * How far the stem is from the centre, {x, z} in model pixels, with each direction held by {@code held} (0 to 1).
+         * The way is a circle, as the cap is.
+         */
+        public float[] offset(ToFloatFunction held) {
+            float x = held.of(right) - held.of(left);
+            float z = held.of(down) - held.of(up);
+            float length = Math.max(1F, (float) Math.hypot(x, z));
+            return new float[]{x / length * TRAVEL, z / length * TRAVEL};
+        }
+    }
+
+    /** How far the control of a slot is held, 0 to 1. */
+    @FunctionalInterface
+    public interface ToFloatFunction {
+        float of(String slotRef);
     }
 
     /** How much a round key's corners are cut, in model pixels. */
@@ -107,7 +133,6 @@ public final class SchematicOutline {
         List<Stroke> strokes = new ArrayList<>();
         List<Rect> chassis = new ArrayList<>();
         List<Rect> pad = new ArrayList<>();
-        List<Rect> stemCells = new ArrayList<>();
         List<Rect> antennas = new ArrayList<>();
         for (Part part : layout.parts()) {
             switch (part.kind()) {
@@ -118,8 +143,7 @@ public final class SchematicOutline {
                     Rect cap = part.rect();
                     strokes.add(new Stroke(null, true, rounded(cap, CAP_CUT)));
                     Rect stem = new Rect(cap.x1() + 1, cap.z1() + 1, cap.x2() - 1, cap.z2() - 1);
-                    stemCells.add(stem);
-                    strokes.add(new Stroke(null, true, rounded(stem, KEY_CUT)));
+                    strokes.add(new Stroke(null, true, rounded(stem, KEY_CUT), stickOf(cap, layout.zones())));
                 }
                 default -> strokes.add(new Stroke(null, true, rounded(part.rect(), 0F)));
             }
@@ -146,15 +170,30 @@ public final class SchematicOutline {
         }
         for (Zone zone : layout.zones()) {
             Rect rect = zone.rect();
+            if (zone.kind() == Kind.STICK_ZONE) {
+                // The stem shows it, by where it is.
+                continue;
+            }
             strokes.add(switch (zone.kind()) {
-                case STICK_ZONE -> new Stroke(zone.slotRef(), false,
-                        rounded(rect, stemCells.contains(rect) ? KEY_CUT : 0F));
                 case PAD_ARM -> new Stroke(zone.slotRef(), false, rounded(rect, 0F));
                 case KEY -> new Stroke(zone.slotRef(), true, rounded(rect, KEY_CUT));
                 default -> new Stroke(zone.slotRef(), true, rounded(rect, 0F));
             });
         }
         return strokes;
+    }
+
+    /** The stick whose cap is {@code cap}, from where its zones are on it. */
+    private static Stick stickOf(Rect cap, List<Zone> zones) {
+        String[] refs = new String[5];
+        for (Zone zone : zones) {
+            float x = zone.rect().centerX() - cap.centerX();
+            float z = zone.rect().centerZ() - cap.centerZ();
+            if (zone.kind() == Kind.STICK_ZONE && cap.contains(zone.rect().centerX(), zone.rect().centerZ())) {
+                refs[z < -0.5F ? 0 : z > 0.5F ? 1 : x < -0.5F ? 2 : x > 0.5F ? 3 : 4] = zone.slotRef();
+            }
+        }
+        return new Stick(refs[0], refs[1], refs[2], refs[3], refs[4]);
     }
 
     /**

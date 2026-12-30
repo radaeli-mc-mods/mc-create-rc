@@ -8,6 +8,8 @@
     python blockbench/tools/compare_in_game.py fpv_camera     the camera, its two states, six directions and outline
     python blockbench/tools/compare_in_game.py fpv_goggles    the goggles on the head: at rest, coming down and over the eyes
     python blockbench/tools/compare_in_game.py fpv_goggles_helmets   the goggles in their Curios slot, over Minecraft's helmets
+    python blockbench/tools/compare_in_game.py fpv_hud        the FPV HUD of a named vehicle: going in, every element, a stick held, going out
+    python blockbench/tools/compare_in_game.py tooltips       each item's tooltip, as it is and with Shift held, in both languages
     python blockbench/tools/compare_in_game.py transmitter_keypad   the T3's keypad closed, opening, open and lit, on another player
     python blockbench/tools/compare_in_game.py transmitter_controls   each controller's body with its controls held, on another player
     python blockbench/tools/compare_in_game.py transmitter_beacon   the blinking tips of a connected T3, at night

@@ -37,6 +37,16 @@ class HudMeasuresTest {
     }
 
     @Test
+    void theLinkShownIsTheWeakerOfTheTwo() {
+        assertEquals(new LinkReading(100, 4, LinkReading.Level.CLEAR), LinkReading.of(100, 100, 4, false));
+        assertEquals(new LinkReading(60, 2, LinkReading.Level.WEAKENED), LinkReading.of(60, 100, 4, false));
+        assertEquals(new LinkReading(55, 2, LinkReading.Level.WEAKENED), LinkReading.of(100, 55, 2, false));
+        assertEquals(new LinkReading(20, 1, LinkReading.Level.CRITICAL), LinkReading.of(100, 20, 1, false));
+        assertEquals(new LinkReading(-1, 0, LinkReading.Level.UNKNOWN), LinkReading.of(-1, 100, 4, false));
+        assertEquals(new LinkReading(0, 0, LinkReading.Level.CRITICAL), LinkReading.of(100, 100, 4, true));
+    }
+
+    @Test
     void latencyIsSmoothedAndForgottenWithoutReplies() {
         EchoLatency latency = new EchoLatency();
         assertEquals(-1, latency.millis(0));

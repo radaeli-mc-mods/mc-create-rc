@@ -205,6 +205,12 @@ public final class TransmitterPoses {
         return entry != null && entry.motion.endsActive() && !entry.moving(Util.getMillis());
     }
 
+    /** Whether the hands of {@code player} are on the transmitter, or it is being put on. */
+    public static boolean handsBusy(UUID player) {
+        Entry entry = ENTRIES.get(player);
+        return entry != null && (inUse(player) || entry.moving(Util.getMillis()));
+    }
+
     /* The local player. */
 
     /** Whether the local player's transmitter takes the input: from the key that raises it until it is lowered. */

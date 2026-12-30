@@ -14,6 +14,8 @@ package com.radaeli.create_rc.fpv.goggles;
  *     <li>{@link #TAP}: the server refused to start a view; the hand touches the goggles and goes back, with a
  *     small nudge of the hinge, and the goggles stay up.</li>
  *     <li>{@link #SET_DOWN} and {@link #SET_UP}: no animation, for players seen after the motion happened.</li>
+ *     <li>{@link #PUT_ON_RIGHT} and {@link #PUT_ON_LEFT}: put on from that hand. Both arms and the strap move, which
+ *     {@link GogglesPutOn} samples; the goggles end at rest on the forehead.</li>
  * </ul>
  *
  * <p>Sampled values: {@code hinge} 0 at rest and 1 over the eyes (slightly below 0 when lifted off the forehead),
@@ -26,7 +28,9 @@ public enum GogglesMotion {
     RAISE_FORCED(7F, 7F),
     TAP(16F, 7F),
     SET_DOWN(0F, -1F),
-    SET_UP(0F, -1F);
+    SET_UP(0F, -1F),
+    PUT_ON_RIGHT(GogglesPutOn.LENGTH, GogglesPutOn.STRAP_ON_TICK),
+    PUT_ON_LEFT(GogglesPutOn.LENGTH, GogglesPutOn.STRAP_ON_TICK);
 
     /** The lowering waits here, the hand on the goggles, until the server answers the key (client prediction). */
     public static final float GRAB_TICK = 8F;
@@ -58,6 +62,11 @@ public enum GogglesMotion {
     /** Whether the goggles end over the eyes. */
     public boolean endsDown() {
         return this == LOWER || this == SET_DOWN;
+    }
+
+    /** Whether the goggles are being put on from the hand, posed by {@link GogglesPutOn}. */
+    public boolean putsOn() {
+        return this == PUT_ON_RIGHT || this == PUT_ON_LEFT;
     }
 
     /** Whether the motion takes the goggles up from the eyes. */

@@ -19,13 +19,21 @@ public final class TitlePlate extends UiComponent {
     private static final int PAD = 8;
     private static final int SOCKET = 6;
 
-    private final Component title;
+    /** Where the title starts, for one that is edited in place over it ({@link TitleField}). */
+    public static final int TITLE_X = PAD + SOCKET + 5;
+
+    private Component title;
     private Component state = Component.empty();
     /** The colour of a lit socket, or {@link RcTheme#MUTED} at rest. */
     private int color = RcTheme.MUTED;
 
     public TitlePlate(Component title) {
         this.title = title;
+    }
+
+    public TitlePlate setTitle(Component title) {
+        this.title = title;
+        return this;
     }
 
     public TitlePlate setState(Component state, int color) {
@@ -41,9 +49,15 @@ public final class TitlePlate extends UiComponent {
                 .constrain(maxWidth, maxHeight);
     }
 
-    private int titleRoom(Font font) {
+    /** The width left for the title beside the state, once the plate has its bounds. */
+    public int titleRoom(Font font) {
+        return titleRoom(font, bounds().width());
+    }
+
+    /** The width left for the title beside the state in a plate {@code width} wide. */
+    public int titleRoom(Font font, int width) {
         int stateWidth = font.width(state);
-        return bounds().width() - PAD * 2 - SOCKET - 5 - (stateWidth == 0 ? 0 : 8 + stateWidth);
+        return width - PAD * 2 - SOCKET - 5 - (stateWidth == 0 ? 0 : 8 + stateWidth);
     }
 
     @Override

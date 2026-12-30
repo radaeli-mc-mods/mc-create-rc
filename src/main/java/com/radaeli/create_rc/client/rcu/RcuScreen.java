@@ -2,11 +2,13 @@ package com.radaeli.create_rc.client.rcu;
 
 import com.radaeli.create_rc.client.ui.RcPanel;
 import com.radaeli.create_rc.client.ui.RcTheme;
+import com.radaeli.create_rc.client.ui.TitleField;
 import com.radaeli.create_rc.client.ui.TitlePlate;
 import com.radaeli.create_rc.permissions.RcuAccess;
 import com.radaeli.create_rc.permissions.RcuAccessPayloads;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.rcu.RcuMenu;
+import com.radaeli.create_rc.rcu.RcuName;
 import com.radaeli.create_rc.rcu.RcuScreenLayout;
 import com.radaeli.create_rc.rcu.UpgradeImpact;
 import com.radaeli.create_rc.rcu.UpgradeType;
@@ -59,6 +61,7 @@ public final class RcuScreen extends UiContainerScreen<RcuMenu> {
     private final AbsoluteLayout root;
     private final AbsoluteLayout body = new AbsoluteLayout();
     private final TitlePlate title;
+    private final TitleField name;
     private final UiComponent panel;
 
     private final AbsoluteLayout plateBody = new AbsoluteLayout();
@@ -81,6 +84,8 @@ public final class RcuScreen extends UiContainerScreen<RcuMenu> {
         super(menu, inventory, title, root, RcTheme.THEME, RcuScreenLayout.WIDTH, RcuScreenLayout.HEIGHT);
         this.root = root;
         this.title = new TitlePlate(Component.translatable("screen.create_rc.rcu.title"));
+        this.name = new TitleField(Component.translatable("screen.create_rc.rcu.title"), RcuName.MAX_LENGTH,
+                typed -> send(new RcuAccessPayloads.Rename(data().rcuId(), typed)));
         this.panel = RcPanel.plate(body);
         this.plateTitle = new TitlePlate(Component.translatable("screen.create_rc.rcu.players"));
         this.plate = RcPanel.plate(plateBody);
@@ -98,6 +103,12 @@ public final class RcuScreen extends UiContainerScreen<RcuMenu> {
         this.addButton = new Button(Component.empty(), this::addPlayer).setIcon(UiIcons.PLUS);
         this.addButton.tooltip(Component.translatable("screen.create_rc.rcu.players.add"));
         rebuild();
+    }
+
+    @Override
+    public void removed() {
+        name.settle();
+        super.removed();
     }
 
     private RcuAccessPayloads.Snapshot data() {
@@ -175,6 +186,7 @@ public final class RcuScreen extends UiContainerScreen<RcuMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
+        name.settle();
         if (confirming != null && Util.getMillis() > confirmUntil) {
             confirming = null;
             rebuild();
@@ -192,12 +204,27 @@ public final class RcuScreen extends UiContainerScreen<RcuMenu> {
         Component owner = Component.translatable("screen.create_rc.rcu.owner", data().ownerName());
         Component kind = Component.translatable(data().isSublevel()
                 ? "screen.create_rc.rcu.on_vehicle" : "screen.create_rc.rcu.fixed").withColor(RcTheme.MUTED);
-        title.tooltip(active
-                ? Tooltip.of(owner, kind, Component.translatable("screen.create_rc.rcu.in_use.detail",
-                data().activePilots(), data().activeObservers()).withColor(RcTheme.GREEN))
-                : Tooltip.of(owner, kind));
+        String unitName = data().name();
+        boolean canEdit = data().canEdit();
+        // Whoever may rename the RCU gets the editable title over the plate's empty one.
+        title.setTitle(canEdit ? Component.empty() : unitName.isEmpty()
+                ? Component.translatable("screen.create_rc.rcu.title") : Component.literal(unitName));
+        List<Component> about = new ArrayList<>(List.of(owner, kind));
+        if (active) {
+            about.add(Component.translatable("screen.create_rc.rcu.in_use.detail",
+                    data().activePilots(), data().activeObservers()).withColor(RcTheme.GREEN));
+        }
+        title.tooltip(Tooltip.of(about.toArray(Component[]::new)));
         clear(body);
-        body.addAt(title, inPanel(1, 1, RcuScreenLayout.WIDTH - 2, TitlePlate.HEIGHT));
+        int plateWidth = RcuScreenLayout.WIDTH - 2;
+        body.addAt(title, inPanel(1, 1, plateWidth, TitlePlate.HEIGHT));
+        if (canEdit) {
+            name.setText(unitName);
+            about.add(Component.translatable("screen.create_rc.rcu.rename").withColor(RcTheme.COPPER));
+            name.tooltip(Tooltip.of(about.toArray(Component[]::new)));
+            body.addAt(name, inPanel(1 + TitlePlate.TITLE_X, 1,
+                    title.titleRoom(Minecraft.getInstance().font, plateWidth), TitlePlate.HEIGHT - 1));
+        }
         for (UpgradeType type : UpgradeType.values()) {
             upgrade(type);
         }

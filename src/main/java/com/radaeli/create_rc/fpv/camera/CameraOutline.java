@@ -27,7 +27,29 @@ public final class CameraOutline {
     /** A simpler body around it. */
     private static final int[][] COLLISION = {{0, 0, 14, 16, 16, 16}, {1, 3, 1, 15, 13, 14}};
 
+    /**
+     * Where the field of view is set on one face of the camera: the middle of the box, on the surface it sits on.
+     *
+     * @param side the face, for a camera looking north, as Minecraft's {@code Direction} names it
+     */
+    public record FovSpot(String side, double x, double y, double z) {
+    }
+
+    /** The back on the bulkhead, the sides on the fork that holds the head, the front on the glass, and the wooden head's
+     * own top (behind its tally light) and bottom. */
+    private static final List<FovSpot> FOV_SPOTS = List.of(
+            new FovSpot("SOUTH", 8, 8, 16),
+            new FovSpot("WEST", 1, 8, 9),
+            new FovSpot("EAST", 15, 8, 9),
+            new FovSpot("NORTH", 8, 8, 2),
+            new FovSpot("UP", 8, 13, 8.5),
+            new FovSpot("DOWN", 8, 3, 7));
+
     private CameraOutline() {
+    }
+
+    public static List<FovSpot> fovSpots() {
+        return FOV_SPOTS;
     }
 
     /** What is outlined and aimed at. */

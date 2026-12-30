@@ -2,6 +2,7 @@ package com.radaeli.create_rc.client.hud;
 
 import com.radaeli.create_rc.client.fpv.FpvHud;
 import com.radaeli.create_rc.client.transmitter.TransmitterPoses;
+import java.util.OptionalInt;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -20,7 +21,7 @@ import java.util.Map;
 /**
  * Slides the bottom of the vanilla HUD out of the screen while the transmitter is in use or an FPV view is on, and
  * back when neither is ({@link HudRetraction}). Changing the selected slot, or anything held in the hands, and taking
- * damage bring it up for a moment.
+ * damage bring it up for a moment. The crosshair goes with it while an FPV view is on, and stays away for those moments.
  *
  * <p>Each vanilla layer of the bottom HUD is drawn moved down by its row's offset; a row out of the screen is not drawn
  * at all. Other layers (chat, titles, the action bar, the FPV HUD) stay where they are.
@@ -39,6 +40,8 @@ public final class RetractingHud {
             Map.entry(VanillaGuiLayers.SELECTED_ITEM_NAME, 2));
 
     private static final HudRetraction RETRACTION = new HudRetraction();
+    /** The vanilla crosshair is gone: an FPV view is on, or its HUD has not come back yet. */
+    private static boolean crosshairHidden;
     /** How many layer poses this mod pushed and has not popped yet this frame. */
     private static int pushed;
 
@@ -62,14 +65,10 @@ public final class RetractingHud {
 
     /**
      * How far down the hotbar's row is now, in GUI pixels, for what is drawn beside the hotbar and has to move with it
-     * ({@link EquipmentIndicators}); {@code -1} when the row is out of the screen and nothing of it should be drawn.
+     * ({@link EquipmentIndicators}); empty when the row is out of the screen and nothing of it should be drawn.
      */
-    static int hotbarOffset() {
-        long now = Util.getMillis();
-        if (RETRACTION.resting(now)) {
-            return 0;
-        }
-        return RETRACTION.gone(0, now) ? -1 : RETRACTION.offset(0, now);
+    static OptionalInt hotbarPlace() {
+        return RETRACTION.place(0, Util.getMillis());
     }
 
     /** Whether something wants the HUD out of the way now. */
@@ -84,6 +83,10 @@ public final class RetractingHud {
         }
         long now = Util.getMillis();
         RETRACTION.update(now, wanted());
+        // The camera is not aimed with the crosshair. It comes back with the HUD, or at once if the HUD stays away for
+        // the transmitter, with which the player does aim.
+        crosshairHidden = FpvHud.hasSession()
+                || crosshairHidden && RETRACTION.hiding() && !TransmitterPoses.ownCaptures();
         int slot = player.getInventory().selected;
         ItemStack main = player.getMainHandItem();
         ItemStack off = player.getOffhandItem();
@@ -106,6 +109,10 @@ public final class RetractingHud {
     }
 
     private static void onLayerPre(RenderGuiLayerEvent.Pre event) {
+        if (crosshairHidden && event.getName().equals(VanillaGuiLayers.CROSSHAIR)) {
+            event.setCanceled(true);
+            return;
+        }
         Integer row = ROWS.get(event.getName());
         if (row == null) {
             return;
@@ -140,6 +147,7 @@ public final class RetractingHud {
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         RETRACTION.reset();
+        crosshairHidden = false;
         selected = -1;
         health = -1F;
         hurtTime = 0;

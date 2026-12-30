@@ -180,6 +180,13 @@ public final class GogglesRig {
         return armAngles(target[0] - shoulder[0], target[1] - shoulder[1], target[2] - shoulder[2]);
     }
 
+    /** Where a point of the head's space is on the screen of the hand pass, {x, y} from -1 to 1, for a view straight ahead. */
+    public static float[] screenOf(float[] inHead, float aspect) {
+        float[] view = rootToView(inHead, 0F);
+        double depth = Math.max(0.05D, -view[2]) * Math.tan(Math.toRadians(HAND_FOV_DEGREES) / 2D);
+        return new float[]{(float) (view[0] / (depth * aspect)), (float) (view[1] / depth)};
+    }
+
     /** The camera-space point on the ray through the screen point that is one arm's length from the shoulder. */
     static float[] palmOnScreen(float[] shoulderRoot, float pitch, float ndcX, float ndcY, float aspect) {
         double tan = Math.tan(Math.toRadians(HAND_FOV_DEGREES) / 2D);

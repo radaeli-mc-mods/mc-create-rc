@@ -16,6 +16,7 @@
 | `RAISE` | O player encerrou a sessão (tecla FPV) | Sim | 17 ticks (trava em 11) |
 | `RAISE_FORCED` | Outro motivo encerrou a sessão (sinal, RCU destruída, morte) | Não | 7 ticks |
 | `TAP` | O servidor recusou o início (sem RCU, sem câmera, limite) | Sim: toca, dá um leve empurrão e volta; o óculos não desce | 16 ticks |
+| `PUT_ON_RIGHT` / `PUT_ON_LEFT` (0.2.1) | O player vestiu o óculos da mão (principal ou secundária) | Os dois: um leva o óculos à testa, o outro passa a faixa por trás (`GogglesPutOn`) | 38 ticks (faixa presa em 28) |
 | `SET_DOWN` / `SET_UP` | Um player entra no campo de visão de outro | — | sem animação |
 
 ### Rede

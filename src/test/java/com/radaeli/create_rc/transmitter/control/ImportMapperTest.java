@@ -16,21 +16,23 @@ final class ImportMapperTest {
     }
 
     @Test
-    void linkedOnTheT1KeepsTheNamesAndKeys() {
+    void linkedOnTheT1GoesToTheStickAndTheSwitches() {
         ImportMapper.Result result = ImportMapper.linked(layout(TransmitterTier.BASIC), i -> true);
         assertEquals(6, result.placements().size());
         assertTrue(result.leftOut().isEmpty());
-        assertEquals("w", result.placements().get(0).id());
-        assertEquals("s", result.placements().get(1).id());
+        assertEquals("left_y+", result.placements().get(0).slotRef());
+        assertEquals("left_y-", result.placements().get(1).slotRef());
+        assertEquals("left_x-", result.placements().get(2).slotRef());
+        assertEquals("left_x+", result.placements().get(3).slotRef());
         assertEquals("space", result.placements().get(4).id());
         assertEquals(KeyRef.key(GlfwKeys.LEFT_SHIFT), result.placements().get(5).key());
     }
 
     @Test
-    void linkedOnTheT2GoesToTheDpadAndTwoFaceButtons() {
+    void linkedOnTheT2GoesToTheLeftStickAndTwoFaceButtons() {
         ImportMapper.Result result = ImportMapper.linked(layout(TransmitterTier.INTERMEDIATE), i -> i == 0 || i == 4);
         assertEquals(2, result.placements().size());
-        assertEquals("dpad_up", result.placements().get(0).id());
+        assertEquals("left_y+", result.placements().get(0).slotRef());
         assertEquals("face_down", result.placements().get(1).id());
         assertEquals(KeyRef.key(GlfwKeys.SPACE), result.placements().get(1).key());
     }
@@ -70,7 +72,7 @@ final class ImportMapperTest {
         ImportMapper.Result result = ImportMapper.typewriter(layout(TransmitterTier.BASIC),
                 new int[]{GlfwKeys.F, GlfwKeys.W}, id -> true);
         assertEquals(2, result.placements().size());
-        assertEquals("w", result.placements().get(1).id(), "W goes to the button that has W");
+        assertEquals("left_y+", result.placements().get(1).slotRef(), "W goes to the stick, which has W");
         assertEquals(KeyRef.key(GlfwKeys.F), result.placements().get(0).key(), "the key is kept");
     }
 

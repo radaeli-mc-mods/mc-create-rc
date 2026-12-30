@@ -16,18 +16,26 @@ import java.util.UUID;
  *                       static installation
  * @param upgrades       a copy of what the block holds in its upgrade slots, kept here so their effect can be read
  *                       while the block is not loaded
+ * @param name           the name its owner gave it, a copy of the block's, or empty
  */
 public record RcuEntry(UUID id, UUID owner, AccessMode accessMode, Set<UUID> allowedPlayers,
-                       RcuLocation location, UUID sublevelId, UpgradeMirror upgrades) {
+                       RcuLocation location, UUID sublevelId, UpgradeMirror upgrades, String name) {
     public RcuEntry {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(accessMode, "accessMode");
         Objects.requireNonNull(location, "location");
         allowedPlayers = Set.copyOf(Objects.requireNonNull(allowedPlayers, "allowedPlayers"));
         Objects.requireNonNull(upgrades, "upgrades");
+        Objects.requireNonNull(name, "name");
     }
 
-    /** An entry without upgrades. */
+    /** An entry without a name. */
+    public RcuEntry(UUID id, UUID owner, AccessMode accessMode, Set<UUID> allowedPlayers, RcuLocation location,
+                    UUID sublevelId, UpgradeMirror upgrades) {
+        this(id, owner, accessMode, allowedPlayers, location, sublevelId, upgrades, "");
+    }
+
+    /** An entry without upgrades or a name. */
     public RcuEntry(UUID id, UUID owner, AccessMode accessMode, Set<UUID> allowedPlayers, RcuLocation location,
                     UUID sublevelId) {
         this(id, owner, accessMode, allowedPlayers, location, sublevelId, UpgradeMirror.NONE);
@@ -44,14 +52,18 @@ public record RcuEntry(UUID id, UUID owner, AccessMode accessMode, Set<UUID> all
     }
 
     public RcuEntry withLocation(RcuLocation newLocation, UUID newSublevelId) {
-        return new RcuEntry(id, owner, accessMode, allowedPlayers, newLocation, newSublevelId, upgrades);
+        return new RcuEntry(id, owner, accessMode, allowedPlayers, newLocation, newSublevelId, upgrades, name);
     }
 
     public RcuEntry withAccess(AccessMode newMode, Set<UUID> newAllowedPlayers) {
-        return new RcuEntry(id, owner, newMode, newAllowedPlayers, location, sublevelId, upgrades);
+        return new RcuEntry(id, owner, newMode, newAllowedPlayers, location, sublevelId, upgrades, name);
     }
 
     public RcuEntry withUpgrades(UpgradeMirror newUpgrades) {
-        return new RcuEntry(id, owner, accessMode, allowedPlayers, location, sublevelId, newUpgrades);
+        return new RcuEntry(id, owner, accessMode, allowedPlayers, location, sublevelId, newUpgrades, name);
+    }
+
+    public RcuEntry withName(String newName) {
+        return new RcuEntry(id, owner, accessMode, allowedPlayers, location, sublevelId, upgrades, newName);
     }
 }

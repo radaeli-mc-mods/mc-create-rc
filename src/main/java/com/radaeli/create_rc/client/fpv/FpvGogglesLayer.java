@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
+import com.radaeli.create_rc.fpv.goggles.GogglesPutOn;
 import com.radaeli.create_rc.fpv.goggles.GogglesRig;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.pairing.PairableItems;
@@ -27,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Renders the FPV Goggles on players wearing them in the helmet slot, or in a
@@ -46,6 +48,7 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
     private static final ModelResourceLocation LENS_LIVE = model("fpv_goggles_worn_lens_live");
     /** Scale of the goggles worn over a helmet, about the centre of the head. */
     private static final float OVER_HELMET_SCALE = 1.1F;
+    private static final float[] NO_OFFSET = {0.0F, 0.0F};
 
     public FpvGogglesLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
@@ -83,22 +86,44 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         if (stack.isEmpty()) {
             return;
         }
-        ModelManager manager = Minecraft.getInstance().getModelManager();
-        boolean bound = PairableItems.boundRcu(stack) != null;
         ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
         boolean overHelmet = !helmet.isEmpty() && !FpvGoggles.isGoggles(helmet);
         float hinge = GogglesPoses.frame(player.getUUID()).hinge();
-        VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
 
         poseStack.pushPose();
         getParentModel().head.translateAndRotate(poseStack);
+        drawOnHead(poseStack, buffer, packedLight, stack, hinge, GogglesPoses.putOn(player.getUUID()),
+                overHelmet ? OVER_HELMET_SCALE : 1.0F, NO_OFFSET);
+        poseStack.popPose();
+    }
+
+    /**
+     * Draws the goggles from the head's space.
+     *
+     * @param putOn  how they are being put on, or {@code null}
+     * @param offset how far they are drawn from where they are, {y, z} in goggles space
+     */
+    static void drawOnHead(PoseStack poseStack, MultiBufferSource buffer, int packedLight, ItemStack stack, float hinge,
+                           @Nullable GogglesPutOn.Pose putOn, float scale, float[] offset) {
+        ModelManager manager = Minecraft.getInstance().getModelManager();
+        boolean bound = PairableItems.boundRcu(stack) != null;
+        VertexConsumer consumer = buffer.getBuffer(Sheets.cutoutBlockSheet());
+        poseStack.pushPose();
         poseStack.translate(0.0F, -0.25F, 0.0F);
         poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-        if (overHelmet) {
-            poseStack.scale(OVER_HELMET_SCALE, OVER_HELMET_SCALE, OVER_HELMET_SCALE);
+        poseStack.scale(scale, scale, scale);
+        float[] carried = putOn == null ? NO_OFFSET : GogglesPutOn.offset(putOn.carry());
+        poseStack.translate(-0.5F, -0.5F + (carried[0] + offset[0]) / 16.0F, -0.5F + (carried[1] + offset[1]) / 16.0F);
+        poseStack.pushPose();
+        if (putOn != null) {
+            // Swung about its ends on the goggles (GogglesPutOn.strapPoint).
+            poseStack.translate(0.0F, GogglesPutOn.STRAP_Y / 16.0F, GogglesPutOn.STRAP_Z / 16.0F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-GogglesPutOn.strapDegrees(putOn.open())));
+            poseStack.scale(1.0F, 1.0F, GogglesPutOn.stretch(putOn.open()));
+            poseStack.translate(0.0F, -GogglesPutOn.STRAP_Y / 16.0F, -GogglesPutOn.STRAP_Z / 16.0F);
         }
-        poseStack.translate(-0.5F, -0.5F, -0.5F);
         draw(poseStack, consumer, manager.getModel(bound ? STRAP_BOUND : STRAP), packedLight);
+        poseStack.popPose();
         poseStack.translate(0.0F, (GogglesRig.PIVOT_Y + GogglesRig.lift(hinge)) / 16.0F, (GogglesRig.PIVOT_Z - GogglesRig.forward(hinge)) / 16.0F);
         poseStack.mulPose(Axis.XP.rotationDegrees(GogglesRig.angleDegrees(hinge)));
         poseStack.translate(0.0F, -GogglesRig.PIVOT_Y / 16.0F, -GogglesRig.PIVOT_Z / 16.0F);

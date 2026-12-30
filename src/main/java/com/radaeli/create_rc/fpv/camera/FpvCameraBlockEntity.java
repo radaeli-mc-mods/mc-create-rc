@@ -3,7 +3,6 @@ package com.radaeli.create_rc.fpv.camera;
 import com.radaeli.create_rc.registry.ModContent;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
-import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -22,7 +21,7 @@ import java.util.UUID;
  * keeps the server index in agreement with it. The data is synchronised to clients.
  *
  * <p>The field of view is set on the block itself (PRD 9.4) with Create's own value box: with a wrench in hand,
- * the box on the back of the camera (the face opposite the lens) sets it, in steps of {@link FovSteps#STEP}.
+ * the box on any face of the camera ({@link CameraFovBox}) sets it, in steps of {@link FovSteps#STEP}.
  */
 public final class FpvCameraBlockEntity extends SmartBlockEntity {
     public static final float DEFAULT_FOV = FovSteps.DEFAULT;
@@ -49,8 +48,7 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
         fovSetting = new ScrollValueBehaviour(Component.translatable("create_rc.fpv_camera.fov"), this,
-                new CenteredSideValueBoxTransform((state, side) ->
-                        state.hasProperty(FpvCameraBlock.FACING) && side == state.getValue(FpvCameraBlock.FACING).getOpposite()))
+                new CameraFovBox())
                 .between(FovSteps.MIN, FovSteps.MAX)
                 .requiresWrench()
                 .withFormatter(value -> value + "°")

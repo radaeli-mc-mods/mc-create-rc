@@ -1,6 +1,7 @@
 package com.radaeli.create_rc.permissions;
 
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.rcu.RcuName;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -59,10 +60,12 @@ public final class RcuAccessPayloads {
     }
 
     /**
+     * @param name           the name its owner gave the RCU, or empty
      * @param redstoneOutput whether the RCU emits redstone while piloted
      */
     public record Snapshot(
             UUID rcuId,
+            String name,
             String ownerName,
             boolean isSublevel,
             int activePilots,
@@ -80,6 +83,7 @@ public final class RcuAccessPayloads {
         public static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> STREAM_CODEC = StreamCodec.of(
                 (buf, s) -> {
                     buf.writeUUID(s.rcuId());
+                    buf.writeUtf(s.name());
                     buf.writeUtf(s.ownerName());
                     buf.writeBoolean(s.isSublevel());
                     buf.writeVarInt(s.activePilots());
@@ -95,6 +99,7 @@ public final class RcuAccessPayloads {
                 },
                 buf -> new Snapshot(
                         buf.readUUID(),
+                        buf.readUtf(),
                         buf.readUtf(),
                         buf.readBoolean(),
                         buf.readVarInt(),
@@ -122,6 +127,47 @@ public final class RcuAccessPayloads {
                 UUIDUtil.STREAM_CODEC, SetMode::rcuId,
                 ByteBufCodecs.VAR_INT, SetMode::modeOrdinal,
                 SetMode::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Client to server: name the RCU, or take its name away with an empty one. The server checks reach and ownership. */
+    public record Rename(UUID rcuId, String name) implements CustomPacketPayload {
+        public static final Type<Rename> TYPE = new Type<>(id("rcu_rename"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Rename> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, Rename::rcuId,
+                ByteBufCodecs.stringUtf8(RcuName.MAX_LENGTH), Rename::name,
+                Rename::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Client to server: what is the RCU an item is bound to called? Answered with an {@link UnitName}. */
+    public record AskName(UUID rcuId) implements CustomPacketPayload {
+        public static final Type<AskName> TYPE = new Type<>(id("rcu_ask_name"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AskName> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, AskName::rcuId,
+                AskName::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Server to client: the name of an RCU, empty without one. */
+    public record UnitName(UUID rcuId, String name) implements CustomPacketPayload {
+        public static final Type<UnitName> TYPE = new Type<>(id("rcu_name"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, UnitName> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, UnitName::rcuId,
+                ByteBufCodecs.STRING_UTF8, UnitName::name,
+                UnitName::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

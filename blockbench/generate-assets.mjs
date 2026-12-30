@@ -172,6 +172,33 @@ function generateSounds() {
         return env * (0.42 * Math.sin(2 * Math.PI * 1040 * t) + 0.18 * Math.sin(2 * Math.PI * 2080 * t));
       }
     },
+    // The field of view, one step: a tick with a short glide, up when it widens and down when it narrows; at the limit,
+    // two dull low ticks that go nowhere.
+    {
+      name: 'fov_increase',
+      dur: 0.09,
+      fn: (t) => {
+        const click = Math.exp(-t * 420) * Math.sin(2 * Math.PI * 1900 * t) * 0.22;
+        return click + Math.exp(-t * 42) * Math.sin(2 * Math.PI * (760 * t + 2600 * t * t)) * 0.36;
+      }
+    },
+    {
+      name: 'fov_decrease',
+      dur: 0.09,
+      fn: (t) => {
+        const click = Math.exp(-t * 420) * Math.sin(2 * Math.PI * 1300 * t) * 0.22;
+        return click + Math.exp(-t * 42) * Math.sin(2 * Math.PI * (760 * t - 2000 * t * t)) * 0.38;
+      }
+    },
+    {
+      name: 'fov_limit',
+      dur: 0.11,
+      fn: (t) => {
+        const tick = (at) => (t >= at ? Math.exp(-(t - at) * 130)
+          * (Math.sin(2 * Math.PI * 210 * (t - at)) + 0.4 * Math.sin(2 * Math.PI * 630 * (t - at))) * 0.42 : 0);
+        return tick(0) + tick(0.055);
+      }
+    },
     // The transmitter raised and linked with the FPV view on (A4.4): a click and two rising tones, like pairing_bind
     // but brighter; lowering it plays the same family falling.
     {
@@ -222,6 +249,18 @@ function generateSounds() {
     camera_switch: {
       subtitle: 'subtitles.create_rc.camera_switch',
       sounds: [{ name: 'create_rc:camera_switch', volume: 0.30 }]
+    },
+    fov_increase: {
+      subtitle: 'subtitles.create_rc.fov_increase',
+      sounds: [{ name: 'create_rc:fov_increase', volume: 0.35 }]
+    },
+    fov_decrease: {
+      subtitle: 'subtitles.create_rc.fov_decrease',
+      sounds: [{ name: 'create_rc:fov_decrease', volume: 0.35 }]
+    },
+    fov_limit: {
+      subtitle: 'subtitles.create_rc.fov_limit',
+      sounds: [{ name: 'create_rc:fov_limit', volume: 0.35 }]
     },
     transmitter_connect: {
       subtitle: 'subtitles.create_rc.transmitter_connect',

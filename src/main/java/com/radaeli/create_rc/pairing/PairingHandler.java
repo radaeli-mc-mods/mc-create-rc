@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.pairing;
 
+import com.radaeli.create_rc.client.rcu.RcuNames;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -11,6 +12,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
@@ -54,9 +56,11 @@ public final class PairingHandler {
             return;
         }
         UUID bound = PairableItems.boundRcu(stack);
+        String name = bound == null || !FMLEnvironment.dist.isClient() ? "" : RcuNames.of(bound);
         Component line = bound == null
                 ? Component.translatable("tooltip.create_rc.pairing.unbound").withStyle(ChatFormatting.GRAY)
-                : Component.translatable("tooltip.create_rc.pairing.bound").withStyle(ChatFormatting.AQUA);
+                : (name.isEmpty() ? Component.translatable("tooltip.create_rc.pairing.bound")
+                : Component.translatable("tooltip.create_rc.pairing.bound.name", name)).withStyle(ChatFormatting.AQUA);
         event.getToolTip().add(line);
         if (bound != null && event.getFlags().isAdvanced()) {
             event.getToolTip().add(Component.translatable("tooltip.create_rc.pairing.bound.id", PairingService.shortId(bound))

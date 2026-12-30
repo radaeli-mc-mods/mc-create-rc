@@ -18,7 +18,7 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 
 ### Remote Control Unit
 
-- **What it does:** The heart of the vehicle. Controllers and goggles link to it, and your signals reach every **Redstone Link** receiver on board.
+- **What it does:** The heart of the vehicle. Controllers and goggles link to it, and your signals reach every **Redstone Link** receiver on board. Click the title on its screen to give it a name.
 - **Highlights:** Signals also reach parts joined to the vehicle by a **swivel bearing**, **spring**, **rope** or **docking connector**, such as tilting wings · other vehicles nearby do not hear them.
 - **Controls:** **Right-Click** opens its screen, with the antenna and GPS slots, who can connect (**everyone**, **only the owner**, or **a list of players**) and an optional redstone output while someone is piloting.
 - **Crafting:** No recipe yet: take it from the creative inventory.
@@ -33,7 +33,7 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 ### FPV
 
 - **What it does:** Wear the **FPV Goggles** and see through the **FPV Cameras** of your vehicle, even from very far away.
-- **Highlights:** Several cameras per vehicle · field of view from `30` to `110` · a HUD with signal, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
+- **Highlights:** Several cameras per vehicle · field of view from `30` to `110`, set on the camera with a **Wrench** or changed while you watch · a HUD with link, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
 - **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching.
 - **Crafting:** No recipe yet for the camera and the goggles: take them from the creative inventory.
 

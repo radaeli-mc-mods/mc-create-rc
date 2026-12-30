@@ -187,6 +187,25 @@ public final class RcuRegistry {
         LOGGER.info("RCU {} access set to {} with {} shared player(s)", id, mode, allowed.size());
     }
 
+    /** Gives the RCU the name {@code typed}, cleaned, on the block and in the index; an empty one takes it away. */
+    public static void rename(MinecraftServer server, RemoteControlUnitBlockEntity unit, String typed) {
+        String name = RcuName.clean(typed);
+        unit.setUnitName(name);
+        RcuIndex index = indexOf(server);
+        UUID id = unit.rcuId();
+        if (id != null) {
+            index.find(id).ifPresent(entry -> index.put(entry.withName(name)));
+            markDirty(server);
+        }
+        LOGGER.info("RCU {} renamed", id);
+    }
+
+    /** The name of the installation that answers for {@code id}, or empty without a name or an installation. */
+    public static String nameOf(MinecraftServer server, UUID id) {
+        RcuIndex index = indexOf(server);
+        return index.find(index.resolve(id)).map(RcuEntry::name).orElse("");
+    }
+
     /** Whether Sable is moving the block at {@code pos} right now, so that its removal is not a destruction. */
     static boolean isMoving(ServerLevel level, BlockPos pos) {
         return MOVING.contains(locationOf(level, pos));
@@ -238,9 +257,8 @@ public final class RcuRegistry {
         }
         RcuEntry entry = index.find(unit.rcuId())
                 .map(existing -> existing.withLocation(destination, sublevel))
-                .map(existing -> existing.withUpgrades(unit.upgradeMirror()))
-                .orElseGet(() -> new RcuEntry(unit.rcuId(), unit.owner(), unit.accessMode(),
-                        unit.allowedPlayers(), destination, sublevel, unit.upgradeMirror()));
+                .map(existing -> mirrored(existing, unit))
+                .orElseGet(() -> entryOf(unit, unit.rcuId(), destination, sublevel));
         put(to.getServer(), index, entry, "moved");
         // During an assembly the destination sublevel may not be registered yet, so the sublevel read above
         // can be missing; the next tick confirms it instead of waiting for the sweep.
@@ -263,19 +281,15 @@ public final class RcuRegistry {
         switch (RcuReconciler.decide(blockId, existing, here, liveElsewhere, isRetired(server, blockId))) {
             case ASSIGN_NEW_ID -> mint(server, index, unit, here, sublevel, "placed");
             case REPLACE_COPIED_ID -> mint(server, index, unit, here, sublevel, "copied");
-            case REGISTER -> put(server, index,
-                    new RcuEntry(blockId, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel,
-                            unit.upgradeMirror()),
-                    "registered");
+            case REGISTER -> put(server, index, entryOf(unit, blockId, here, sublevel), "registered");
             case CONFIRM -> {
-                RcuEntry entry = existing.get();
-                if (!Objects.equals(entry.sublevelId(), sublevel) || !entry.upgrades().equals(unit.upgradeMirror())) {
-                    put(server, index, entry.withLocation(here, sublevel).withUpgrades(unit.upgradeMirror()),
-                            "sublevel or upgrades changed");
+                RcuEntry entry = mirrored(existing.get().withLocation(here, sublevel), unit);
+                if (!entry.equals(existing.get())) {
+                    put(server, index, entry, "sublevel, upgrades or name changed");
                 }
             }
             case RELOCATE -> put(server, index,
-                    existing.get().withLocation(here, sublevel).withUpgrades(unit.upgradeMirror()), "relocated");
+                    mirrored(existing.get().withLocation(here, sublevel), unit), "relocated");
             case IGNORE_RETIRED -> {
             }
         }
@@ -450,9 +464,11 @@ public final class RcuRegistry {
                     current = entry.withLocation(entry.location(), sublevel);
                     put(server, index, current, "sublevel changed");
                 }
-                // The block is the authority on its upgrades: a mismatch means a change that did not reach the index.
-                if (!current.upgrades().equals(unit.upgradeMirror())) {
-                    put(server, index, current.withUpgrades(unit.upgradeMirror()), "upgrades changed");
+                // The block is the authority on its upgrades and name: a mismatch means a change that did not reach the
+                // index.
+                RcuEntry asBlock = mirrored(current, unit);
+                if (!asBlock.equals(current)) {
+                    put(server, index, asBlock, "upgrades or name changed");
                 }
                 unit.syncUpgradeState();
                 SubLevel containing = Sable.HELPER.getContaining(level, pos);
@@ -505,8 +521,19 @@ public final class RcuRegistry {
                              RcuLocation here, @Nullable UUID sublevel, String reason) {
         UUID id = UUID.randomUUID();
         unit.setRcuId(id);
-        put(server, index, new RcuEntry(id, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel,
-                unit.upgradeMirror()), reason);
+        put(server, index, entryOf(unit, id, here, sublevel), reason);
+    }
+
+    /** The entry of an RCU that is not in the index yet, as its block has it. */
+    private static RcuEntry entryOf(RemoteControlUnitBlockEntity unit, UUID id, RcuLocation here,
+                                    @Nullable UUID sublevel) {
+        return new RcuEntry(id, unit.owner(), unit.accessMode(), unit.allowedPlayers(), here, sublevel,
+                unit.upgradeMirror(), unit.unitName());
+    }
+
+    /** {@code entry} with what the index copies from the block, its upgrades and its name, read again. */
+    private static RcuEntry mirrored(RcuEntry entry, RemoteControlUnitBlockEntity unit) {
+        return entry.withUpgrades(unit.upgradeMirror()).withName(unit.unitName());
     }
 
     private static void put(MinecraftServer server, RcuIndex index, RcuEntry entry, String reason) {

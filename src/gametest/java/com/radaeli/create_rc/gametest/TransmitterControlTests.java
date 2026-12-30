@@ -101,7 +101,7 @@ public final class TransmitterControlTests {
         TransmitterImport.Outcome outcome = TransmitterImport.apply(t2, origin);
         check(outcome.imported() == 2 && outcome.leftOut().isEmpty(),
                 "imported " + outcome.imported() + ", left out " + outcome.leftOut().size());
-        check(pairOf(t2, "dpad_up").equals(pair(Items.STICK, Items.IRON_INGOT)), "W did not land on the d-pad up");
+        check(pairOf(t2, "left_y+").equals(pair(Items.STICK, Items.IRON_INGOT)), "W did not land on the stick up");
         check(pairOf(t2, "face_down").equals(pair(Items.GOLD_INGOT, Items.COPPER_INGOT)), "Space did not land on face down");
         ControlLayout layout = ControlLayout.of(TransmitterTier.INTERMEDIATE);
         check(TransmitterBindings.of(t2).key(layout, layout.slot("face_down").orElseThrow())
@@ -110,7 +110,7 @@ public final class TransmitterControlTests {
 
         ItemStack t1 = new ItemStack(ModContent.BASIC_CONTROLLER.get());
         check(TransmitterImport.apply(t1, origin).imported() == 2, "the T1 did not take both");
-        check(pairOf(t1, "w").equals(pair(Items.STICK, Items.IRON_INGOT)), "W did not stay W on the T1");
+        check(pairOf(t1, "left_y+").equals(pair(Items.STICK, Items.IRON_INGOT)), "W did not land on the T1's stick");
         check(pairOf(t1, "space").equals(pair(Items.GOLD_INGOT, Items.COPPER_INGOT)), "Space did not stay Space");
         helper.succeed();
     }
@@ -127,9 +127,10 @@ public final class TransmitterControlTests {
 
         ItemStack t1 = new ItemStack(ModContent.BASIC_CONTROLLER.get());
         TransmitterImport.Outcome small = TransmitterImport.apply(t1, origin);
-        check(small.imported() == 8 && small.leftOut().size() == 32,
+        // W on the stick, then the eight buttons.
+        check(small.imported() == 9 && small.leftOut().size() == 31,
                 "T1: imported " + small.imported() + ", left out " + small.leftOut().size());
-        check(pairOf(t1, "w").equals(sources.get(0).pair()), "the entry on W did not go to W");
+        check(pairOf(t1, "left_y+").equals(sources.get(0).pair()), "the entry on W did not go to the stick");
 
         ItemStack t3 = new ItemStack(ModContent.ADVANCED_CONTROLLER.get());
         TransmitterImport.Outcome large = TransmitterImport.apply(t3, origin);

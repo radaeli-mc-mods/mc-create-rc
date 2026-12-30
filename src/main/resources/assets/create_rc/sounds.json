@@ -26,6 +26,33 @@
       }
     ]
   },
+  "fov_increase": {
+    "subtitle": "subtitles.create_rc.fov_increase",
+    "sounds": [
+      {
+        "name": "create_rc:fov_increase",
+        "volume": 0.35
+      }
+    ]
+  },
+  "fov_decrease": {
+    "subtitle": "subtitles.create_rc.fov_decrease",
+    "sounds": [
+      {
+        "name": "create_rc:fov_decrease",
+        "volume": 0.35
+      }
+    ]
+  },
+  "fov_limit": {
+    "subtitle": "subtitles.create_rc.fov_limit",
+    "sounds": [
+      {
+        "name": "create_rc:fov_limit",
+        "volume": 0.35
+      }
+    ]
+  },
   "transmitter_connect": {
     "subtitle": "subtitles.create_rc.transmitter_connect",
     "sounds": [

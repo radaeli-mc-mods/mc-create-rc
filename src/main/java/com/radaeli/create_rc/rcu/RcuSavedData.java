@@ -21,10 +21,11 @@ public final class RcuSavedData extends SavedData {
 
     /**
      * Version 2 added the shared list, version 3 the last chunk of each sublevel, version 4 the identities retired
-     * by merges, version 5 the antenna of each RCU, version 6 its GPS module. Older files load with an empty list,
-     * no chunks, no aliases, no antennas and no GPS.
+     * by merges, version 5 the antenna of each RCU, version 6 its GPS module, version 7 its name. Older files load
+     * with an empty list, no chunks, no aliases, no antennas, no GPS and no names.
      */
-    private static final int VERSION = 6;
+    private static final int VERSION = 7;
+    private static final String KEY_NAME = "Name";
     private static final String KEY_ANTENNA = "Antenna";
     private static final String KEY_GPS = "Gps";
     private static final String TAG_ALIASES = "Aliases";
@@ -129,6 +130,9 @@ public final class RcuSavedData extends SavedData {
         }
         tag.putInt(KEY_ANTENNA, entry.antennaTier());
         tag.putBoolean(KEY_GPS, entry.gps());
+        if (!entry.name().isEmpty()) {
+            tag.putString(KEY_NAME, entry.name());
+        }
         return tag;
     }
 
@@ -143,6 +147,7 @@ public final class RcuSavedData extends SavedData {
         return Optional.of(new RcuEntry(tag.getUUID(KEY_ID), owner,
                 AccessMode.fromSerializedName(tag.getString(KEY_ACCESS_MODE)),
                 UuidLists.read(tag.getList(KEY_ALLOWED, Tag.TAG_STRING)), location, sublevel,
-                new UpgradeMirror(tag.getInt(KEY_ANTENNA), tag.getBoolean(KEY_GPS))));
+                new UpgradeMirror(tag.getInt(KEY_ANTENNA), tag.getBoolean(KEY_GPS)),
+                RcuName.clean(tag.getString(KEY_NAME))));
     }
 }

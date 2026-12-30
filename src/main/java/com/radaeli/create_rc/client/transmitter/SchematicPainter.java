@@ -153,7 +153,7 @@ public final class SchematicPainter {
 
     /**
      * Draws the schematic as line art for the FPV HUD: white outlines and nothing else, a control's turning green
-     * (the highlight) while {@code look} has it held, over a dark offset copy so the lines read on any view. The
+     * (the highlight) while {@code look} has it held, a stick's stem moving in its cap as far as its axes are, over a dark offset copy so the lines read on any view. The
      * drawing is made at twice the pixels of the screen, {@code scale} of them to a model pixel, so a line is one GUI
      * pixel and a model pixel is {@code scale / 2} of them: a scale of 7 is 3.5 GUI pixels to a model pixel.
      */
@@ -167,6 +167,15 @@ public final class SchematicPainter {
         for (int pass = 0; pass < 3; pass++) {
             for (SchematicOutline.Stroke stroke : strokes) {
                 boolean lit = stroke.slotRef() != null && look.lit(stroke.slotRef()) > 0.5F;
+                int dx = 0;
+                int dz = 0;
+                SchematicOutline.Stick stick = stroke.stick();
+                if (stick != null) {
+                    float[] offset = stick.offset(look::lit);
+                    dx = Math.round(offset[0] * scale);
+                    dz = Math.round(offset[1] * scale);
+                    lit = dx != 0 || dz != 0 || stick.click() != null && look.lit(stick.click()) > 0.5F;
+                }
                 if (!lit && !stroke.idle()) {
                     continue;
                 }
@@ -174,11 +183,13 @@ public final class SchematicPainter {
                 if ((pass == 1 && lit) || (pass == 2 && !lit)) {
                     continue;
                 }
-                int offset = pass == 0 ? LINE : 0;
+                int shadow = pass == 0 ? LINE : 0;
+                int offsetX = dx + shadow;
+                int offsetY = dz + shadow;
                 int color = pass == 0 ? LINE_SHADOW : pass == 1 ? LINE_COLOR : LINE_LIT;
                 for (SchematicOutline.Seg seg : stroke.segments()) {
                     SchematicOutline.raster(seg, bounds, OUTLINE_MARGIN, scale, LINE, (x1, y1, x2, y2) ->
-                            graphics.fill(x1 + offset, y1 + offset, x2 + offset, y2 + offset, color));
+                            graphics.fill(x1 + offsetX, y1 + offsetY, x2 + offsetX, y2 + offsetY, color));
                 }
             }
         }

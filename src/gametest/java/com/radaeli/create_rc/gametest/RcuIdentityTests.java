@@ -142,7 +142,7 @@ public final class RcuIdentityTests {
         RcuSavedData standalone = new RcuSavedData();
         standalone.index().put(new RcuEntry(fullId, UUID.randomUUID(), AccessMode.SHARED,
                 Set.of(UUID.randomUUID(), UUID.randomUUID()),
-                new RcuLocation(Level.NETHER.location().toString(), 5, 70, -9), UUID.randomUUID()));
+                new RcuLocation(Level.NETHER.location().toString(), 5, 70, -9), UUID.randomUUID()).withName("Falcon"));
         standalone.index().put(new RcuEntry(bareId, null, AccessMode.PUBLIC, Set.of(),
                 new RcuLocation(Level.OVERWORLD.location().toString(), 0, 0, 0), null));
 
