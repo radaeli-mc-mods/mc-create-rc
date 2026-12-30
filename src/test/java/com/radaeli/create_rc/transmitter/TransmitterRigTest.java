@@ -370,28 +370,23 @@ final class TransmitterRigTest {
     }
 
     @Test
-    void anItemHeldByAnArmAtAnotherTurnLeansWithIt() {
-        float[] shoulder = {0F, 0F, 0F};
-        for (TransmitterShape shape : new TransmitterShape[]{TransmitterShape.INTERMEDIATE, TransmitterShape.ADVANCED}) {
-            for (boolean right : new boolean[]{false, true}) {
-                assertEquals(TransmitterRig.inHand(shape, shoulder, right),
-                        TransmitterRig.inHand(shape, shoulder, right, TransmitterRig.HOLDING_ARM_X_ROT));
-                // From the hand to a point of the item, in the arm's own space, is the same at any turn of the arm.
-                float[] rest = inArm(shape, right, TransmitterRig.HOLDING_ARM_X_ROT);
-                assertArrayEquals(rest, inArm(shape, right, 0F), 0.001F);
-                assertArrayEquals(rest, inArm(shape, right, 0.7F), 0.001F);
+    void aHeldTransmitterHangsPlumbFromAStillArmAndFollowsSomeOfItsSwing() {
+        assertEquals(0F, TransmitterRig.heldLean(0F), EPSILON, "a straight arm");
+        for (float arm : new float[]{-0.8F, 0F, 0.5F}) {
+            float lean = TransmitterRig.heldLean(arm);
+            // Rig x is root x the other way round, so the arm itself leans by -arm.
+            assertTrue(Math.abs(lean) <= 0.5F * Math.toDegrees(Math.abs(arm)) && lean * -arm >= 0F, "less than the arm");
+            // The display is made for vanilla's arm: at the arm's turn less that one, the item is turned the rest back.
+            assertEquals(lean, Math.toDegrees(TransmitterRig.HOLDING_ARM_X_ROT - arm) + TransmitterRig.heldTurn(arm), 0.001F);
+            for (TransmitterShape shape : new TransmitterShape[]{TransmitterShape.INTERMEDIATE, TransmitterShape.ADVANCED}) {
+                for (boolean right : new boolean[]{false, true}) {
+                    float[] hand = {1F, -2F, 3F};
+                    TransmitterRig.Placement held = TransmitterRig.inHand(shape, hand, right, lean);
+                    assertArrayEquals(hand, TransmitterRig.modelToSpace(held, shape.handGrip(right), TransmitterRig.SCALE),
+                            EPSILON, "the hand keeps the grip");
+                }
             }
         }
-    }
-
-    /** A corner of the held transmitter seen from the arm that holds it. */
-    private static float[] inArm(TransmitterShape shape, boolean right, float xRot) {
-        float[] hand = TransmitterRig.heldHand(new float[]{0F, 0F, 0F}, right, 0F, 0F, xRot);
-        TransmitterRig.Placement placement = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, UPRIGHT, new float[3]),
-                right, xRot);
-        float[] root = TransmitterRig.rigToRoot(
-                TransmitterRig.modelToSpace(placement, new float[]{2F, 5F, 1F}, TransmitterRig.SCALE), UPRIGHT, new float[3]);
-        return TransmitterRig.rotateX(root, -xRot);
     }
 
     @Test

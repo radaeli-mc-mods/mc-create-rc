@@ -36,10 +36,14 @@ final class PunchyHeldPosesTest {
         JsonObject items = json("/assets/punchy/compat/create_rc.json").getAsJsonObject("itemSpecific");
         for (TransmitterTier tier : TransmitterTier.values()) {
             String id = tier.name().toLowerCase(Locale.ROOT) + "_controller";
-            JsonObject pose = items.getAsJsonObject("create_rc:" + id).getAsJsonObject("transforms").getAsJsonObject("right");
+            JsonObject item = items.getAsJsonObject("create_rc:" + id);
+            JsonObject pose = item.getAsJsonObject("transforms").getAsJsonObject("right");
+            // The arm's own offY points down, and the item goes with the arm.
+            float lift = item.has("armTransforms")
+                    ? -value(item.getAsJsonObject("armTransforms").getAsJsonObject("right"), "offY") : 0F;
             JsonObject display = json("/assets/create_rc/models/item/" + id + "/full.json").getAsJsonObject("display")
                     .getAsJsonObject("firstperson_righthand");
-            Matrix4f model = new Matrix4f(ITEM).translate(0F, -0.11F, 0.13F);
+            Matrix4f model = new Matrix4f().translation(0F, lift, 0F).mul(ITEM).translate(0F, -0.11F, 0.13F);
             turn(model, value(pose, "rotX"), value(pose, "rotY"), value(pose, "rotZ"))
                     .translate(0F, 0.11F, -0.13F)
                     .translate(value(pose, "offX"), value(pose, "offY"), value(pose, "offZ"));

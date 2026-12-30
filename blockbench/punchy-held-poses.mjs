@@ -70,7 +70,8 @@ const HAND = [0.59, -0.57, -0.98], PIVOT = [8, 6, 6];
 const HELD = {
     basic: {grip: [15.5, 2, 8], pitch: 40, yaw: -18},
     intermediate: {grip: [16.5, 2, 8], pitch: 40, yaw: -18},
-    advanced: {grip: [8, 3.5, -0.5], pitch: 95, yaw: -58},   // a case, by its handle
+    // A case, by its handle: it hangs below the hand, so Punchy!'s arm is raised to keep it in view (PUNCHY_CASE_LIFT).
+    advanced: {grip: [8, 3.5, -0.5], pitch: 95, yaw: -58, lift: 0.33},
 };
 function transmitterView({grip, pitch, yaw}) {
     const turned = mul(Ry(yaw), Rx(pitch), S(VIEW_SCALE), T(...PIVOT.map(v => -v)));
@@ -82,10 +83,15 @@ function transmitterView({grip, pitch, yaw}) {
 const BLOCK_DISPLAY = {rotation: [0, 45, 0], translation: [0, 0, 0], scale: [0.4]};   // minecraft:block/block
 const blockView = (centre, yaw) => mul(T(...centre), Rx(8), Ry(yaw), S(0.4), T(-0.5, -0.5, -0.5));
 
+/** Punchy!'s arm, and the item with it, this much higher in camera space; its offY points down. */
+const raised = lift => Object.fromEntries(['right', 'left'].map(side =>
+    [side, {scale: 1, offX: 0, offY: -lift, offZ: 0, rotX: 0, rotY: 0, rotZ: 0}]));
+
 const items = {};
 for (const [tier, held] of Object.entries(HELD)) {
     const pose = solve(display(readDisplay(`item/${tier}_controller/full.json`)), transmitterView(held));
-    items[`create_rc:${tier}_controller`] = {kind: 'INGREDIENT', transforms: pose};
+    items[`create_rc:${tier}_controller`] = {kind: 'INGREDIENT', transforms: pose,
+        ...(held.lift ? {armKind: 'INGREDIENT', armTransforms: raised(held.lift)} : {})};
 }
 for (const block of ['remote_control_unit', 'fpv_camera']) {
     items[`create_rc:${block}`] = {kind: 'BLOCK', transforms: solve(display(BLOCK_DISPLAY), blockView([0.55, -0.4, -1.04], 28))};

@@ -67,6 +67,27 @@
           "rotY": 6.38,
           "rotZ": -8.627
         }
+      },
+      "armKind": "INGREDIENT",
+      "armTransforms": {
+        "right": {
+          "scale": 1,
+          "offX": 0,
+          "offY": -0.33,
+          "offZ": 0,
+          "rotX": 0,
+          "rotY": 0,
+          "rotZ": 0
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0,
+          "offY": -0.33,
+          "offZ": 0,
+          "rotX": 0,
+          "rotY": 0,
+          "rotZ": 0
+        }
       }
     },
     "create_rc:remote_control_unit": {

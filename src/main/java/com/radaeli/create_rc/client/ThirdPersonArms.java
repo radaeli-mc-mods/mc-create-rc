@@ -1,9 +1,15 @@
 package com.radaeli.create_rc.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.radaeli.create_rc.integration.Integrations;
+import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * What the arms of our animations need in third person when another mod animates the players (Punchy! Moves, with a pack
@@ -19,6 +25,17 @@ public final class ThirdPersonArms {
     /** Whether another mod poses the players, arms holding items included. */
     public static boolean animatedElsewhere() {
         return MOVES;
+    }
+
+    /**
+     * Turns a transmitter about the hand that holds it so that it hangs as {@code TransmitterRig.heldLean} says.
+     * {@code poseStack} is where vanilla draws the held item, which has the arm's x axis the other way round.
+     */
+    public static void hang(EntityModel<?> model, ItemStack stack, HumanoidArm side, PoseStack poseStack) {
+        if (MOVES && stack.getItem() instanceof TransmitterItem && model instanceof HumanoidModel<?> humanoid) {
+            ModelPart arm = side == HumanoidArm.RIGHT ? humanoid.rightArm : humanoid.leftArm;
+            poseStack.mulPose(Axis.XP.rotationDegrees(TransmitterRig.heldTurn(arm.xRot)));
+        }
     }
 
     /** Brings the {@code right} or left arm's shoulder back onto the body as the arm is taken ({@code reach} 0 to 1). */

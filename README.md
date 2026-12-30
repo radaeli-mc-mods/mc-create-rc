@@ -81,7 +81,7 @@ Yes. Server options live in `create_rc-server.toml`, and your HUD layout is save
 - **Minecraft:** `1.21.1`
 - **Mod Loader:** NeoForge `21.1.265+`
 - **Required:** **Create** `6.0.10+` (`<6.1.0`), **Sable** `2.0.5+` (`<2.1.0`), **Create Aeronautics** `1.3.2+` (`<1.4.0`) and, on the client, **R-UI Lib** `0.15.0+`
-- **Optional:** **Create: Tweaked Controllers** `1.2.7+` (pilot with its controller), **Curios API** `9.6.1+` (extra slots for the goggles and the transmitter), **FTB Chunks** `2101.1.22+` (claims protect the RCUs inside them)
+- **Optional:** **Create: Tweaked Controllers** `1.2.7+` (pilot with its controller), **Curios API** `9.6.1+` (extra slots for the goggles and the transmitter), **FTB Chunks** `2101.1.22+` (claims protect the RCUs inside them), **Punchy!** `3.2+` and **Punchy! Moves** (their arms play the transmitter and goggles animations)
 - **Environment:** Client and server
 
 ---

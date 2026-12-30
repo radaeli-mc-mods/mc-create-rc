@@ -149,7 +149,7 @@ public final class TransmitterArms {
                 // Punchy! Moves holds items with the arm at a turn of its own.
                 float[] hand = TransmitterRig.heldHand(shoulder, equipRight, arm.zRot, arm.yRot, arm.xRot);
                 inHand = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight,
-                        arm.xRot);
+                        TransmitterRig.heldLean(arm.xRot));
             } else {
                 float[] hand = TransmitterRig.heldHand(shoulder, equipRight);
                 inHand = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight);
@@ -281,12 +281,12 @@ public final class TransmitterArms {
         float reach;
         float[] target;
         float[] carried = null;
-        if (frame.hold() > MIN_REACH && holding) {
+        boolean inOtherHand = holding && frame.carry() >= 1F && FirstPersonArms.drawer().holdsItems();
+        if (holding && (frame.hold() > MIN_REACH || inOtherHand)) {
             reach = frame.hold();
             target = TransmitterRig.modelToSpace(placement, shape.carryGrip(right, frame.carryHand()), TransmitterRig.VIEW_SCALE);
-            if (frame.carry() >= 1F && FirstPersonArms.drawer().holdsItems()) {
-                float[] from = TransmitterRig.modelToSpace(TransmitterRig.viewInPunchyHand(shape, right),
-                        shape.handGrip(right), TransmitterRig.VIEW_SCALE);
+            if (inOtherHand) {
+                float[] from = TransmitterRig.punchyHand(right);
                 carried = new float[]{target[0] - from[0], target[1] - from[1], target[2] - from[2]};
             }
         } else if (frame.strapHand() > MIN_REACH && !holding) {

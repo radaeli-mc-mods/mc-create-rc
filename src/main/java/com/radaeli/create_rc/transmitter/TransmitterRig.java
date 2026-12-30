@@ -149,8 +149,15 @@ public final class TransmitterRig {
         return new Placement(side * 0.4F, -0.38F, -0.8F, 40F, -side * 18F, 0F);
     }
 
-    /** Where Punchy!'s right hand holds the transmitter, in camera space (x mirrored for the left). */
+    /** Where Punchy!'s right hand holds an item, in camera space (x mirrored for the left). */
     private static final float[] PUNCHY_HAND = {0.59F, -0.57F, -0.98F};
+    /** How much higher that hand carries the T3 case, which hangs below it and would be out of view. */
+    private static final float PUNCHY_CASE_LIFT = 0.33F;
+
+    /** Where Punchy!'s hand holds an item at rest, in camera space. */
+    public static float[] punchyHand(boolean rightHand) {
+        return side(PUNCHY_HAND, rightHand);
+    }
 
     /**
      * First person with Punchy!, whose hand is in view and holds the item: turned as {@link #viewInHand}, its grip in
@@ -158,7 +165,11 @@ public final class TransmitterRig {
      */
     public static Placement viewInPunchyHand(TransmitterShape shape, boolean rightHand) {
         Placement turned = viewInHand(shape, rightHand);
-        return at(side(PUNCHY_HAND, rightHand), shape.handGrip(rightHand), turned.pitch(), turned.yaw(), turned.roll(),
+        float[] hand = punchyHand(rightHand);
+        if (shape.inHand() != null) {
+            hand[1] += PUNCHY_CASE_LIFT;
+        }
+        return at(hand, shape.handGrip(rightHand), turned.pitch(), turned.yaw(), turned.roll(),
                 0F, VIEW_SCALE);
     }
 
@@ -168,16 +179,28 @@ public final class TransmitterRig {
      * space). blockbench/transmitter-held-display.mjs solves those transforms from this placement.
      */
     public static Placement inHand(TransmitterShape shape, float[] hand, boolean rightHand) {
-        return inHand(shape, hand, rightHand, HOLDING_ARM_X_ROT);
+        return inHand(shape, hand, rightHand, 0F);
     }
 
-    /** {@link #inHand} for an arm that holds the item at another turn, {@code armXRot}: the item leans with it. */
-    public static Placement inHand(TransmitterShape shape, float[] hand, boolean rightHand, float armXRot) {
+    /** {@link #inHand} leaning by {@link #heldLean}, for a player whose arms another mod poses. */
+    public static Placement inHand(TransmitterShape shape, float[] hand, boolean rightHand, float lean) {
         float side = rightHand ? 1F : -1F;
-        float lean = (float) Math.toDegrees(HOLDING_ARM_X_ROT - armXRot);
         TransmitterShape.InHand own = shape.inHand();
         return own == null ? at(hand, shape.handGrip(rightHand), 0F, 0F, side * 90F, lean, SCALE)
                 : at(hand, shape.handGrip(rightHand), own.pitch(), side * own.yaw(), side * own.roll(), lean, SCALE);
+    }
+
+    /**
+     * How a transmitter in the hand leans, in degrees, when another mod poses the arm that holds it, whose rest may not
+     * be vanilla's (Fluid &amp; Foolish keeps it straight): it hangs plumb from a still arm and follows some of its swing.
+     */
+    public static float heldLean(float armXRot) {
+        return -HELD_SWING * (float) Math.toDegrees(armXRot);
+    }
+
+    /** What to turn the item by at the hand for {@link #heldLean}, where vanilla would have it turn with the arm. */
+    public static float heldTurn(float armXRot) {
+        return (float) Math.toDegrees(armXRot - HOLDING_ARM_X_ROT) + heldLean(armXRot);
     }
 
     /** The placement turned by these angles that puts the model's {@code point} at {@code where}. */
@@ -189,6 +212,8 @@ public final class TransmitterRig {
 
     /** The arm's turn while it holds an item (vanilla's ITEM arm pose), as the model part's xRot in radians. */
     public static final float HOLDING_ARM_X_ROT = -(float) (Math.PI / 10.0);
+    /** How much of the arm's swing a held transmitter follows ({@link #heldLean}). */
+    private static final float HELD_SWING = 0.35F;
     /** Where vanilla puts a held item's origin, in the right arm's own space, in pixels (x mirrored for the left). */
     private static final float[] HELD_ORIGIN = {-1F, 10F, -2F};
 
