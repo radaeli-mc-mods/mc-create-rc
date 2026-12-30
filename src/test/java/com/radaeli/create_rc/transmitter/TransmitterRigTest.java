@@ -370,6 +370,39 @@ final class TransmitterRigTest {
     }
 
     @Test
+    void anItemHeldByAnArmAtAnotherTurnLeansWithIt() {
+        float[] shoulder = {0F, 0F, 0F};
+        for (TransmitterShape shape : new TransmitterShape[]{TransmitterShape.INTERMEDIATE, TransmitterShape.ADVANCED}) {
+            for (boolean right : new boolean[]{false, true}) {
+                assertEquals(TransmitterRig.inHand(shape, shoulder, right),
+                        TransmitterRig.inHand(shape, shoulder, right, TransmitterRig.HOLDING_ARM_X_ROT));
+                // From the hand to a point of the item, in the arm's own space, is the same at any turn of the arm.
+                float[] rest = inArm(shape, right, TransmitterRig.HOLDING_ARM_X_ROT);
+                assertArrayEquals(rest, inArm(shape, right, 0F), 0.001F);
+                assertArrayEquals(rest, inArm(shape, right, 0.7F), 0.001F);
+            }
+        }
+    }
+
+    /** A corner of the held transmitter seen from the arm that holds it. */
+    private static float[] inArm(TransmitterShape shape, boolean right, float xRot) {
+        float[] hand = TransmitterRig.heldHand(new float[]{0F, 0F, 0F}, right, 0F, 0F, xRot);
+        TransmitterRig.Placement placement = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, UPRIGHT, new float[3]),
+                right, xRot);
+        float[] root = TransmitterRig.rigToRoot(
+                TransmitterRig.modelToSpace(placement, new float[]{2F, 5F, 1F}, TransmitterRig.SCALE), UPRIGHT, new float[3]);
+        return TransmitterRig.rotateX(root, -xRot);
+    }
+
+    @Test
+    void theShoulderFollowsTheBody() {
+        assertArrayEquals(new float[]{-5F, 2F, 0F}, TransmitterRig.shoulderOnBody(true, UPRIGHT, new float[3]), EPSILON);
+        float[] turned = TransmitterRig.shoulderOnBody(false, new float[]{0F, (float) Math.PI / 2F, 0F},
+                new float[]{0F, 3F, 1F});
+        assertArrayEquals(new float[]{0F, 5F, -4F}, turned, 0.001F);
+    }
+
+    @Test
     void theHeadBowsBeforeTheStrapReachesTheForeheadAndIsUpOnceItIsBehind() {
         float reachesForehead = 8F + (TransmitterMotion.STRAP_ON_TICK - 8F) / 4F;
         assertTrue(TransmitterMotion.EQUIP.sample(null, reachesForehead).bow() > 0.9F);

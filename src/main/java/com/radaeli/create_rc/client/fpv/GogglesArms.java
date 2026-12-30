@@ -1,29 +1,23 @@
 package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.radaeli.create_rc.client.FirstPersonArms;
+import com.radaeli.create_rc.client.ThirdPersonArms;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
 import com.radaeli.create_rc.fpv.goggles.GogglesPutOn;
 import com.radaeli.create_rc.fpv.goggles.GogglesRig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The free arm while it handles the goggles.
@@ -75,6 +69,7 @@ public final class GogglesArms {
         boolean right = GogglesPoses.reachingArm(player) == HumanoidArm.RIGHT;
         ModelPart arm = right ? model.rightArm : model.leftArm;
         ModelPart head = model.head;
+        ThirdPersonArms.settle(model, right, frame.reach());
         float[] angles = GogglesRig.reachInThirdPerson(frame.hinge(), right,
                 new float[]{head.zRot, head.yRot, head.xRot}, new float[]{head.x, head.y, head.z},
                 new float[]{arm.x, arm.y, arm.z});
@@ -86,6 +81,8 @@ public final class GogglesArms {
         head.xRot += (float) Math.toRadians(GogglesPutOn.BOW_DEGREES) * pose.bow();
         // The model's own animation copied the head to the hat already.
         model.hat.copyFrom(head);
+        ThirdPersonArms.settle(model, holdRight, pose.hold());
+        ThirdPersonArms.settle(model, !holdRight, pose.strapHand());
         ModelPart holdArm = holdRight ? model.rightArm : model.leftArm;
         float[] to = fromShoulder(holdArm, head, GogglesPutOn.holdInHead(pose, holdRight));
         blend(holdArm, GogglesRig.armAngles(to[0], to[1], to[2]), pose.hold());
@@ -115,112 +112,87 @@ public final class GogglesArms {
 
     /* First person. */
 
-    /** Draws the arm handling the goggles in the hand of {@code event}, if it is that hand. */
+    /** Where the {@code right} or left arm goes in first person to handle the goggles, or {@code null}. */
+    @Nullable
+    public static FirstPersonArms.Pose viewPose(LocalPlayer player, boolean right) {
+        GogglesPutOn.Pose putOn = GogglesPoses.putOn(player.getUUID());
+        if (putOn == null) {
+            return viewPoseLowering(player, right);
+        }
+        float aspect = FirstPersonArms.aspect();
+        if (right == GogglesPoses.putsOnWithRight(player.getUUID())) {
+            float[] offset = GogglesPutOn.viewOffset(putOn.carry());
+            float[] grip = GogglesPutOn.holdInHead(putOn, right);
+            float[] onScreen = GogglesRig.screenOf(new float[]{grip[0], grip[1] - offset[0], grip[2] + offset[1]}, aspect);
+            return onScreen(right, GogglesPutOn.holdOnScreen(putOn.carry(), onScreen, right), putOn.hold());
+        }
+        return onScreen(right, GogglesPutOn.strapOnScreen(putOn.open(), right), putOn.strapHand());
+    }
+
+    /** The same for the hand that lowers or raises the worn goggles, which may leave the transmitter for them. */
+    @Nullable
+    public static FirstPersonArms.Pose viewPoseLowering(LocalPlayer player, boolean right) {
+        GogglesMotion.Frame frame = GogglesPoses.ownMovingFrame();
+        if (frame == null || right != (GogglesPoses.reachingArm(player) == HumanoidArm.RIGHT)) {
+            return null;
+        }
+        return onScreen(right, new float[]{GogglesRig.palmScreenX(right), GogglesRig.palmScreenY(frame.curtain())},
+                frame.reach());
+    }
+
+    private static FirstPersonArms.Pose onScreen(boolean right, float[] palm, float reach) {
+        float[] angles = GogglesRig.reachInFirstPerson(right, palm[0], palm[1], FirstPersonArms.aspect());
+        return new FirstPersonArms.Pose(GogglesRig.firstPersonShoulder(right), angles[0], angles[1], reach);
+    }
+
+    /** Draws the arms handling the goggles in the hand of {@code event}, if it is theirs. */
     static void renderFirstPerson(RenderHandEvent event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        LocalPlayer player = minecraft.player;
-        GogglesPutOn.Pose putOn = player == null ? null : GogglesPoses.putOn(player.getUUID());
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        GogglesPutOn.Pose putOn = GogglesPoses.putOn(player.getUUID());
         if (putOn != null) {
             renderPutOn(event, player, putOn);
             return;
         }
-        if (player == null || event.getHand() != InteractionHand.OFF_HAND) {
-            return;
-        }
-        GogglesMotion.Frame frame = GogglesPoses.ownMovingFrame();
-        if (frame == null || frame.reach() <= MIN_REACH) {
-            return;
-        }
-        event.setCanceled(true);
-        if (player.isInvisible()) {
+        if (event.getHand() != InteractionHand.OFF_HAND) {
             return;
         }
         boolean right = GogglesPoses.reachingArm(player) == HumanoidArm.RIGHT;
-        float[] angles = GogglesRig.reachInFirstPerson(right, GogglesRig.palmScreenX(right),
-                GogglesRig.palmScreenY(frame.curtain()), aspect(minecraft));
-        drawArm(event, player, right, angles, frame.reach());
+        FirstPersonArms.Pose pose = FirstPersonArms.pose(right);
+        if (pose == null) {
+            return;
+        }
+        event.setCanceled(true);
+        if (!player.isInvisible()) {
+            FirstPersonArms.draw(event, player, right, pose);
+        }
     }
 
     /** Both hands putting the goggles on, and the goggles as they pass in front of the eyes. */
-    private static void renderPutOn(RenderHandEvent event, LocalPlayer player, GogglesPutOn.Pose pose) {
-        boolean holdRight = GogglesPoses.putsOnWithRight(player.getUUID());
+    private static void renderPutOn(RenderHandEvent event, LocalPlayer player, GogglesPutOn.Pose putOn) {
         boolean rightHand = (event.getHand() == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT);
-        if ((rightHand == holdRight ? pose.hold() : pose.strapHand()) > MIN_REACH) {
+        if (FirstPersonArms.pose(rightHand) != null) {
             event.setCanceled(true);
         }
         if (event.getHand() != InteractionHand.MAIN_HAND || player.isInvisible()) {
             return;
         }
-        float aspect = aspect(Minecraft.getInstance());
-        float[] offset = GogglesPutOn.viewOffset(pose.carry());
         ItemStack worn = FpvGoggles.worn(player);
-        if (pose.carry() > 0F && !worn.isEmpty()) {
+        if (putOn.carry() > 0F && !worn.isEmpty()) {
             PoseStack poseStack = event.getPoseStack();
             poseStack.pushPose();
-            rootToCamera(poseStack);
-            FpvGogglesLayer.drawOnHead(poseStack, event.getMultiBufferSource(), event.getPackedLight(), worn, 0F, pose, 1F,
-                    offset);
+            FirstPersonArms.rootToCamera(poseStack);
+            FpvGogglesLayer.drawOnHead(poseStack, event.getMultiBufferSource(), event.getPackedLight(), worn, 0F, putOn,
+                    1F, GogglesPutOn.viewOffset(putOn.carry()));
             poseStack.popPose();
         }
-        float[] grip = GogglesPutOn.holdInHead(pose, holdRight);
-        float[] onScreen = GogglesRig.screenOf(new float[]{grip[0], grip[1] - offset[0], grip[2] + offset[1]}, aspect);
-        float[] hold = GogglesPutOn.holdOnScreen(pose.carry(), onScreen, holdRight);
-        drawArm(event, player, holdRight, GogglesRig.reachInFirstPerson(holdRight, hold[0], hold[1], aspect), pose.hold());
-        float[] strap = GogglesPutOn.strapOnScreen(pose.open(), !holdRight);
-        drawArm(event, player, !holdRight, GogglesRig.reachInFirstPerson(!holdRight, strap[0], strap[1], aspect),
-                pose.strapHand());
-    }
-
-    private static float aspect(Minecraft minecraft) {
-        return (float) minecraft.getWindow().getWidth() / Math.max(1, minecraft.getWindow().getHeight());
-    }
-
-    /** Root space to camera space, fixed to the camera like vanilla hands (GogglesRig.rootToView). */
-    private static void rootToCamera(PoseStack poseStack) {
-        poseStack.scale(0.9375F, 0.9375F, 0.9375F);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(180F));
-        poseStack.translate(0F, -GogglesRig.EYE_Y / 16F, 0F);
-    }
-
-    /** One of the player's arms from the first-person shoulder, turned to {@code angles} as far as {@code reach}. */
-    private static void drawArm(RenderHandEvent event, LocalPlayer player, boolean right, float[] angles, float reach) {
-        if (reach <= MIN_REACH || !(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)
-                instanceof PlayerRenderer playerRenderer)) {
-            return;
-        }
-        float[] shoulder = GogglesRig.firstPersonShoulder(right);
-
-        PlayerModel<AbstractClientPlayer> model = playerRenderer.getModel();
-        ModelPart arm = right ? model.rightArm : model.leftArm;
-        ModelPart sleeve = right ? model.rightSleeve : model.leftSleeve;
-        PartPose armPose = arm.storePose();
-        PartPose sleevePose = sleeve.storePose();
-        boolean armVisible = arm.visible;
-        boolean sleeveVisible = sleeve.visible;
-        try {
-            // Hanging at the shoulder, then raised by the reach: the arm comes in from below the side edge.
-            arm.setPos(shoulder[0], shoulder[1], shoulder[2]);
-            arm.setRotation(0F, 0F, 0F);
-            blend(arm, angles, reach);
-            arm.visible = true;
-            sleeve.copyFrom(arm);
-            sleeve.visible = player.isModelPartShown(right ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE);
-
-            PoseStack poseStack = event.getPoseStack();
-            poseStack.pushPose();
-            rootToCamera(poseStack);
-            ResourceLocation skin = player.getSkin().texture();
-            MultiBufferSource buffers = event.getMultiBufferSource();
-            int light = event.getPackedLight();
-            arm.render(poseStack, buffers.getBuffer(RenderType.entitySolid(skin)), light, OverlayTexture.NO_OVERLAY);
-            sleeve.render(poseStack, buffers.getBuffer(RenderType.entityTranslucent(skin)), light,
-                    OverlayTexture.NO_OVERLAY);
-            poseStack.popPose();
-        } finally {
-            arm.loadPose(armPose);
-            sleeve.loadPose(sleevePose);
-            arm.visible = armVisible;
-            sleeve.visible = sleeveVisible;
+        for (boolean right : new boolean[]{false, true}) {
+            FirstPersonArms.Pose pose = FirstPersonArms.pose(right);
+            if (pose != null) {
+                FirstPersonArms.draw(event, player, right, pose);
+            }
         }
     }
 }

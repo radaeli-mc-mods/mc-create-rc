@@ -1,0 +1,76 @@
+# Validação da compatibilidade com Punchy!, Punchy! Moves e Fluid & Foolish
+
+**Estado:** implementado — conferido num cliente automatizado com capturas de tela; aguardando validação em jogo.
+**Data:** 2026-12-30
+**Pedido:** compatibilidade com os mods da linha Punchy, em primeira e terceira pessoa, e com o resource pack Fluid & Foolish: nossas animações têm de funcionar com eles, e os itens e equipamentos têm de ficar na posição certa enquanto o jogador os segura.
+
+## Ambiente
+
+- Linux, Java 21, renderização por software (Mesa), janela de 960x600
+- Minecraft 1.21.1, NeoForge 21.1.265, Create 6.0.10, Create Aeronautics 1.3.2, Sable 2.0.5, R-UI 0.14.0
+- Punchy! 3.2c (primeira pessoa), Punchy! Moves 1.1 (terceira pessoa), Fluid & Foolish 1.0.2 (pack do Moves)
+- Para rodar com eles: `.\gradlew.bat runClient -Pintegrations=punchy`. O Fluid & Foolish é um resource pack: baixar no Modrinth e pôr em `runs/client/resourcepacks`
+
+## O que acontecia antes
+
+- **Primeira pessoa:** o Punchy! desenha as mãos por conta própria e não olha o `RenderHandEvent`. Aparecia um terceiro braço enquanto o transmissor ou os óculos se moviam, o item da mão ficava duplicado e os transmissores eram segurados de lado, com a face virada para a esquerda.
+- **Terceira pessoa:** a nossa pose já valia por último, mas os clipes do pack movem também os ombros, e o braço era apontado a partir de um ombro fora do corpo.
+
+## O que mudou
+
+**Primeira pessoa (`integration/punchy/PunchyHands`).** Os braços continuam sendo do Punchy!, com pele, manga e armadura; nós dizemos onde eles vão pela API pública dele (`externalArmPose`), e o braço sai da pose dele e volta para ela. Nós desenhamos o transmissor e a alça.
+
+| Chamada da API | Para quê |
+|---|---|
+| `externalArmPose` | leva cada braço à pose da animação; na hora de vestir, a palma acompanha o transmissor até o peito |
+| `claimArm` | nenhum clipe do Punchy! começa num braço ocupado |
+| `hideLayers` (`LAYER_ITEM`) | guarda o item da mão ocupada, como na terceira pessoa |
+| `offArmVisibility` | mostra a mão secundária vazia enquanto ela trabalha; ela entra pela borda da tela |
+| `hideHands` | nenhuma mão por cima da visão FPV |
+
+Se o jogador desligar o nosso suporte nas opções do Punchy!, ele deixa de perguntar e nós voltamos a desenhar os nossos braços (`FirstPersonArms`). Sem o Punchy!, nada muda.
+
+**Itens na mão, primeira pessoa (dados).** `assets/punchy/compat/create_rc.json` traz a pose dos três transmissores, do RCU e da câmera FPV, nas duas mãos, e `assets/create_rc/punchy_rules/held.json` pede o display de primeira pessoa deles. Os transmissores ficam com a face para o jogador e a mão na alça lateral, no mesmo lugar onde a animação de vestir começa. As poses são calculadas por `node blockbench/punchy-held-poses.mjs`; mudar o display de um transmissor ou `TransmitterRig.viewInPunchyHand` exige rodar o script de novo (`PunchyHeldPosesTest` acusa a diferença). Óculos, módulo GPS e antenas são sprites e já ficavam certos.
+
+**Terceira pessoa (`client/ThirdPersonArms`).** Com o Punchy! Moves instalado, o ombro do braço ocupado volta para o corpo junto com o alcance da animação, e a animação de vestir começa onde o braço de fato segura o item: o pack segura com o braço reto, não com os 18° do jogo.
+
+## O que foi conferido
+
+Capturas de tela do cliente automatizado, com o Punchy!, o Moves e o Fluid & Foolish ligados:
+
+| Cenário | 1ª pessoa | 3ª pessoa |
+|---|---|---|
+| T1, T2, T3, óculos, RCU e câmera na mão principal | certo | certo |
+| Os mesmos na mão secundária | certo | certo |
+| Vestir o transmissor (T2), quadro inicial incluído | certo | certo |
+| Levantar, usar e baixar T1, T2 e T3 | certo | certo |
+| Óculos sozinhos, com espada e tocha nas mãos | certo | certo |
+| Óculos com o transmissor em uso | certo | certo |
+| Virando a câmera com o transmissor em uso (o corpo fica parado, porque o transmissor toma as teclas) | certo | – |
+| Andando e agachado, com o transmissor pendurado | – | certo |
+| Montado num carrinho | certo | certo |
+| Mão principal esquerda | certo | não conferido |
+| Visão FPV aberta: nenhuma mão na tela, e tudo volta ao sair | certo | certo |
+| Sem o Punchy!: vestir, usar, óculos, canhoto, montado | igual a antes | igual a antes |
+
+Testes: `PunchyHeldPosesTest`, os novos casos de `TransmitterRigTest` e `GogglesRigTest`, e `OptionalIsolationTest` com o pacote do Punchy!. GameTests com `tweaked,curios,ftbchunks`: 116 obrigatórios, todos passando.
+
+## A validar em jogo
+
+- [ ] O movimento em tempo real, sobretudo a mão levando o transmissor ao peito.
+- [ ] Com shaders (Iris): a mão do Punchy! com o transmissor.
+- [ ] As mãos na primeira pessoa enquanto o jogador anda ou corre e baixa os óculos.
+- [ ] Atacar ou minerar logo antes de levantar o transmissor: um clipe do Punchy! que já tinha começado continua por baixo da nossa pose.
+- [ ] Multijogador: outro jogador com Punchy! Moves vendo as nossas animações.
+- [ ] A posição do RCU e da câmera na mão, que é uma escolha estética: `blockView` em `blockbench/punchy-held-poses.mjs`.
+
+## Limitações conhecidas
+
+- **Só no cliente.** O Punchy! 3.2c não carrega num servidor dedicado, então `-Pintegrations=all` não o inclui e ele não entra nos GameTests. O nosso mod não precisa dele no servidor.
+- **Versão mínima:** Punchy! 3.2. As versões anteriores não têm as chamadas de braço, e o NeoForge as recusa ao carregar.
+- **Transmissor inclinado em terceira pessoa.** Com o Fluid & Foolish o braço que segura fica reto, então o transmissor pendurado na mão acompanha essa inclinação de 18°, como qualquer outro item. O Moves não tem ajuste de posição por item, só clipes.
+- **Outros packs.** Os ajustes de primeira pessoa partem do braço em repouso do Punchy!; um pack que mude muito essa pose desloca o transmissor no primeiro instante da animação.
+
+## Licenças
+
+O Punchy!, o Punchy! Moves e o Fluid & Foolish são "All Rights Reserved", e a licença do Moves proíbe expressamente a análise do código. Nada deles é copiado nem distribuído: usamos a wiki oficial, a API pública `punchy.api.PunchyApi` (compilada contra o jar, como a documentação pede) e o comportamento observado em jogo. Os números medidos no script vêm de `armMatrix` e `itemMatrix`, que são dessa API.

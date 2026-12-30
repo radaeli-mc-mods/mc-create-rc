@@ -94,21 +94,29 @@ public final class TransmitterRig {
     /** How many degrees the far side of the case dips for each pixel it is knocked down. */
     private static final float JOLT_PITCH = 1.6F;
 
-    /** Where the transmitter is and how it is turned: anchor (the eye) and angles in degrees. */
-    public record Placement(float x, float y, float z, float pitch, float yaw, float roll) {
+    /**
+     * Where the transmitter is and how it is turned: anchor (the eye) and angles in degrees. {@code lean} turns it about
+     * the x axis after the others, as the arm that holds it swings back and forth.
+     */
+    public record Placement(float x, float y, float z, float pitch, float yaw, float roll, float lean) {
+        public Placement(float x, float y, float z, float pitch, float yaw, float roll) {
+            this(x, y, z, pitch, yaw, roll, 0F);
+        }
+
         public Placement lerp(Placement to, float amount) {
             return new Placement(TransmitterRig.lerp(x, to.x, amount), TransmitterRig.lerp(y, to.y, amount),
                     TransmitterRig.lerp(z, to.z, amount), TransmitterRig.lerp(pitch, to.pitch, amount),
-                    TransmitterRig.lerp(yaw, to.yaw, amount), TransmitterRig.lerp(roll, to.roll, amount));
+                    TransmitterRig.lerp(yaw, to.yaw, amount), TransmitterRig.lerp(roll, to.roll, amount),
+                    TransmitterRig.lerp(lean, to.lean, amount));
         }
 
         public Placement pitched(float degrees) {
-            return new Placement(x, y, z, pitch + degrees, yaw, roll);
+            return new Placement(x, y, z, pitch + degrees, yaw, roll, lean);
         }
 
         /** Knocked down by {@code jolt} model pixels, the far side a little more. */
         public Placement jolted(float jolt, float scale) {
-            return jolt == 0F ? this : new Placement(x, y - jolt * scale, z, pitch - jolt * JOLT_PITCH, yaw, roll);
+            return jolt == 0F ? this : new Placement(x, y - jolt * scale, z, pitch - jolt * JOLT_PITCH, yaw, roll, lean);
         }
 
         public float[] anchor() {
@@ -136,9 +144,22 @@ public final class TransmitterRig {
         TransmitterShape.InHand own = shape.inHand();
         if (own != null) {
             return at(new float[]{side * own.viewAt()[0], own.viewAt()[1], own.viewAt()[2]}, shape.handGrip(rightHand),
-                    own.viewPitch(), side * own.viewYaw(), side * own.viewRoll(), VIEW_SCALE);
+                    own.viewPitch(), side * own.viewYaw(), side * own.viewRoll(), 0F, VIEW_SCALE);
         }
         return new Placement(side * 0.4F, -0.38F, -0.8F, 40F, -side * 18F, 0F);
+    }
+
+    /** Where Punchy!'s right hand holds the transmitter, in camera space (x mirrored for the left). */
+    private static final float[] PUNCHY_HAND = {0.59F, -0.57F, -0.98F};
+
+    /**
+     * First person with Punchy!, whose hand is in view and holds the item: turned as {@link #viewInHand}, its grip in
+     * the hand. blockbench/punchy-held-poses.mjs solves Punchy!'s pose for the item from this placement.
+     */
+    public static Placement viewInPunchyHand(TransmitterShape shape, boolean rightHand) {
+        Placement turned = viewInHand(shape, rightHand);
+        return at(side(PUNCHY_HAND, rightHand), shape.handGrip(rightHand), turned.pitch(), turned.yaw(), turned.roll(),
+                0F, VIEW_SCALE);
     }
 
     /**
@@ -147,16 +168,23 @@ public final class TransmitterRig {
      * space). blockbench/transmitter-held-display.mjs solves those transforms from this placement.
      */
     public static Placement inHand(TransmitterShape shape, float[] hand, boolean rightHand) {
+        return inHand(shape, hand, rightHand, HOLDING_ARM_X_ROT);
+    }
+
+    /** {@link #inHand} for an arm that holds the item at another turn, {@code armXRot}: the item leans with it. */
+    public static Placement inHand(TransmitterShape shape, float[] hand, boolean rightHand, float armXRot) {
         float side = rightHand ? 1F : -1F;
+        float lean = (float) Math.toDegrees(HOLDING_ARM_X_ROT - armXRot);
         TransmitterShape.InHand own = shape.inHand();
-        return own == null ? at(hand, shape.handGrip(rightHand), 0F, 0F, side * 90F, SCALE)
-                : at(hand, shape.handGrip(rightHand), own.pitch(), side * own.yaw(), side * own.roll(), SCALE);
+        return own == null ? at(hand, shape.handGrip(rightHand), 0F, 0F, side * 90F, lean, SCALE)
+                : at(hand, shape.handGrip(rightHand), own.pitch(), side * own.yaw(), side * own.roll(), lean, SCALE);
     }
 
     /** The placement turned by these angles that puts the model's {@code point} at {@code where}. */
-    private static Placement at(float[] where, float[] point, float pitch, float yaw, float roll, float scale) {
-        float[] p = modelToSpace(new Placement(0F, 0F, 0F, pitch, yaw, roll), point, scale);
-        return new Placement(where[0] - p[0], where[1] - p[1], where[2] - p[2], pitch, yaw, roll);
+    private static Placement at(float[] where, float[] point, float pitch, float yaw, float roll, float lean,
+                                float scale) {
+        float[] p = modelToSpace(new Placement(0F, 0F, 0F, pitch, yaw, roll, lean), point, scale);
+        return new Placement(where[0] - p[0], where[1] - p[1], where[2] - p[2], pitch, yaw, roll, lean);
     }
 
     /** The arm's turn while it holds an item (vanilla's ITEM arm pose), as the model part's xRot in radians. */
@@ -166,7 +194,12 @@ public final class TransmitterRig {
 
     /** Where a held item's origin is, in root space, for the arm whose shoulder is at {@code shoulder}. */
     public static float[] heldHand(float[] shoulder, boolean rightHand) {
-        float[] d = GogglesRig.rotateZYX(0F, 0F, HOLDING_ARM_X_ROT,
+        return heldHand(shoulder, rightHand, 0F, 0F, HOLDING_ARM_X_ROT);
+    }
+
+    /** {@link #heldHand} for an arm turned {zRot, yRot, xRot}. */
+    public static float[] heldHand(float[] shoulder, boolean rightHand, float zRot, float yRot, float xRot) {
+        float[] d = GogglesRig.rotateZYX(zRot, yRot, xRot,
                 new float[]{rightHand ? HELD_ORIGIN[0] : -HELD_ORIGIN[0], HELD_ORIGIN[1], HELD_ORIGIN[2]});
         return new float[]{shoulder[0] + d[0], shoulder[1] + d[1], shoulder[2] + d[2]};
     }
@@ -190,6 +223,7 @@ public final class TransmitterRig {
         v = rotateX(v, (float) Math.toRadians(placement.pitch()));
         v = rotateY(v, (float) Math.toRadians(placement.yaw()));
         v = rotateZ(v, (float) Math.toRadians(placement.roll()));
+        v = rotateX(v, (float) Math.toRadians(placement.lean()));
         return new float[]{placement.x() + v[0], placement.y() + v[1], placement.z() + v[2]};
     }
 
@@ -255,6 +289,12 @@ public final class TransmitterRig {
         v = rotateY(v, -bodyRotation[1]);
         v = rotateX(v, -bodyRotation[2]);
         return new float[]{-v[0], -v[1], v[2]};
+    }
+
+    /** Where the {@code right} or left shoulder is on a body with this rotation {zRot, yRot, xRot} and pivot, root space. */
+    public static float[] shoulderOnBody(boolean right, float[] bodyRotation, float[] bodyPivot) {
+        return rigToRoot(new float[]{right ? GogglesRig.SHOULDER_X : -GogglesRig.SHOULDER_X, -GogglesRig.SHOULDER_Y, 0F},
+                bodyRotation, bodyPivot);
     }
 
     /** Where the hand ends for an arm at {@code shoulder} turned {zRot, yRot, xRot}, in root space. */
