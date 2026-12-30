@@ -191,10 +191,12 @@ public final class TransmitterShape {
      * How the hand carries the item before it is put on: where it takes it, and the item's turn in the hand, in third
      * person and in first person ({@link TransmitterRig.Placement} angles, for the right hand; mirrored for the left).
      *
+     * @param palm   third person: how far behind a held item's origin, which vanilla puts at the front of the hand, the
+     *               grip is, in pixels; 2 is the middle of the hand
      * @param viewAt where the grip is on the screen, in camera space
      */
-    public record InHand(float[] grip, float pitch, float yaw, float roll, float[] viewAt, float viewPitch, float viewYaw,
-                         float viewRoll) {
+    public record InHand(float[] grip, float pitch, float yaw, float roll, float palm, float[] viewAt, float viewPitch,
+                         float viewYaw, float viewRoll) {
     }
 
     private final List<Stick> sticks;
@@ -299,7 +301,8 @@ public final class TransmitterShape {
                     new float[]{18.5F, 11.5F, 12F}))
             .holds(new float[]{4F, 2F, 9F}, new float[]{13.5F, 2F, 13.5F})
             .sides(new float[]{-1F, 3.5F, 8F}, new float[]{17F, 3.5F, 8F})
-            .inHand(new InHand(new float[]{8F, 3.5F, -0.5F}, 90F, 90F, 0F, new float[]{0.48F, -0.21F, -0.83F}, 95F, -58F, 0F))
+            .inHand(new InHand(new float[]{8F, 3.5F, -0.5F}, 90F, 90F, 0F, 2F,
+                    new float[]{0.48F, -0.21F, -0.83F}, 95F, -58F, 0F))
             .placed(new TransmitterRig.Placement(0F, -6.9F, -7.2F, -8F, 0F, 0F),
                     new TransmitterRig.Placement(0F, -5.6F, -7.2F, 20F, 0F, 0F),
                     new TransmitterRig.Placement(0F, -0.48F, -1F, 22F, 0F, 0F))
@@ -453,6 +456,11 @@ public final class TransmitterShape {
     /** Where the hand holds the item before it is put on. */
     public float[] handGrip(boolean right) {
         return inHand == null ? sideGrip(right) : right ? inHand.grip().clone() : mirror(inHand.grip());
+    }
+
+    /** Third person: how far behind a held item's origin the hand holds it, in pixels ({@link InHand#palm}). */
+    public float palm() {
+        return inHand == null ? 0F : inHand.palm();
     }
 
     /**

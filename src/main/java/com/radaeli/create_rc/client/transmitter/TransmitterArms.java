@@ -147,11 +147,11 @@ public final class TransmitterArms {
             float[] shoulder = {arm.x, arm.y, arm.z};
             if (ThirdPersonArms.animatedElsewhere()) {
                 // Punchy! Moves holds items with the arm at a turn of its own.
-                float[] hand = TransmitterRig.heldHand(shoulder, equipRight, arm.zRot, arm.yRot, arm.xRot);
+                float[] hand = TransmitterRig.heldHand(shape, shoulder, equipRight, arm.zRot, arm.yRot, arm.xRot);
                 inHand = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight,
                         TransmitterRig.heldLean(arm.xRot));
             } else {
-                float[] hand = TransmitterRig.heldHand(shoulder, equipRight);
+                float[] hand = TransmitterRig.heldHand(shape, shoulder, equipRight);
                 inHand = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, bodyRotation, bodyPivot), equipRight);
             }
         }

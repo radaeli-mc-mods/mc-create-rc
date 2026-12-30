@@ -1,8 +1,16 @@
 package com.radaeli.create_rc.transmitter;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.radaeli.create_rc.fpv.goggles.GogglesRig;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -281,6 +289,42 @@ final class TransmitterRigTest {
         assertTrue(hit.pitch() < held.pitch(), "the far side dips more");
         assertEquals(TransmitterShape.ADVANCED.raised(), TransmitterShape.ADVANCED.raised(0F), "in use it is held where it was");
         assertEquals(TransmitterShape.BASIC.raised(), TransmitterShape.BASIC.raised(1F), "the others have one place");
+    }
+
+    /** The display vanilla draws a held item with puts it where the animations start, the T3 case's handle in the palm. */
+    @Test
+    void theHeldDisplayIsWhereTheRigSaysTheItemIs() throws IOException {
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            TransmitterShape shape = tier.shape();
+            JsonObject display = JsonParser.parseString(Files.readString(Path.of(
+                    "src/main/resources/assets/create_rc/models/item", tier.modelId(), "full.json"))).getAsJsonObject()
+                    .getAsJsonObject("display").getAsJsonObject("thirdperson_righthand");
+            float[] moved = floats(display.getAsJsonArray("translation"));
+            float[] turned = floats(display.getAsJsonArray("rotation"));
+            // The right arm, in vanilla's ITEM pose, then what ItemInHandLayer and the display do, in pixels.
+            Matrix4f arm = new Matrix4f().translation(-5F, 2F, 0F).rotateX(TransmitterRig.HOLDING_ARM_X_ROT);
+            Matrix4f item = new Matrix4f(arm).rotateX((float) Math.toRadians(-90)).rotateY((float) Math.PI)
+                    .translate(1F, 2F, -10F).translate(moved[0], moved[1], moved[2])
+                    .rotateXYZ((float) Math.toRadians(turned[0]), (float) Math.toRadians(turned[1]),
+                            (float) Math.toRadians(turned[2]))
+                    .scale(floats(display.getAsJsonArray("scale"))[0]).translate(-8F, -8F, -8F);
+            float[] hand = TransmitterRig.heldHand(shape, new float[]{-5F, 2F, 0F}, true);
+            TransmitterRig.Placement held = TransmitterRig.inHand(shape, TransmitterRig.rootToRig(hand, UPRIGHT, NECK), true);
+            for (float[] point : new float[][]{{0F, 0F, 0F}, {16F, 6F, 12F}, shape.handGrip(true)}) {
+                Vector3f drawn = item.transformPosition(new Vector3f(point));
+                float[] rig = TransmitterRig.rigToRoot(TransmitterRig.modelToSpace(held, point, TransmitterRig.SCALE), UPRIGHT, NECK);
+                assertArrayEquals(rig, new float[]{drawn.x, drawn.y, drawn.z}, 0.01F, tier.modelId());
+            }
+            if (shape.inHand() != null) {
+                Vector3f grip = arm.invert(new Matrix4f()).transformPosition(item.transformPosition(new Vector3f(shape.handGrip(true))));
+                assertEquals(-1F, grip.x, 0.01F, "in the middle of the arm, which spans x -3..1");
+                assertEquals(0F, grip.z, 0.01F, "and z -2..2");
+            }
+        }
+    }
+
+    private static float[] floats(JsonArray array) {
+        return new float[]{array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat()};
     }
 
     /** Carried by its handle: the case hangs below the hand, upright, its lid away from the leg. */

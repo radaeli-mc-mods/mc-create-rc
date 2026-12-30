@@ -18,6 +18,7 @@ A remodelagem visual trocou os modelos dos transmissores, o T3 virou uma maleta 
 
 - **Maleta do T3, primeira pessoa:** presa pela alça na mão do Punchy!, ela pendia para fora da tela. O arquivo de compatibilidade agora ergue o braço que a segura (`armTransforms`, `PUNCHY_CASE_LIFT`).
 - **Transmissores, terceira pessoa:** com o braço reto do Fluid & Foolish, eles ficavam 18° tortos. Agora pendem a prumo e acompanham 35% do balanço do braço (`TransmitterRig.heldLean`, `ItemInHandLayerMixin`).
+- **Maleta do T3, terceira pessoa:** a mão pegava a ponta de trás da alça, porque o Minecraft prende o item na frente da mão. A alça agora fica no centro da palma (`TransmitterShape.InHand.palm`), com e sem o Punchy! Moves, e a animação de vestir parte dali. Para rever: `python blockbench/tools/compare_in_game.py transmitter_hand`.
 - **Vestir o transmissor:** a mão largava o item no primeiro quadro, porque o Punchy! já baixava o braço da mão vazia. O braço agora parte da pose de repouso, junto do item, e o clipe de "usar" do Punchy!, que inclinava o item antes, é cancelado (`onMoment`).
 - **Vestir os óculos:** os dois braços da animação nova são desenhados pelo Punchy! em primeira pessoa e saem do ombro certo em terceira.
 - **Braços que se inclinam** até a maleta e o mastro do T1 (`TransmitterRig.lean`) valem também com o Punchy!.

@@ -217,15 +217,20 @@ public final class TransmitterRig {
     /** Where vanilla puts a held item's origin, in the right arm's own space, in pixels (x mirrored for the left). */
     private static final float[] HELD_ORIGIN = {-1F, 10F, -2F};
 
-    /** Where a held item's origin is, in root space, for the arm whose shoulder is at {@code shoulder}. */
-    public static float[] heldHand(float[] shoulder, boolean rightHand) {
-        return heldHand(shoulder, rightHand, 0F, 0F, HOLDING_ARM_X_ROT);
+    /**
+     * Where the hand holds the item ({@link TransmitterShape#palm}), in root space, for the arm whose shoulder is at
+     * {@code shoulder}.
+     */
+    public static float[] heldHand(TransmitterShape shape, float[] shoulder, boolean rightHand) {
+        return heldHand(shape, shoulder, rightHand, 0F, 0F, HOLDING_ARM_X_ROT);
     }
 
     /** {@link #heldHand} for an arm turned {zRot, yRot, xRot}. */
-    public static float[] heldHand(float[] shoulder, boolean rightHand, float zRot, float yRot, float xRot) {
+    public static float[] heldHand(TransmitterShape shape, float[] shoulder, boolean rightHand, float zRot, float yRot,
+                                   float xRot) {
         float[] d = GogglesRig.rotateZYX(zRot, yRot, xRot,
-                new float[]{rightHand ? HELD_ORIGIN[0] : -HELD_ORIGIN[0], HELD_ORIGIN[1], HELD_ORIGIN[2]});
+                new float[]{rightHand ? HELD_ORIGIN[0] : -HELD_ORIGIN[0], HELD_ORIGIN[1],
+                        HELD_ORIGIN[2] + shape.palm()});
         return new float[]{shoulder[0] + d[0], shoulder[1] + d[1], shoulder[2] + d[2]};
     }
 
