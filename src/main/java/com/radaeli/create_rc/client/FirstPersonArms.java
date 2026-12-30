@@ -66,8 +66,8 @@ public final class FirstPersonArms {
      * @param shoulder the arm's pivot, in the goggles rig's root space
      * @param xRot     the arm's full turn at the task, reached at {@code reach} 1; at 0 it hangs, out of view
      * @param reach    how far the arm left its own pose for the task, 0 to 1
-     * @param carried  how far the item this hand is taking along went from where the hand held it at rest, in camera
-     *                 space, while the hand keeps hold of it; {@code null} otherwise
+     * @param carried  while the hand takes an item along that another mod's hand held, how far its grip is from where
+     *                 that hand holds items at rest, in camera space; {@code null} otherwise
      */
     public record Pose(float[] shoulder, float xRot, float yRot, float reach, @Nullable float[] carried) {
         public Pose(float[] shoulder, float xRot, float yRot, float reach) {
@@ -94,7 +94,7 @@ public final class FirstPersonArms {
             return null;
         }
         Pose pose = TransmitterArms.inView() ? TransmitterArms.viewPose(player, right) : GogglesArms.viewPose(player, right);
-        return pose == null || pose.reach() <= MIN_REACH ? null : pose;
+        return pose == null || pose.reach() <= MIN_REACH && pose.carried() == null ? null : pose;
     }
 
     /** The width of the window over its height. */
@@ -115,6 +115,11 @@ public final class FirstPersonArms {
     public static Matrix4f armToView(Pose pose, float amount, Matrix4f out) {
         return out.set(HAND_TO_VIEW)
                 .mul(ARM.set(GogglesRig.armToView(pose.shoulder(), pose.xRot() * amount, pose.yRot() * amount)));
+    }
+
+    /** From the space the hands are drawn in to the camera's. */
+    public static Matrix4f handToView(Matrix4f out) {
+        return out.set(HAND_TO_VIEW);
     }
 
     /** A direction of the space the hands are drawn in, in camera space. */
