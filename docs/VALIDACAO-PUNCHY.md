@@ -9,7 +9,8 @@
 - Linux, Java 21, renderização por software (Mesa), janela de 960x600
 - Minecraft 1.21.1, NeoForge 21.1.265, Create 6.0.10, Create Aeronautics 1.3.2, Sable 2.0.5, R-UI 0.15.0
 - Punchy! 3.2c (primeira pessoa), Punchy! Moves 1.1 (terceira pessoa), Fluid & Foolish 1.0.2 (pack do Moves)
-- Para rodar com eles: `.\gradlew.bat runClient -Pintegrations=punchy`. O Fluid & Foolish é um resource pack: baixar no Modrinth e pôr em `runs/client/resourcepacks`
+- Para rodar com eles: pôr os jars do Punchy! e do Punchy! Moves em `runs/client/mods` e o Fluid & Foolish em `runs/client/resourcepacks`, e rodar a task do VS Code como está. A compatibilidade vai em todo build e só liga quando o jogo encontra os mods; sem os jars, o cliente roda sem eles. Conferido nos dois casos, com Sodium e Iris na pasta
+- `-Pintegrations=punchy` faz o Gradle carregar os dois mods fixados em toda execução, sem usar a pasta (se os jars também estiverem nela, o cliente abre do mesmo jeito)
 
 ## Revisão com os modelos da 0.2.1
 
