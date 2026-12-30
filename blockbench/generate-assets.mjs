@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The GUI icons, the mod icon and the sounds. Blocks and items come from their .bbmodel (tools/export_block.py and
+// The GUI icons and the sounds. The mod icon comes from tools/logo.py; blocks and items come from their .bbmodel (tools/export_block.py and
 // export-transmitter.mjs) and from tools/icons.py.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,12 +63,6 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-function hexToRgba(hex) {
-  if (!hex) return [0, 0, 0, 0];
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255];
-}
-
 function setPixel(buf, width, x, y, rgba) {
   if (x < 0 || y < 0 || x >= width) return;
   const idx = (y * width + x) * 4;
@@ -85,31 +79,7 @@ function writeFileEnsure(filePath, content) {
 }
 
 // ============================================================================
-// 2. PALETTE & PIXEL MAP OF THE MOD ICON'S GOGGLES
-// ============================================================================
-const GOGGLES_PALETTE = {
-  '.': null,
-  k: '#2B2B2B', d: '#353535', m: '#3B3B3C', g: '#464647', G: '#525255',
-  i: '#353438', I: '#3F3E42', f: '#494848', F: '#595858', s: '#676161', S: '#757171',
-  c: '#6B3422', r: '#904931', R: '#A75A40', o: '#C26B4C', O: '#C87456', p: '#D67B5B', P: '#E3826C',
-  n: '#9AA49D',
-  b: '#9E6947', B: '#CEA05A', y: '#F7CB6C', Y: '#FFEB8C',
-  w: '#301E0E', W: '#3A2411', u: '#4F3118', U: '#5A3E1E',
-  l: '#13161D', L: '#171B23', v: '#20232A', V: '#282C37', z: '#333846',
-  e: '#5059AB', E: '#5371C6',
-  x: '#460000', X: '#580101', q: '#AE0000', Q: '#FD0000',
-  t: '#6BE06B'
-};
-
-const GOGGLES_SPRITE_BOUND = [
-  '................', '.............y..', '.............P..', '...kkkkkkk...r..',
-  '..kdggmmdgk..g..', '..kdm...mdk.cPc.', '..iii...iii.cOc.', '.iSSsfnfSSsicoc.',
-  '.iEeLfQfEzLicQc.', '.ieLvfiivLvicqc.', '.iLVvf.fLVvicoc.', '.isFFi.iFFficrc.',
-  '..iii...iii.ccc.', '................', '................', '................'
-];
-
-// ============================================================================
-// 3. 64x16 GUI ICON ATLAS & 512x512 MOD ICON
+// 2. 64x16 GUI ICON ATLAS
 // ============================================================================
 function generateGuiIconsPng() {
   const icons = [
@@ -137,98 +107,8 @@ function generateGuiIconsPng() {
   return encodePng(W, H, rgba);
 }
 
-function generateModIconPng() {
-  const S = 512;
-  const rgba = Buffer.alloc(S * S * 4);
-  const slateBg = hexToRgba('#1D2228');
-  const slateSurface = hexToRgba('#2A3038');
-  const copperDark = hexToRgba('#904931');
-  const copperMid = hexToRgba('#C87456');
-  const copperHi = hexToRgba('#E3826C');
-  const mint = hexToRgba('#6BE06B');
-
-  function fillCircle(cx, cy, rad, col) {
-    const r2 = rad * rad;
-    const x0 = Math.max(0, Math.floor(cx - rad)), x1 = Math.min(S - 1, Math.ceil(cx + rad));
-    const y0 = Math.max(0, Math.floor(cy - rad)), y1 = Math.min(S - 1, Math.ceil(cy + rad));
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) setPixel(rgba, S, x, y, col);
-      }
-    }
-  }
-
-  function fillRoundedRect(x0, y0, w, h, rad, col) {
-    for (let y = y0; y < y0 + h; y++) {
-      for (let x = x0; x < x0 + w; x++) {
-        const dx = Math.max(0, x0 + rad - x, x - (x0 + w - 1 - rad));
-        const dy = Math.max(0, y0 + rad - y, y - (y0 + h - 1 - rad));
-        if (dx * dx + dy * dy <= rad * rad) setPixel(rgba, S, x, y, col);
-      }
-    }
-  }
-
-  // Outer badge with copper bevel frame
-  fillRoundedRect(16, 16, 480, 480, 64, copperDark);
-  fillRoundedRect(24, 24, 464, 464, 56, copperMid);
-  fillRoundedRect(38, 38, 436, 436, 46, slateBg);
-  fillRoundedRect(54, 54, 404, 404, 34, slateSurface);
-
-  // Subtle blueprint grid inside badge
-  const gridCol = [246, 237, 216, 22];
-  for (let i = 64; i < 448; i += 32) {
-    for (let j = 64; j < 448; j++) {
-      const idx1 = (i * S + j) * 4;
-      rgba[idx1] = Math.min(255, rgba[idx1] + 10);
-      rgba[idx1 + 1] = Math.min(255, rgba[idx1 + 1] + 10);
-      rgba[idx1 + 2] = Math.min(255, rgba[idx1 + 2] + 8);
-      const idx2 = (j * S + i) * 4;
-      rgba[idx2] = Math.min(255, rgba[idx2] + 10);
-      rgba[idx2 + 1] = Math.min(255, rgba[idx2 + 1] + 10);
-      rgba[idx2 + 2] = Math.min(255, rgba[idx2 + 2] + 8);
-    }
-  }
-  void gridCol;
-
-  // Corner rivets
-  [[72, 72], [440, 72], [72, 440], [440, 440]].forEach(([rx, ry]) => {
-    fillCircle(rx, ry, 11, copperDark);
-    fillCircle(rx - 2, ry - 2, 7, copperHi);
-  });
-
-  // RF wave arcs radiating from top-right of the goggles antenna
-  const arcCx = 342, arcCy = 152;
-  for (let y = 58; y < 220; y++) {
-    for (let x = 300; x < 446; x++) {
-      const dx = x - arcCx, dy = y - arcCy;
-      if (dx < -10 || dy > 10) continue;
-      const d = Math.hypot(dx, dy);
-      if (d >= 36 && d <= 48) setPixel(rgba, S, x, y, copperHi);
-      else if (d >= 64 && d <= 76) setPixel(rgba, S, x, y, mint);
-    }
-  }
-
-  // Pixel-crisp 20x scaled Goggles sprite centered in badge
-  const scale = 22;
-  const ox = Math.floor((S - 16 * scale) / 2) - 8;
-  const oy = Math.floor((S - 16 * scale) / 2) + 28;
-  for (let r = 0; r < 16; r++) {
-    for (let c = 0; c < 16; c++) {
-      const ch = GOGGLES_SPRITE_BOUND[r][c];
-      if (!GOGGLES_PALETTE[ch]) continue;
-      const col = hexToRgba(GOGGLES_PALETTE[ch]);
-      for (let py = 0; py < scale; py++) {
-        for (let px = 0; px < scale; px++) {
-          setPixel(rgba, S, ox + c * scale + px, oy + r * scale + py, col);
-        }
-      }
-    }
-  }
-  return encodePng(S, S, rgba);
-}
-
 // ============================================================================
-// 4. WAV SYNTHESIZER + FFMPEG VORBIS .OGG ENCODER
+// 3. WAV SYNTHESIZER + FFMPEG VORBIS .OGG ENCODER
 // ============================================================================
 function writeMonoWav(filePath, durationSec, sampleFn) {
   const sr = 44100;
@@ -356,12 +236,11 @@ function generateSounds() {
 }
 
 // ============================================================================
-// 5. RUN PIPELINE
+// 4. RUN PIPELINE
 // ============================================================================
 function main() {
-  // 1) GUI icons (64x16) & Mod icon (512x512)
+  // 1) GUI icons (64x16)
   writeFileEnsure(path.join(ASSETS, 'textures/gui/rc_icons.png'), generateGuiIconsPng());
-  writeFileEnsure(path.join(ASSETS, 'icon.png'), generateModIconPng());
 
   // 2) Sounds (.ogg + sounds.json)
   generateSounds();
