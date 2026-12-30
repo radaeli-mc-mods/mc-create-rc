@@ -208,6 +208,20 @@ public final class RcuAccessService {
         return snap;
     }
 
+    /** Names {@code rcuId}, or takes its name away with an empty one, with the same checks as the access settings. */
+    public static RcuAccessPayloads.Snapshot rename(ServerPlayer player, UUID rcuId, String typed) {
+        MinecraftServer server = player.server;
+        Resolved target = resolveForEdit(server, player, rcuId);
+        if (target.error() != null) {
+            return target.error();
+        }
+        RcuRegistry.rename(server, target.unit(), typed);
+        RcuEntry updated = PermissionService.entry(server, rcuId).orElse(target.entry());
+        RcuAccessPayloads.Snapshot snap = snapshot(server, player, updated, target.unit(), "", "", false);
+        PacketDistributor.sendToPlayer(player, snap);
+        return snap;
+    }
+
     /**
      * Turns the redstone output of {@code rcuId} on or off, with the same reach and ownership checks as the access
      * settings, and updates the block's neighbours at once, so a pilot already flying sees the change.
@@ -256,6 +270,7 @@ public final class RcuAccessService {
                 .toList();
         return new RcuAccessPayloads.Snapshot(
                 entry.id(),
+                entry.name(),
                 AccessCommands.ownerName(server, entry.owner()),
                 entry.sublevelId() != null,
                 pilots,
@@ -301,7 +316,7 @@ public final class RcuAccessService {
         Optional<RcuEntry> found = PermissionService.entry(server, rcuId);
         if (found.isEmpty()) {
             RcuAccessPayloads.Snapshot err = new RcuAccessPayloads.Snapshot(
-                    rcuId, "-", false, 0, 0, 0, false,
+                    rcuId, "", "-", false, 0, 0, 0, false,
                     List.of(), upgradeCards(null), false, "message.create_rc.session.unknown_rcu", "", true);
             PacketDistributor.sendToPlayer(player, err);
             return new Resolved(null, null, err);

@@ -1,5 +1,7 @@
 package com.radaeli.create_rc.fpv.goggles;
 
+import com.radaeli.create_rc.equipment.HandEquip;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,6 +24,10 @@ public final class FpvGogglesItem extends Item implements Equipable {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        return swapWithEquipmentSlot(this, level, player, hand);
+        InteractionResultHolder<ItemStack> result = HandEquip.swap(this, EquipmentSlot.HEAD, level, player, hand);
+        if (result.getResult().consumesAction() && player instanceof ServerPlayer serverPlayer) {
+            GogglesPoseService.equippedFromHand(serverPlayer, hand);
+        }
+        return result;
     }
 }

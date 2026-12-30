@@ -12,29 +12,29 @@ public enum HudElement {
     RETICLE(Anchor.CENTER, 0, 0, false, false),
     /** Camera, signal state and {@code CTRL} while piloting. */
     CAMERA_STATUS(Anchor.TOP_LEFT, 6, 8, true, true),
-    /** Latency, link and antenna. */
+    /** Latency and link. */
     LINK(Anchor.TOP_RIGHT, 6, 8, true, true),
     /** The blinking weak-signal warning under the mode. */
     SIGNAL_WARNING(Anchor.TOP, 0, 34, true, true),
     /** {@code FPV}, and the field of view for a moment after it changed. */
     MODE(Anchor.TOP, 0, 10, true, true),
-    SPEED(Anchor.BOTTOM_LEFT, 0, 0, true, true),
-    ALTITUDE(Anchor.BOTTOM_RIGHT, 6, 29, true, true),
+    /* The bottom corners sit inside the frame as the top ones do: 6 pixels in and 8 from the edge. */
+    SPEED(Anchor.BOTTOM_LEFT, 6, 8, true, true),
+    ALTITUDE(Anchor.BOTTOM_RIGHT, 6, 8, true, true),
     /*
-     * The GPS upgrade's three elements, stacked above the altitude. The distance fits under the line of the camera keys
-     * (71 to 80 pixels up); the wide coordinates and the rose start above it, so they never cover its end on a
-     * small screen.
+     * The GPS upgrade's three elements, stacked above the altitude. The distance and the wide coordinates fit under the
+     * line of the camera keys (71 to 80 pixels up), so they never cover its end on a small screen.
      */
     /** The distance from the installation to the player. */
-    GPS_DISTANCE(Anchor.BOTTOM_RIGHT, 6, 46, true, true),
+    GPS_DISTANCE(Anchor.BOTTOM_RIGHT, 6, 25, true, true),
     /** The installation's coordinates. */
-    GPS_COORDINATES(Anchor.BOTTOM_RIGHT, 6, 84, true, true),
+    GPS_COORDINATES(Anchor.BOTTOM_RIGHT, 6, 42, true, true),
     /** The compass rose that turns with the camera, with the heading and the player on its rim. */
-    GPS_COMPASS(Anchor.BOTTOM_RIGHT, 6, 101, true, true),
+    GPS_COMPASS(Anchor.BOTTOM_RIGHT, 6, 59, true, true),
     /** The keys that switch camera, above the hotbar. */
     CAMERA_HINT(Anchor.BOTTOM, 0, 71, true, true),
     /** The controller in use, drawn above the speed. */
-    CONTROLLER(Anchor.BOTTOM_LEFT, 1, 12, true, true);
+    CONTROLLER(Anchor.BOTTOM_LEFT, 6, 24, true, true);
 
     private final Anchor anchor;
     private final int offsetX;

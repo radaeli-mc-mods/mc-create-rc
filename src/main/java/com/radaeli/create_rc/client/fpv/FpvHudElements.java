@@ -1,9 +1,12 @@
 package com.radaeli.create_rc.client.fpv;
 
 import com.mojang.math.Axis;
+import com.radaeli.create_rc.fpv.LinkReading;
 import com.radaeli.create_rc.fpv.gps.GpsFix;
 import com.radaeli.create_rc.fpv.gps.GpsReadout;
 import com.radaeli.create_rc.fpv.gps.GpsTrack;
+import com.radaeli.ruilib.ui.UiText;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import com.radaeli.create_rc.client.RcGuiIcons;
@@ -35,6 +38,8 @@ final class FpvHudElements {
     private static final int PILL_BG = 0x75161210;
     private static final int RETICLE_DOT = 0x66F4EDE2;
     private static final int ICON_GAP = 3;
+    /** The most of an installation's name that is shown, so it stays clear of the mode at the top of a small screen. */
+    private static final int NAME_WIDTH = 120;
     private static final int PILL_PAD_X = 4;
     private static final int PILL_PAD_Y = 2;
     private static final int RETICLE_HALF = 7;
@@ -46,12 +51,11 @@ final class FpvHudElements {
     private static final int ROSE_RADIUS = 30;
     private static final int ROSE_HALF = ROSE_RADIUS + 9;
     private static final int LABEL_RADIUS = 21;
-    private static final float LABEL_SCALE = 0.75F;
     /* The arrow at the centre, in half GUI pixels: its tip above the centre, its base and the notch in it below. */
-    private static final int HEADING_TIP = 14;
-    private static final int HEADING_BASE = 10;
-    private static final int HEADING_NOTCH = 4;
-    private static final double HEADING_HALF_WIDTH = 10;
+    private static final float HEADING_TIP = 6F;
+    private static final float HEADING_BASE = 5F;
+    private static final float HEADING_NOTCH = 2F;
+    private static final float HEADING_HALF_WIDTH = 4.5F;
     /** Between the ring and the player's icon. */
     private static final int PLAYER_MARK_GAP = 1;
     /** What the editor shows of the GPS to an installation without one: the player about 120 blocks away. */
@@ -61,6 +65,7 @@ final class FpvHudElements {
     /**
      * What the HUD shows in one frame.
      *
+     * @param unitName the name of the installation, or empty
      * @param shown    the state as written under the camera
      * @param live     whether the camera's image is on screen
      * @param altitude the lens's height, or {@code null} without an image
@@ -68,8 +73,8 @@ final class FpvHudElements {
      * @param gps      what the GPS shows, or {@code null} without the module
      * @param body     where the player's body stands, or {@code null} without a player
      */
-    record Readout(@Nullable FpvPayloads.CameraView camera, FpvSignal shown, boolean live, boolean piloting,
-                   int latencyMillis, int linkPercent, boolean noAntenna, boolean outOfRange, int antennaQuality,
+    record Readout(String unitName, @Nullable FpvPayloads.CameraView camera, FpvSignal shown, boolean live, boolean piloting,
+                   int latencyMillis, int linkPercent, boolean outOfRange, int antennaQuality,
                    int antennaBars, boolean antennaWarning, float speed, @Nullable Double altitude, boolean fovShown,
                    boolean fovOwn, int fov, long now, @Nullable GpsTrack.View gps, @Nullable Vec3 body) {
     }
@@ -113,7 +118,10 @@ final class FpvHudElements {
         });
     }
 
-    /** Camera icon + CAM, status square + state, then controller icon + CTRL while piloting. */
+    /**
+     * The installation's name when it has one, camera icon + CAM, status square + state, then controller icon + CTRL while
+     * piloting.
+     */
     private static HudContent cameraStatus(Font font, Readout readout, boolean preview) {
         FpvPayloads.CameraView camera = readout.camera();
         Component cameraLine = camera == null
@@ -129,49 +137,51 @@ final class FpvHudElements {
         if (piloting) {
             textW = Math.max(textW, prefix + font.width(ctrl));
         }
-        int textH = (piloting ? 3 : 2) * line - 2;
+        FormattedCharSequence name = UiText.ellipsize(font, Component.literal(readout.unitName()), NAME_WIDTH);
+        int top = readout.unitName().isEmpty() ? 0 : line;
+        textW = Math.max(textW, font.width(name));
+        int textH = top + (piloting ? 3 : 2) * line - 2;
         int stateColour = colourOf(readout.shown());
         return pill(textW, textH, (graphics, anchor) -> {
-            RcGuiIcons.blit(graphics, RcGuiIcons.CAMERA_U, RcGuiIcons.CAMERA_V, 0, 1, TEXT_PRIMARY);
-            graphics.drawString(font, cameraLine, prefix, 0, TEXT_PRIMARY, true);
-            graphics.fill(1, line + 2, 6, line + 7, stateColour);
-            graphics.drawString(font, state, prefix, line, stateColour, true);
+            if (top > 0) {
+                graphics.drawString(font, name, 0, 0, CTRL_COPPER, true);
+            }
+            RcGuiIcons.blit(graphics, RcGuiIcons.CAMERA_U, RcGuiIcons.CAMERA_V, 0, top + 1, TEXT_PRIMARY);
+            graphics.drawString(font, cameraLine, prefix, top, TEXT_PRIMARY, true);
+            graphics.fill(1, top + line + 2, 6, top + line + 7, stateColour);
+            graphics.drawString(font, state, prefix, top + line, stateColour, true);
             if (piloting) {
-                RcGuiIcons.blit(graphics, RcGuiIcons.CONTROLLER_U, RcGuiIcons.CONTROLLER_V, 0, line * 2 + 1,
+                RcGuiIcons.blit(graphics, RcGuiIcons.CONTROLLER_U, RcGuiIcons.CONTROLLER_V, 0, top + line * 2 + 1,
                         CTRL_COPPER);
-                graphics.drawString(font, ctrl, prefix, line * 2, CTRL_COPPER, true);
+                graphics.drawString(font, ctrl, prefix, top + line * 2, CTRL_COPPER, true);
             }
         });
     }
 
-    /** Latency, link with its 1-4 bar signal icon, and the antenna's reach, right aligned. */
+    /** Latency and the link with its signal bars, right aligned. */
     private static HudContent link(Font font, Readout readout) {
         int millis = readout.latencyMillis();
         Component latency = millis < 0 ? Component.translatable("hud.create_rc.fpv.latency.unknown")
                 : Component.translatable("hud.create_rc.fpv.latency", millis);
-        int percent = readout.linkPercent();
-        Component link = percent < 0 ? Component.translatable("hud.create_rc.fpv.link.unknown")
-                : Component.translatable("hud.create_rc.fpv.link", percent);
-        int linkColour = percent >= 100 ? TEXT_PRIMARY : percent < 0 ? TEXT_MUTED : AMBER;
-        // The antenna's reach (phase 10): its own bars, amber inside the degradation zone, red on the last bar.
-        Component antenna = readout.noAntenna() ? Component.translatable("hud.create_rc.fpv.antenna.none")
-                : readout.outOfRange() ? Component.translatable("hud.create_rc.fpv.antenna.lost")
-                : Component.translatable("hud.create_rc.fpv.antenna", readout.antennaQuality());
-        int antennaColour = readout.outOfRange() || readout.antennaBars() <= 1 ? RED
-                : readout.antennaBars() < 4 ? AMBER : readout.noAntenna() ? TEXT_MUTED : TEXT_PRIMARY;
-        int prefix = RcGuiIcons.ICON_SIZE + ICON_GAP;
-        int linkRowW = prefix + font.width(link);
-        int antennaRowW = prefix + font.width(antenna);
+        LinkReading reading = LinkReading.of(readout.linkPercent(), readout.antennaQuality(), readout.antennaBars(),
+                readout.outOfRange());
+        Component link = reading.percent() < 0 || readout.outOfRange()
+                ? Component.translatable("hud.create_rc.fpv.link.unknown")
+                : Component.translatable("hud.create_rc.fpv.link", reading.percent());
+        int colour = switch (reading.level()) {
+            case UNKNOWN -> TEXT_MUTED;
+            case CLEAR -> TEXT_PRIMARY;
+            case WEAKENED -> AMBER;
+            case CRITICAL -> RED;
+        };
+        int linkRowW = RcGuiIcons.ICON_SIZE + ICON_GAP + font.width(link);
         int line = font.lineHeight + 2;
-        int textW = Math.max(font.width(latency), Math.max(linkRowW, antennaRowW));
-        int bars = readout.outOfRange() ? 0 : readout.antennaBars();
+        int textW = Math.max(font.width(latency), linkRowW);
         boolean flicker = readout.antennaWarning() && readout.now() / 250L % 2L == 0L;
-        return pill(textW, line * 3 - 2, (graphics, anchor) -> {
+        return pill(textW, line * 2 - 2, (graphics, anchor) -> {
             drawRight(graphics, font, latency, textW, 0, TEXT_PRIMARY);
-            blitSignalIcon(graphics, percent, textW - linkRowW, line + 1, linkColour);
-            drawRight(graphics, font, link, textW, line, linkColour);
-            blitBars(graphics, bars, textW - antennaRowW, line * 2 + 1, antennaColour, flicker);
-            drawRight(graphics, font, antenna, textW, line * 2, antennaColour);
+            blitBars(graphics, reading.bars(), textW - linkRowW, line + 1, colour, flicker);
+            drawRight(graphics, font, link, textW, line, colour);
         });
     }
 
@@ -221,18 +231,13 @@ final class FpvHudElements {
         };
     }
 
-    /** Speed, with no margin beyond the text's shadow. */
     private static HudContent speed(Font font, Readout readout) {
         Component speed = readout.live() && readout.speed() >= 0
                 ? Component.translatable("hud.create_rc.fpv.speed",
                 String.format(Locale.ROOT, "%.1f", readout.speed()))
                 : Component.translatable("hud.create_rc.fpv.speed.unknown");
-        int width = font.width(speed) + 2;
-        int height = font.lineHeight + 1;
-        return new HudContent(width, height, (graphics, anchor) -> {
-            graphics.fill(0, 0, width, height, PILL_BG);
-            graphics.drawString(font, speed, 0, 1, TEXT_PRIMARY, true);
-        });
+        return pill(font.width(speed), font.lineHeight,
+                (graphics, anchor) -> graphics.drawString(font, speed, 0, 0, TEXT_PRIMARY, true));
     }
 
     private static HudContent altitude(Font font, Readout readout) {
@@ -274,7 +279,7 @@ final class FpvHudElements {
         }
     }
 
-    /** The installation's coordinates, with room for far ones so the box does not grow as the numbers do. */
+    /** The installation's coordinates, in a box as wide as they are. */
     @Nullable
     private static HudContent gpsCoordinates(Font font, Readout readout, boolean preview) {
         GpsFrame frame = gpsFrame(readout, preview);
@@ -284,10 +289,9 @@ final class FpvHudElements {
         GpsFix fix = frame.fix();
         Component text = fix == null ? Component.translatable("hud.create_rc.fpv.gps.coordinates.unknown")
                 : coordinates(Mth.floor(fix.x()), Mth.floor(fix.y()), Mth.floor(fix.z()));
-        int width = Math.max(font.width(coordinates(-30000, 320, -30000)), font.width(text));
         int tint = frame.tint();
-        return pill(width, font.lineHeight, frame.backing(), (graphics, anchor) -> graphics.drawString(font, text,
-                aligned(anchor.column(), width, font.width(text)), 0, tint, true));
+        return pill(font.width(text), font.lineHeight, frame.backing(),
+                (graphics, anchor) -> graphics.drawString(font, text, 0, 0, tint, true));
     }
 
     /** The player icon and how far the player is from the installation. */
@@ -301,15 +305,11 @@ final class FpvHudElements {
         Component text = offset == null ? Component.translatable("hud.create_rc.fpv.gps.player.unknown")
                 : Component.translatable("hud.create_rc.fpv.gps.player", GpsReadout.format(offset.length()));
         int prefix = RcGuiIcons.ICON_SIZE + ICON_GAP;
-        int contentW = prefix + font.width(text);
-        int width = Math.max(contentW,
-                prefix + font.width(Component.translatable("hud.create_rc.fpv.gps.player", "999 bl")));
         int tint = frame.tint();
         int icon = frame.current() ? GREEN : STALE;
-        return pill(width, font.lineHeight, frame.backing(), (graphics, anchor) -> {
-            int x = aligned(anchor.column(), width, contentW);
-            RcGuiIcons.blit(graphics, RcGuiIcons.PLAYER_U, RcGuiIcons.PLAYER_V, x, 1, icon);
-            graphics.drawString(font, text, x + prefix, 0, tint, true);
+        return pill(prefix + font.width(text), font.lineHeight, frame.backing(), (graphics, anchor) -> {
+            RcGuiIcons.blit(graphics, RcGuiIcons.PLAYER_U, RcGuiIcons.PLAYER_V, 0, 1, icon);
+            graphics.drawString(font, text, prefix, 0, tint, true);
         });
     }
 
@@ -347,9 +347,9 @@ final class FpvHudElements {
     }
 
     /**
-     * The rose centred on ({@code x}, {@code y}). Its geometry is drawn in half GUI pixels, so it scales without
-     * stair steps: a ring with a mark every 5 degrees (longer every 10 and 30) and the cardinal points, turned with
-     * the card so that the camera's heading is at the top, where the fixed arrow at the centre points.
+     * The rose centred on ({@code x}, {@code y}): a ring with the eight points of the compass inside it, which go round
+     * with the camera's heading at the top and stay upright, and a fixed arrow at the centre pointing the camera's way.
+     * The ring and the arrow have smooth edges, and the letters and the icon land on whole pixels of the screen.
      */
     private static void drawRose(GuiGraphics graphics, Font font, int x, int y, GpsFrame frame,
                                  @Nullable Double bearing) {
@@ -359,36 +359,24 @@ final class FpvHudElements {
         var pose = graphics.pose();
         pose.pushPose();
         pose.translate(x, y, 0F);
+        SmoothShapes.disc(graphics, 0F, 0F, ROSE_RADIUS + 1F, frame.backing());
+        SmoothShapes.ring(graphics, 1F, 1F, ROSE_RADIUS, 1F, ROSE_SHADOW);
+        SmoothShapes.ring(graphics, 0F, 0F, ROSE_RADIUS, 1F, tint);
+        heading(graphics, 1F, ROSE_SHADOW);
+        heading(graphics, 0F, tint);
 
-        pose.pushPose();
-        pose.scale(0.5F, 0.5F, 1F);
-        int radius = ROSE_RADIUS * 2;
-        disc(graphics, radius + 2, frame.backing());
-        // The shadow of every line, then the lines.
-        for (int pass = 0; pass < 2; pass++) {
-            int offset = 1 - pass;
-            int colour = pass == 0 ? ROSE_SHADOW : tint;
+        float pixel = SmoothShapes.pixel(graphics);
+        for (GpsReadout.Cardinal point : GpsReadout.Cardinal.values()) {
+            Component letter = Component.translatable(point.translationKey());
+            boolean between = point.ordinal() % 2 == 1;
+            int colour = !current ? STALE : point == GpsReadout.Cardinal.N ? CTRL_COPPER
+                    : between ? TEXT_MUTED : TEXT_PRIMARY;
+            double angle = Math.toRadians(GpsReadout.relative(point.ordinal() * 45, heading));
             pose.pushPose();
-            pose.translate(offset, offset, 0F);
-            circle(graphics, radius, colour);
-            for (int degrees = 0; degrees < 360; degrees += 5) {
-                int length = degrees % 30 == 0 ? 10 : degrees % 10 == 0 ? 6 : 3;
-                ray(graphics, GpsReadout.relative(degrees, heading), radius - length, radius, colour);
-            }
-            pose.popPose();
-        }
-        heading(graphics, 1, ROSE_SHADOW);
-        heading(graphics, 0, tint);
-        pose.popPose();
-
-        for (int quarter = 0; quarter < 4; quarter++) {
-            Component letter = Component.translatable(GpsReadout.Cardinal.values()[quarter * 2].translationKey());
-            int colour = !current ? STALE : quarter == 0 ? CTRL_COPPER : TEXT_PRIMARY;
-            pose.pushPose();
-            pose.mulPose(Axis.ZP.rotationDegrees((float) GpsReadout.relative(quarter * 90, heading)));
-            pose.translate(0F, -LABEL_RADIUS, 0F);
-            pose.scale(LABEL_SCALE, LABEL_SCALE, 1F);
-            graphics.drawString(font, letter, -font.width(letter) / 2, -font.lineHeight / 2, colour, true);
+            // The glyphs are 7 high, and the last pixel of a string's width is the gap after it.
+            pose.translate(SmoothShapes.snap(Math.sin(angle) * LABEL_RADIUS - (font.width(letter) - 1) / 2.0, pixel),
+                    SmoothShapes.snap(-Math.cos(angle) * LABEL_RADIUS - 3.5, pixel), 0F);
+            graphics.drawString(font, letter, 0, 0, colour, true);
             pose.popPose();
         }
 
@@ -397,9 +385,8 @@ final class FpvHudElements {
             double angle = Math.toRadians(GpsReadout.relative(bearing, heading));
             double reach = ROSE_RADIUS + PLAYER_MARK_GAP + RcGuiIcons.ICON_SIZE / 2.0;
             pose.pushPose();
-            // Whole pixels, so the icon's texels stay sharp at scale 1.
-            pose.translate(Math.round(Math.sin(angle) * reach - RcGuiIcons.ICON_SIZE / 2.0),
-                    Math.round(-Math.cos(angle) * reach - RcGuiIcons.ICON_SIZE / 2.0), 0F);
+            pose.translate(SmoothShapes.snap(Math.sin(angle) * reach - RcGuiIcons.ICON_SIZE / 2.0, pixel),
+                    SmoothShapes.snap(-Math.cos(angle) * reach - RcGuiIcons.ICON_SIZE / 2.0, pixel), 0F);
             RcGuiIcons.blit(graphics, RcGuiIcons.PLAYER_U, RcGuiIcons.PLAYER_V, 1, 1, ROSE_SHADOW);
             RcGuiIcons.blit(graphics, RcGuiIcons.PLAYER_U, RcGuiIcons.PLAYER_V, 0, 0, current ? GREEN : STALE);
             pose.popPose();
@@ -407,51 +394,12 @@ final class FpvHudElements {
         pose.popPose();
     }
 
-    /**
-     * The fixed arrow at the centre, pointing up the camera's way, in half GUI pixels: a navigation arrowhead with a
-     * notch in its base.
-     */
-    private static void heading(GuiGraphics graphics, int offset, int colour) {
-        for (int row = -HEADING_TIP; row < HEADING_BASE; row++) {
-            double middle = row + 0.5;
-            int half = (int) Math.round(HEADING_HALF_WIDTH * (middle + HEADING_TIP) / (HEADING_TIP + HEADING_BASE));
-            int notch = middle > HEADING_NOTCH ? (int) Math.round(
-                    HEADING_HALF_WIDTH * (middle - HEADING_NOTCH) / (HEADING_BASE - HEADING_NOTCH)) : 0;
-            if (half > notch) {
-                graphics.fill(offset - half, row + offset, offset - notch, row + offset + 1, colour);
-                graphics.fill(offset + notch, row + offset, offset + half, row + offset + 1, colour);
-            }
-        }
-    }
-
-    /** A filled disc of {@code radius} around the origin. */
-    private static void disc(GuiGraphics graphics, int radius, int colour) {
-        for (int row = -radius; row < radius; row++) {
-            double middle = row + 0.5;
-            int half = (int) Math.round(Math.sqrt(radius * radius - middle * middle));
-            graphics.fill(-half, row, half, row + 1, colour);
-        }
-    }
-
-    private static void circle(GuiGraphics graphics, int radius, int colour) {
-        int steps = (int) Math.ceil(2 * Math.PI * radius);
-        for (int step = 0; step < steps; step++) {
-            double angle = 2 * Math.PI * step / steps;
-            int x = (int) Math.round(Math.sin(angle) * radius);
-            int y = (int) Math.round(-Math.cos(angle) * radius);
-            graphics.fill(x, y, x + 1, y + 1, colour);
-        }
-    }
-
-    /** A line out from the centre at {@code degrees} clockwise from the top. */
-    private static void ray(GuiGraphics graphics, double degrees, int from, int to, int colour) {
-        double sin = Math.sin(Math.toRadians(degrees));
-        double cos = Math.cos(Math.toRadians(degrees));
-        for (int at = from; at <= to; at++) {
-            int x = (int) Math.round(sin * at);
-            int y = (int) Math.round(-cos * at);
-            graphics.fill(x, y, x + 1, y + 1, colour);
-        }
+    /** The fixed arrow at the centre, pointing up the camera's way: a navigation arrowhead with a notch in its base. */
+    private static void heading(GuiGraphics graphics, float offset, int colour) {
+        SmoothShapes.triangle(graphics, offset, offset - HEADING_TIP, offset - HEADING_HALF_WIDTH,
+                offset + HEADING_BASE, offset, offset + HEADING_NOTCH, colour);
+        SmoothShapes.triangle(graphics, offset, offset - HEADING_TIP, offset, offset + HEADING_NOTCH,
+                offset + HEADING_HALF_WIDTH, offset + HEADING_BASE, colour);
     }
 
     /** The camera keys, when there is another camera to switch to. */
@@ -482,25 +430,6 @@ final class FpvHudElements {
             painter.paint(graphics, anchor);
             graphics.pose().popPose();
         });
-    }
-
-    private static void blitSignalIcon(GuiGraphics graphics, int percent, int x, int y, int colour) {
-        int u;
-        int v;
-        if (percent >= 95) {
-            u = RcGuiIcons.SIGNAL_4_U;
-            v = RcGuiIcons.SIGNAL_4_V;
-        } else if (percent >= 70) {
-            u = RcGuiIcons.SIGNAL_3_U;
-            v = RcGuiIcons.SIGNAL_3_V;
-        } else if (percent >= 40) {
-            u = RcGuiIcons.SIGNAL_2_U;
-            v = RcGuiIcons.SIGNAL_2_V;
-        } else {
-            u = RcGuiIcons.SIGNAL_1_U;
-            v = RcGuiIcons.SIGNAL_1_V;
-        }
-        RcGuiIcons.blit(graphics, u, v, x, y, colour);
     }
 
     /**

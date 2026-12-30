@@ -2,6 +2,7 @@ package com.radaeli.create_rc.poc.review;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.radaeli.create_rc.client.ItemTooltips;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
@@ -10,6 +11,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -18,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -173,6 +177,10 @@ public final class VisualReview {
             helmets();
         } else if (PIECE.equals("fpv_goggles")) {
             goggles();
+        } else if (PIECE.equals("fpv_hud")) {
+            fpvHud();
+        } else if (PIECE.equals("tooltips")) {
+            tooltips();
         } else if (PIECE.equals("icons")) {
             icons();
         } else if (PIECE.equals("screens")) {
@@ -392,6 +400,10 @@ public final class VisualReview {
         pause(2);
         shot(name + "-rcu-antena");
         client(() -> pointAt(-20, -20));
+        // Renamed on its title twice in a row, by Enter and by a click elsewhere, then left without a name.
+        named(name, unit, "Falcon", true, true);
+        named(name, unit, "Skyhook", false, false);
+        named(name, unit, "", true, false);
         client(() -> shown(AccessMode.SHARED, true));
         pause(2);
         audited(name + "-rcu-jogadores");
@@ -402,6 +414,43 @@ public final class VisualReview {
         pause(3);
     }
 
+    private static void named(String shot, BlockPos unit, String typed, boolean enter, boolean captured) {
+        client(() -> clickAt(RcuScreenLayout.WIDTH / 4, 8));
+        pause(2);
+        client(() -> {
+            var screen = Minecraft.getInstance().screen;
+            screen.keyPressed(InputConstants.KEY_DELETE, 0, 0);
+            typed.chars().forEach(letter -> screen.charTyped((char) letter, 0));
+        });
+        pause(2);
+        if (captured) {
+            shot(shot + "-rcu-nome");
+        }
+        client(() -> {
+            if (enter) {
+                Minecraft.getInstance().screen.keyPressed(InputConstants.KEY_RETURN, 0, 0);
+            } else {
+                clickAt(RcuScreenLayout.WIDTH / 2, RcuScreenLayout.HEIGHT - 2);
+            }
+        });
+        pause(6);
+        if (captured) {
+            shot(shot + "-rcu-com-nome");
+        }
+        server(p -> {
+            String now = RcuRegistry.unitAt(p.serverLevel(), unit).unitName();
+            System.out.println("REVIEW " + (now.equals(typed) ? "NAME OK" : "AUDIT the name is '" + now + "', not") + " '" + typed + "'");
+        });
+        pause(2);
+    }
+
+    private static void clickAt(int x, int y) {
+        if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen) {
+            screen.mouseClicked(screen.getGuiLeft() + x, screen.getGuiTop() + y, 0);
+            screen.mouseReleased(screen.getGuiLeft() + x, screen.getGuiTop() + y, 0);
+        }
+    }
+
     private static void shown(AccessMode mode, boolean canEdit) {
         if (Minecraft.getInstance().screen instanceof RcuScreen screen) {
             RcuAccessPayloads.Snapshot now = screen.getMenu().snapshot();
@@ -409,7 +458,7 @@ public final class VisualReview {
             for (int i = 0; i < 14; i++) {
                 players.add(new RcuAccessPayloads.AllowedPlayer(new UUID(9, i), i == 0 ? LONG_NAME : "Player" + i, i == 1));
             }
-            screen.update(new RcuAccessPayloads.Snapshot(now.rcuId(), LONG_NAME, true, 1, 2, mode.ordinal(), canEdit,
+            screen.update(new RcuAccessPayloads.Snapshot(now.rcuId(), "Skyhook Falcon Mk. IV-B", LONG_NAME, true, 1, 2, mode.ordinal(), canEdit,
                     players, now.upgrades(), true, "", "", false));
         }
     }
@@ -1101,6 +1150,121 @@ public final class VisualReview {
         });
         view("contorno", x - .6, Y + 1.8, -1.2, x + .5, Y + .5, .4);
         view("caixa-fov", x + .9, Y + 1.63, 2.6, x + .5, Y + .5, 1);
+        // The box on each other face, on cameras standing alone.
+        server(p -> {
+            for (int i = 0; i < 3; i++) {
+                put(p.serverLevel(), 16 + 3 * i, -6, state(camera, "facing=" + (i == 0 ? "north" : i == 1 ? "up" : "down")));
+            }
+        });
+        for (int i = 0; i < 3; i++) {
+            double cx = 16.5 + 3 * i;
+            view("caixa-fov-" + i + "-leste", cx + 1.6, Y + .8, -5.4, cx, Y + .5, -5.5);
+            view("caixa-fov-" + i + "-oeste", cx - 1.6, Y + .8, -5.6, cx, Y + .5, -5.5);
+            view("caixa-fov-" + i + "-cima", cx + .1, Y + 2.2, -5.0, cx, Y + .5, -5.5);
+            view("caixa-fov-" + i + "-norte", cx + .3, Y + .8, -7.2, cx, Y + .5, -5.5);
+            view("caixa-fov-" + i + "-sul", cx + .3, Y + .8, -3.8, cx, Y + .5, -5.5);
+        }
+    }
+
+    /** The FPV HUD of a named vehicle with every element, a stick held in two directions, and the way in and out. */
+    private static void fpvHud() {
+        server(p -> {
+            fly(p);
+            look(p, .5, Y + 1.6, -6, 15.5, Y + 2, -6.5);
+            raft(p.serverLevel(), new BlockPos(15, Y + 3, -7), true, RCU, "brass_antenna", "gps_module");
+        });
+        pause(80);
+        server(p -> {
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            RcuEntry entry = RcuRegistry.indexOf(p.server).entries().stream().filter(each -> each.sublevelId() != null).findFirst().orElseThrow();
+            ItemStack goggles = item("create_rc:fpv_goggles");
+            ItemStack transmitter = item("create_rc:basic_controller");
+            for (ItemStack stack : List.of(goggles, transmitter)) {
+                stack.set(ModContent.RCU_BINDING.get(), new RcuBinding(entry.id()));
+            }
+            p.setItemSlot(EquipmentSlot.HEAD, goggles);
+            p.setItemSlot(EquipmentSlot.CHEST, transmitter);
+            RemoteControlUnitBlockEntity unit = RcuRegistry.unitAt(p.serverLevel(), new BlockPos(entry.location().x(),
+                    entry.location().y(), entry.location().z()));
+            RcuRegistry.rename(p.server, unit, "Skyhook Falcon");
+        });
+        camera(CameraType.FIRST_PERSON);
+        pause(30);
+        shot("antes");
+        press(InputConstants.KEY_Y);
+        for (int i = 0; i < 12; i++) {
+            shot("entrando-" + (char) ('a' + i), 3);
+        }
+        pause(60);
+        shot("hud");
+        press(InputConstants.KEY_U);
+        pause(40);
+        shot("hud-controle");
+        client(() -> hold(true, InputConstants.KEY_W, InputConstants.KEY_D, InputConstants.KEY_I));
+        pause(10);
+        shot("hud-direcional");
+        client(() -> hold(false, InputConstants.KEY_W, InputConstants.KEY_D, InputConstants.KEY_I));
+        client(() -> hold(true, InputConstants.KEY_S));
+        pause(10);
+        shot("hud-direcional-baixo");
+        client(() -> hold(false, InputConstants.KEY_S));
+        press(InputConstants.KEY_U);
+        pause(30);
+        press(InputConstants.KEY_EQUALS);
+        pause(4);
+        shot("hud-fov");
+        press(InputConstants.KEY_Y);
+        for (int i = 0; i < 14; i++) {
+            shot("saindo-" + (char) ('a' + i), 2);
+        }
+        pause(20);
+        shot("depois");
+    }
+
+    private static void hold(boolean down, int... keys) {
+        Minecraft mc = Minecraft.getInstance();
+        for (int key : keys) {
+            mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), key, 0, down ? 1 : 0, 0);
+        }
+    }
+
+    /** Each item's tooltip, as it is and with Shift held, in both languages. */
+    private static void tooltips() {
+        List<String> ids = List.of("remote_control_unit", "fpv_camera", "fpv_goggles", "basic_controller",
+                "intermediate_controller", "advanced_controller", "copper_antenna", "brass_antenna", "dish_antenna",
+                "ender_antenna", "gps_module");
+        pause(20);
+        for (String language : List.of("en_us", "pt_br")) {
+            prepare(language, new int[]{1440, 810});
+            pause(10);
+            for (String id : ids) {
+                client(() -> {
+                    ItemStack stack = item("create_rc:" + id);
+                    // Each as the game shows it, and beside it with Shift held, which cannot be from here.
+                    List<Component> hover = Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
+                    List<Component> lines = new ArrayList<>(hover);
+                    List<Component> plain = ItemTooltips.lines(stack.getItem(), false);
+                    if (hover.size() <= plain.size() || !hover.subList(1, 1 + plain.size()).equals(plain)) {
+                        System.out.println("REVIEW AUDIT the summary is not under the name: " + id);
+                    } else {
+                        lines.subList(1, 1 + plain.size()).clear();
+                        lines.addAll(1, ItemTooltips.lines(stack.getItem(), true));
+                    }
+                    Minecraft.getInstance().setScreen(new Screen(Component.empty()) {
+                        @Override
+                        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                            graphics.renderTooltip(font, hover, java.util.Optional.empty(), 0, 30);
+                            graphics.renderTooltip(font, lines, java.util.Optional.empty(), 220, 30);
+                        }
+                    });
+                });
+                pause(3);
+                shot(language + "-" + id);
+            }
+        }
+        client(() -> Minecraft.getInstance().setScreen(null));
+        client(() -> Minecraft.getInstance().getLanguageManager().setSelected("en_us"));
     }
 
     /**
@@ -1152,6 +1316,20 @@ public final class VisualReview {
         pause(7);
         for (int i = 0; i < 8; i++) {
             shot("descendo-" + i, 1);
+        }
+        client(() -> GogglesPoses.apply(new UUID(3, 4), GogglesMotion.SET_UP));
+        client(() -> GogglesPoses.apply(new UUID(3, 4), GogglesMotion.RAISE));
+        pause(25);
+        for (int tick : new int[]{1, 5, 9, 14, 18, 21, 24, 28, 33}) {
+            client(() -> GogglesPoses.applyAt(new UUID(3, 4), GogglesMotion.PUT_ON_RIGHT, tick));
+            shot("vestindo-" + tick, 1);
+        }
+        client(() -> Minecraft.getInstance().setCameraEntity(Minecraft.getInstance().player));
+        client(() -> Minecraft.getInstance().options.hideGui = false); // it would hide the hands too
+        pause(5);
+        for (int tick : new int[]{3, 6, 8, 10, 14, 18, 23, 30}) {
+            client(() -> GogglesPoses.applyAt(Minecraft.getInstance().player.getUUID(), GogglesMotion.PUT_ON_RIGHT, tick));
+            shot("vestindo-primeira-pessoa-" + tick, 1);
         }
         client(() -> Minecraft.getInstance().setCameraEntity(Minecraft.getInstance().player));
     }

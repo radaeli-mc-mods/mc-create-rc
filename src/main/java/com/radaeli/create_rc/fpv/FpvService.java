@@ -105,7 +105,7 @@ public final class FpvService {
 
     private static MinecraftServer server;
 
-    public static final int DEFAULT_TRANSITION_MILLIS = 2_000;
+    public static final int DEFAULT_TRANSITION_MILLIS = 1_000;
     /** The least time the signal screen stays up when a view opens. Kept in memory only. */
     private static int transitionMillis = DEFAULT_TRANSITION_MILLIS;
 
@@ -730,7 +730,8 @@ public final class FpvService {
         RemoteReach.FpvLink link = observer == null ? RemoteReach.FpvLink.UNKNOWN : RemoteReach.fpvLink(current, observer, rcu);
         return new FpvPayloads.Status(session.id(), signal.ordinal(), speed, piloting, transitionMillis,
                 link.quality().percent(), link.quality().bars(), link.quality().warning(), link.outOfRange(),
-                link.noAntenna(), gpsOf(current, observer, rcu, signal));
+                link.noAntenna(), gpsOf(current, observer, rcu, signal),
+                RcuRegistry.nameOf(current, rcu));
     }
 
     /**

@@ -5,6 +5,7 @@ import com.radaeli.create_rc.fpv.net.RemoteBatchPayload;
 import com.radaeli.create_rc.registry.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
@@ -54,6 +55,13 @@ public final class FpvClientPayloads {
 
     static void playEngage() {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.FPV_ENGAGE.get(), 1.0F, 0.35F));
+    }
+
+    /** The field of view got wider (1) or narrower (-1), or could not go further (0). */
+    static void playFov(int change) {
+        SoundEvent sound = (change > 0 ? ModSounds.FOV_INCREASE : change < 0 ? ModSounds.FOV_DECREASE
+                : ModSounds.FOV_LIMIT).get();
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F, 0.35F));
     }
 
     public static void goggles(FpvPayloads.GogglesPose payload, IPayloadContext context) {

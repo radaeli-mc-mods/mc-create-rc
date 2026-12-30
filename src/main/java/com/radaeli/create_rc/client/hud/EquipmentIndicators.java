@@ -2,12 +2,12 @@ package com.radaeli.create_rc.client.hud;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.radaeli.create_rc.client.fpv.FpvHud;
-import com.radaeli.create_rc.client.fpv.GogglesPoses;
 import com.radaeli.create_rc.client.transmitter.TransmitterPoses;
 import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.transmitter.Transmitters;
+import java.util.OptionalInt;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -64,12 +64,9 @@ public final class EquipmentIndicators {
         if (player == null || minecraft.options.hideGui) {
             return;
         }
-        if (FpvHud.hasSession() && !GogglesPoses.holdsOwnView()) {
-            return;
-        }
         // They are part of the hotbar's row: they slide out with it and come back with it.
-        int offset = RetractingHud.hotbarOffset();
-        if (offset < 0) {
+        OptionalInt place = RetractingHud.hotbarPlace();
+        if (place.isEmpty()) {
             return;
         }
         List<Indicator> shown = new ArrayList<>(2);
@@ -88,7 +85,7 @@ public final class EquipmentIndicators {
         if (minecraft.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR) {
             x += ATTACK_ROOM;
         }
-        int y = graphics.guiHeight() - SIZE - 1 + offset;
+        int y = graphics.guiHeight() - SIZE - 1 + place.getAsInt();
         for (Indicator indicator : shown) {
             draw(graphics, indicator, x, y);
             x += SIZE + GAP;

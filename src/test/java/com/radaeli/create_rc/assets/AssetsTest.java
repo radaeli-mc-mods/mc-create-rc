@@ -348,6 +348,29 @@ final class AssetsTest {
         assertEquals(boxes("fpv_camera"), cameraBoxes(CameraOutline.selection()));
     }
 
+    /** The field of view's box lies on a part of the camera on every face, instead of floating in front of it. */
+    @Test
+    void theCamerasFieldOfViewBoxTouchesTheModelOnEveryFace() {
+        assertEquals(6, CameraOutline.fovSpots().size());
+        for (CameraOutline.FovSpot spot : CameraOutline.fovSpots()) {
+            double[] at = {spot.x(), spot.y(), spot.z()};
+            int axis = switch (spot.side()) {
+                case "WEST", "EAST" -> 0;
+                case "DOWN", "UP" -> 1;
+                default -> 2;
+            };
+            boolean positive = List.of("EAST", "UP", "SOUTH").contains(spot.side());
+            assertTrue(CameraOutline.selection().stream().anyMatch(box -> {
+                boolean on = box[axis + (positive ? 3 : 0)] == at[axis];
+                for (int other = 0; other < 3; other++) {
+                    // The number's plate is about four pixels wide.
+                    on &= other == axis || box[other] <= at[other] - 2 && box[other + 3] >= at[other] + 2;
+                }
+                return on;
+            }), spot + " is not on a surface of the camera");
+        }
+    }
+
     private static java.util.Set<List<Double>> cameraBoxes(List<int[]> boxes) {
         return boxes(boxes.stream().map(b -> java.util.Arrays.stream(b).asDoubleStream().toArray()).toList());
     }
@@ -563,6 +586,21 @@ final class AssetsTest {
                     assertFalse(INTERNAL_TERMS.matcher(text.toString()).find(), language + " " + key + ": " + text);
                 }
             });
+        }
+    }
+
+    /** An item that tells how it is used says first what it is, which is always on its tooltip: short, and on its own. */
+    @Test
+    void describedItemsHaveAShortSummary() throws IOException {
+        for (String language : List.of("en_us", "pt_br")) {
+            var texts = asObject(readJson(ASSETS.resolve("lang/" + language + ".json")));
+            var described = texts.keySet().stream().filter(key -> key.endsWith(".tooltip.condition1")).toList();
+            assertEquals(11, described.size());
+            for (String key : described) {
+                Object summary = texts.get(key.replace("condition1", "summary"));
+                assertTrue(summary != null, language + " " + key);
+                assertTrue(summary.toString().length() <= 180, language + " " + summary);
+            }
         }
     }
 

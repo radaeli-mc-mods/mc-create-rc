@@ -15,6 +15,7 @@ import com.radaeli.create_rc.session.UseIntent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -160,6 +161,48 @@ public final class RcuAccessCommandTests {
                     check(!revoked.feedbackError(), "owner revoke failed");
                     check(revoked.allowed().isEmpty(), "revoked player still in snapshot");
                     check(SessionRegistry.all().isEmpty(), "revoking via service did not close active session");
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    /** Only the owner names an RCU; the name is on the block, in the index and saved, and an empty one takes it away. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "rcu_rename", timeoutTicks = 200)
+    public static void onlyTheOwnerRenamesAnRcuAndTheNameLastsAsLongAsTheBlock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = new BlockPos(3270, 100, 3000);
+        RcuScene.force(level, pos, 1);
+        ServerPlayer owner = RcuScene.placer(level);
+        ServerPlayer stranger = RcuScene.placer(level);
+        RcuScene.placeUnit(level, pos, owner);
+        UUID[] rcu = new UUID[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    rcu[0] = RcuScene.unitId(level, pos);
+                    check(rcu[0] != null, "identity not assigned yet");
+                })
+                .thenExecute(() -> {
+                    RcuScene.stand(stranger, pos);
+                    check(RcuAccessService.rename(stranger, rcu[0], "Stolen").feedbackError(), "a stranger renamed it");
+                    check(entry(level, pos).name().isEmpty(), "the refused name was kept");
+
+                    RcuScene.stand(owner, pos);
+                    RcuAccessPayloads.Snapshot named = RcuAccessService.rename(owner, rcu[0], "  Falcon ");
+                    check(!named.feedbackError() && named.name().equals("Falcon"), "the owner could not name it");
+                    check(RcuScene.unit(level, pos).unitName().equals("Falcon"), "the block has no name");
+                    check(RcuRegistry.nameOf(level.getServer(), rcu[0]).equals("Falcon"), "the index has no name");
+                    CompoundTag saved = RcuScene.unit(level, pos).saveWithoutMetadata(level.registryAccess());
+                    RcuScene.unit(level, pos).loadWithComponents(saved, level.registryAccess());
+                    check(RcuScene.unit(level, pos).unitName().equals("Falcon"), "the name was not saved with the block");
+                })
+                .thenExecuteAfter(RcuRegistry.SWEEP_INTERVAL_TICKS + 1, () -> {
+                    check(entry(level, pos).name().equals("Falcon"), "the sweep lost the name");
+                    check(RcuAccessService.rename(owner, rcu[0], " ").name().isEmpty(), "an empty name was not taken");
+                    check(entry(level, pos).name().isEmpty(), "the index kept the old name");
+                    RcuAccessService.rename(owner, rcu[0], "Falcon");
+                    level.removeBlock(pos, false);
+                    check(RcuRegistry.nameOf(level.getServer(), rcu[0]).isEmpty(), "a broken RCU kept its name");
                 })
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();

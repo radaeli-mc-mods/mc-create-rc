@@ -27,6 +27,14 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TRANSMITTER_DISCONNECT =
             register("transmitter_disconnect");
 
+    /** The player's field of view widened, narrowed, or already at its limit (a small refusal). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> FOV_INCREASE =
+            register("fov_increase");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FOV_DECREASE =
+            register("fov_decrease");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FOV_LIMIT =
+            register("fov_limit");
+
     private ModSounds() {
     }
 

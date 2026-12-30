@@ -37,6 +37,24 @@ class HudRetractionTest {
         }
     }
 
+    /** What is drawn beside a row goes and comes back once with it, the lift before and the overshoot after included. */
+    @Test
+    void aRowHasAPlaceUntilItIsGoneAndNeverBlinks() {
+        HudRetraction hud = new HudRetraction();
+        hud.update(0L, true);
+        int changes = 0;
+        boolean shown = true;
+        for (long t = 0; t <= 4000L; t += 5) {
+            hud.update(t, t < 2000L);
+            boolean now = hud.place(0, t).isPresent();
+            assertEquals(!hud.gone(0, t), now);
+            changes += now == shown ? 0 : 1;
+            shown = now;
+        }
+        assertTrue(shown);
+        assertEquals(2, changes, "out once and in once");
+    }
+
     @Test
     void comesBackTopRowFirstOvershootingItsPlace() {
         HudRetraction hud = hiddenAt(0L);

@@ -250,19 +250,20 @@ public final class ControlLayout {
 
     private static ControlLayout basic() {
         List<Button> buttons = new ArrayList<>();
-        // The d-pad is the movement keys, the four switches Q, Shift, Space and E; the pad's own d-pad, A, B and the
-        // shoulders stand in for them.
-        add(buttons, "w", GlfwKeys.W, GlfwKeys.PAD_UP);
-        add(buttons, "a", GlfwKeys.A, GlfwKeys.PAD_LEFT);
-        add(buttons, "s", GlfwKeys.S, GlfwKeys.PAD_DOWN);
-        add(buttons, "d", GlfwKeys.D, GlfwKeys.PAD_RIGHT);
+        // The stick has WASD, as the left stick of every tier; the d-pad, on the right, has I J K L, the keys of the
+        // face buttons in the same place on the T2 and T3 (its ids are the names of the model's cubes, not its keys). The
+        // four switches are Q, Shift, Space and E. On a gamepad its own d-pad, A, B and the shoulders stand in for them.
+        add(buttons, "w", GlfwKeys.I, GlfwKeys.PAD_UP);
+        add(buttons, "a", GlfwKeys.J, GlfwKeys.PAD_LEFT);
+        add(buttons, "s", GlfwKeys.K, GlfwKeys.PAD_DOWN);
+        add(buttons, "d", GlfwKeys.L, GlfwKeys.PAD_RIGHT);
         add(buttons, "q", GlfwKeys.Q, GlfwKeys.PAD_LB);
         add(buttons, "shift", GlfwKeys.LEFT_SHIFT, GlfwKeys.PAD_B);
         add(buttons, "space", GlfwKeys.SPACE, GlfwKeys.PAD_A);
         add(buttons, "e", GlfwKeys.E, GlfwKeys.PAD_RB);
         List<Axis> axes = new ArrayList<>();
-        axes.add(stick("left_x", 0, GlfwKeys.LEFT, GlfwKeys.RIGHT, GlfwKeys.PAD_LEFT_X, false));
-        axes.add(stick("left_y", 1, GlfwKeys.DOWN, GlfwKeys.UP, GlfwKeys.PAD_LEFT_Y, true));
+        axes.add(stick("left_x", 0, GlfwKeys.A, GlfwKeys.D, GlfwKeys.PAD_LEFT_X, false));
+        axes.add(stick("left_y", 1, GlfwKeys.S, GlfwKeys.W, GlfwKeys.PAD_LEFT_Y, true));
         return new ControlLayout(TransmitterTier.BASIC, buttons, axes);
     }
 

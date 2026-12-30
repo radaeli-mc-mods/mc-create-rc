@@ -3,6 +3,8 @@ package com.radaeli.create_rc.transmitter;
 import com.radaeli.create_rc.transmitter.SchematicOutline.Seg;
 import com.radaeli.create_rc.transmitter.SchematicOutline.Stroke;
 import com.radaeli.create_rc.transmitter.TransmitterSchematic.Rect;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -70,23 +72,54 @@ class SchematicOutlineTest {
     }
 
     @Test
-    void everyControlHasOneStrokeAndOnlyTheDirectionsAreHiddenWhileIdle() {
+    void everyControlHasOneStrokeAndTheSticksOneStemForAll() {
         for (TransmitterSchematic schematic : all()) {
             Map<String, Stroke> byRef = new HashMap<>();
+            Set<String> onSticks = new HashSet<>();
+            int controls = 0;
             for (Stroke stroke : SchematicOutline.of(schematic)) {
+                if (stroke.stick() != null) {
+                    SchematicOutline.Stick stick = stroke.stick();
+                    onSticks.addAll(List.of(stick.up(), stick.down(), stick.left(), stick.right()));
+                    if (stick.click() != null) {
+                        onSticks.add(stick.click());
+                    }
+                }
                 if (stroke.slotRef() != null) {
                     assertTrue(byRef.put(stroke.slotRef(), stroke) == null, schematic.tier() + ": two strokes for " + stroke.slotRef());
                 }
             }
             for (TransmitterSchematic.Zone zone : schematic.zones()) {
+                if (zone.kind() == TransmitterSchematic.Kind.STICK_ZONE) {
+                    assertTrue(onSticks.remove(zone.slotRef()), schematic.tier() + ": no stem for " + zone.slotRef());
+                    continue;
+                }
+                controls++;
                 Stroke stroke = byRef.get(zone.slotRef());
                 assertTrue(stroke != null, schematic.tier() + ": no stroke for " + zone.slotRef());
-                boolean hiddenWhenIdle = zone.kind() == TransmitterSchematic.Kind.STICK_ZONE
-                        || zone.kind() == TransmitterSchematic.Kind.PAD_ARM;
+                boolean hiddenWhenIdle = zone.kind() == TransmitterSchematic.Kind.PAD_ARM;
                 assertEquals(!hiddenWhenIdle, stroke.idle(), schematic.tier() + ": " + zone.slotRef());
             }
-            assertEquals(schematic.zones().size(), byRef.size());
+            assertEquals(controls, byRef.size());
+            assertTrue(onSticks.isEmpty(), schematic.tier() + ": " + onSticks);
         }
+    }
+
+    @Test
+    void aStemFollowsBothAxesInsideItsCap() {
+        SchematicOutline.Stick stick = new SchematicOutline.Stick("up", "down", "left", "right", null);
+        float travel = SchematicOutline.Stick.TRAVEL;
+        assertOffset(0F, 0F, stick.offset(ref -> 0F));
+        assertOffset(travel, 0F, stick.offset(ref -> ref.equals("right") ? 1F : 0F));
+        assertOffset(0F, -travel / 2F, stick.offset(ref -> ref.equals("up") ? 0.5F : 0F));
+        float[] corner = stick.offset(ref -> ref.equals("left") || ref.equals("down") ? 1F : 0F);
+        assertEquals(travel, Math.hypot(corner[0], corner[1]), 1e-5, "a corner is no further than a side");
+        assertTrue(corner[0] < 0F && corner[1] > 0F);
+    }
+
+    private static void assertOffset(float x, float z, float[] offset) {
+        assertEquals(x, offset[0], 1e-6F);
+        assertEquals(z, offset[1], 1e-6F);
     }
 
     @Test

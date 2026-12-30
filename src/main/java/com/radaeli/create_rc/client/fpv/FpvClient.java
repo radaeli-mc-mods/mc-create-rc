@@ -120,11 +120,13 @@ public final class FpvClient {
         if (!open || camera == null || steps == 0 && !reset) {
             return;
         }
+        int before = Math.round(RemoteView.fov());
         if (reset) {
             FovOverrides.set(camera.cameraId(), null);
-        } else {
-            FovOverrides.set(camera.cameraId(), FovSteps.step(Math.round(RemoteView.fov()), steps));
+        } else if (FovSteps.step(before, steps) != before) {
+            FovOverrides.set(camera.cameraId(), FovSteps.step(before, steps));
         }
+        FpvClientPayloads.playFov(Integer.signum(Math.round(RemoteView.fov()) - before));
         FpvHud.fovChanged();
     }
 

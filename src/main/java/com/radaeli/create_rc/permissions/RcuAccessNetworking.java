@@ -2,6 +2,7 @@ package com.radaeli.create_rc.permissions;
 
 import com.radaeli.create_rc.client.rcu.RcuAccessClientPayloads;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.create_rc.rcu.RcuRegistry;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -12,7 +13,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Registers the payloads of the RCU's screen; client handlers stay off the dedicated server. */
 public final class RcuAccessNetworking {
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "4";
 
     private RcuAccessNetworking() {
     }
@@ -22,6 +23,12 @@ public final class RcuAccessNetworking {
         boolean client = FMLEnvironment.dist.isClient();
         registrar.playToClient(RcuAccessPayloads.Snapshot.TYPE, RcuAccessPayloads.Snapshot.STREAM_CODEC,
                 client ? RcuAccessClientPayloads::snapshot : ignored());
+        registrar.playToClient(RcuAccessPayloads.UnitName.TYPE, RcuAccessPayloads.UnitName.STREAM_CODEC,
+                client ? RcuAccessClientPayloads::unitName : ignored());
+        registrar.playToServer(RcuAccessPayloads.Rename.TYPE, RcuAccessPayloads.Rename.STREAM_CODEC,
+                RcuAccessNetworking::rename);
+        registrar.playToServer(RcuAccessPayloads.AskName.TYPE, RcuAccessPayloads.AskName.STREAM_CODEC,
+                RcuAccessNetworking::askName);
         registrar.playToServer(RcuAccessPayloads.SetMode.TYPE, RcuAccessPayloads.SetMode.STREAM_CODEC,
                 RcuAccessNetworking::setMode);
         registrar.playToServer(RcuAccessPayloads.SetRedstoneOutput.TYPE,
@@ -35,6 +42,19 @@ public final class RcuAccessNetworking {
     private static <T extends CustomPacketPayload> IPayloadHandler<T> ignored() {
         return (payload, context) -> {
         };
+    }
+
+    private static void rename(RcuAccessPayloads.Rename payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> RcuAccessService.rename(player, payload.rcuId(), payload.name()));
+        }
+    }
+
+    private static void askName(RcuAccessPayloads.AskName payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            context.enqueueWork(() -> context.reply(new RcuAccessPayloads.UnitName(payload.rcuId(),
+                    RcuRegistry.nameOf(player.server, payload.rcuId()))));
+        }
     }
 
     private static void setMode(RcuAccessPayloads.SetMode payload, IPayloadContext context) {

@@ -22,7 +22,7 @@ Segue todos os padrões do T2 (`VALIDACAO-CONTROLE-T2.md`): mesmo item vestível
 | `ACTIVATE` | 30 ticks | A esquerda pega pela bochecha e levanta, polegar no stick. A direita pega o mastro perto da ponta (deitado para a esquerda, ao longo da traseira) e o gira para cima em torno da dobradiça do canto traseiro direito até ficar em pé (clique). Depois a direita vai para a bochecha, ao lado do d-pad. |
 | `DEACTIVATE` | 30 ticks | A direita sai do d-pad, pega o mastro no alto e o deita de novo para a esquerda (clique). A esquerda abaixa e solta, e ele balança. |
 
-- **Em uso:** a esquerda fica na bochecha com o polegar no stick (que o acompanha); a direita fica na bochecha ao lado do d-pad. O T1 tem um stick só: WASD o movem, as setas não movem nada.
+- **Em uso:** a esquerda fica na bochecha com o polegar no stick (que o acompanha); a direita fica na bochecha ao lado do d-pad. O T1 tem um stick só: WASD o movem (e o d-pad responde a IJKL, desde a 0.2.1), as setas não movem nada.
 - **Mastro:** gira 90° em torno de z, no plano da traseira. Em pé, forma um L com as costas do controle. Como o controle em uso fica inclinado com a face para os olhos, o mastro em pé se inclina para o rosto e aparece no alto da tela em primeira pessoa.
 
 ## Código

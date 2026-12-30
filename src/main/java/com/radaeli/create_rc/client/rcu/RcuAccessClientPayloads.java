@@ -16,4 +16,8 @@ public final class RcuAccessClientPayloads {
             }
         });
     }
+
+    public static void unitName(RcuAccessPayloads.UnitName payload, IPayloadContext context) {
+        context.enqueueWork(() -> RcuNames.heard(payload.rcuId(), payload.name()));
+    }
 }

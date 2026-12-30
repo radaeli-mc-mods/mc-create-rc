@@ -106,7 +106,7 @@ public final class FpvHud {
     private static int antennaBars = 4;
     private static boolean antennaWarning;
     private static boolean outOfRange;
-    private static boolean noAntenna;
+    private static String unitName = "";
     /** The interference drawn over the live image, eased so it swells and fades instead of jumping. */
     private static float interference;
     private static int coverageCountdown;
@@ -137,6 +137,7 @@ public final class FpvHud {
             dismissed = false;
             if (session == null || session.equals(payload.session())) {
                 session = null;
+                FovOverrides.clear();
                 if (next == FpvSignal.CONNECTION_LOST) {
                     lostUntil = Util.getMillis() + LOST_MESSAGE_MILLIS;
                 }
@@ -149,6 +150,7 @@ public final class FpvHud {
         if (!payload.session().equals(session)) {
             LATENCY.reset();
             GPS.reset();
+            FovOverrides.clear();
             linkPercent = -1;
             transitionUntil = Util.getMillis() + payload.transitionMillis();
         }
@@ -160,8 +162,8 @@ public final class FpvHud {
         antennaBars = payload.linkBars();
         antennaWarning = payload.linkWarning();
         outOfRange = payload.outOfRange();
-        noAntenna = payload.noAntenna();
         GPS.update(payload.gps());
+        unitName = payload.unitName();
         statusAt = Util.getMillis();
         lostUntil = 0;
     }
@@ -174,6 +176,7 @@ public final class FpvHud {
     static void dismiss() {
         dismissed = true;
         session = null;
+        FovOverrides.clear();
     }
 
     /** The player asked for a view: what the server says about it is shown. */
@@ -186,6 +189,7 @@ public final class FpvHud {
         dismissed = false;
         lostUntil = 0;
         LATENCY.reset();
+        FovOverrides.clear();
     }
 
     /**
@@ -474,7 +478,7 @@ public final class FpvHud {
             GPS.heading(GpsReadout.heading(forward.x, forward.y, forward.z, up.x, up.y, up.z));
         }
         Player player = Minecraft.getInstance().player;
-        return new FpvHudElements.Readout(camera, shown, live, piloting, LATENCY.millis(now), linkPercent, noAntenna,
+        return new FpvHudElements.Readout(unitName, camera, shown, live, piloting, LATENCY.millis(now), linkPercent,
                 outOfRange, antennaQuality, antennaBars, antennaWarning, speed, pose == null ? null : pose.position().y,
                 now < fovMessageUntil, fovOwn, Math.round(RemoteView.fov()), now, GPS.view(),
                 player == null ? null : player.getPosition(partialTick));

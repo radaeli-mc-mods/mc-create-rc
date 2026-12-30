@@ -233,10 +233,11 @@ public final class FpvPayloads {
      * @param outOfRange the player is beyond the range; the session is interrupted and waits for the link to return
      * @param noAntenna the installation has no antenna, so the view reaches only Create's native range
      * @param gps the installation's GPS module and position
+     * @param unitName the name its owner gave the installation, or empty
      */
     public record Status(UUID session, int signal, float speed, boolean piloting, int transitionMillis,
                          int linkQuality, int linkBars, boolean linkWarning, boolean outOfRange, boolean noAntenna,
-                         GpsReport gps)
+                         GpsReport gps, String unitName)
             implements CustomPacketPayload {
         public static final int INTERVAL_TICKS = 5;
         public static final Type<Status> TYPE = new Type<>(id("fpv_status"));
@@ -253,10 +254,11 @@ public final class FpvPayloads {
                     buf.writeBoolean(value.outOfRange());
                     buf.writeBoolean(value.noAntenna());
                     writeGps(buf, value.gps());
+                    buf.writeUtf(value.unitName());
                 },
                 buf -> new Status(buf.readUUID(), buf.readVarInt(), buf.readFloat(), buf.readBoolean(),
                         buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
-                        buf.readBoolean(), readGps(buf)));
+                        buf.readBoolean(), readGps(buf), buf.readUtf()));
 
         /** A boolean for the module; with it, one for the position, and only then the position itself. */
         private static void writeGps(FriendlyByteBuf buf, GpsReport gps) {

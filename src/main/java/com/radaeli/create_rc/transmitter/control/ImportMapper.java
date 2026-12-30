@@ -14,14 +14,15 @@ import java.util.function.Predicate;
  * slot ids, the game code moves the frequency pairs.
  *
  * <ul>
- *     <li><b>Linked Controller</b>, six buttons in Create's order W S A D Space Shift: each goes to the slot with the
- *     same role and keeps its key. On the T1 that is the d-pad and the switches of the same names; on the T2 and T3
- *     the d-pad and two face buttons.</li>
+ *     <li><b>Linked Controller</b>, six buttons in Create's order W S A D Space Shift: the four directions go to the
+ *     left stick, whose keys they are on every tier, and Space and Shift keep their keys on the T1's switches of the same
+ *     names or on two face buttons of the T2 and T3.</li>
  *     <li><b>Tweaked Controllers</b>, fifteen buttons and ten axis directions in GLFW's gamepad order: each goes to the
  *     same position of the gamepad. The Guide button, which the layouts have no place for, takes M1 where there
  *     is one. A T1 has only the d-pad, A, B, the shoulders and the left stick; the rest is left out.</li>
- *     <li><b>Linked Typewriter</b>, one entry per GLFW key: first the body button whose default key is that key, then
- *     the free body buttons in order, then the free keypad keys. Each keeps its original key.</li>
+ *     <li><b>Linked Typewriter</b>, one entry per GLFW key: first the direction of the left stick or the body button
+ *     whose default key is that key, then the free body buttons in order, then the free keypad keys. Each keeps its
+ *     original key.</li>
  * </ul>
  * What does not fit is reported by its source number, never dropped silently.
  */
@@ -54,9 +55,9 @@ public final class ImportMapper {
     public static final int LINKED_BUTTONS = 6;
     private static final int[] LINKED_KEYS = {GlfwKeys.W, GlfwKeys.S, GlfwKeys.A, GlfwKeys.D, GlfwKeys.SPACE,
             GlfwKeys.LEFT_SHIFT};
-    private static final String[] LINKED_T1 = {"w", "s", "a", "d", "space", "shift"};
-    private static final String[] LINKED_PAD = {"dpad_up", "dpad_down", "dpad_left", "dpad_right", "face_down",
-            "face_right"};
+    /** The buttons Space and Shift go to. */
+    private static final String[] LINKED_T1 = {"space", "shift"};
+    private static final String[] LINKED_PAD = {"face_down", "face_right"};
 
     /** Tweaked's layout: buttons are GLFW's 15, then ten axis directions. */
     public static final int TWEAKED_BUTTONS = GlfwKeys.PAD_BUTTONS;
@@ -77,13 +78,31 @@ public final class ImportMapper {
             if (!present.test(i)) {
                 continue;
             }
-            if (layout.button(ids[i]) == null) {
+            Placement placement = i >= 4 ? new Placement(i, Part.BUTTON, ids[i - 4], KeyRef.key(LINKED_KEYS[i]))
+                    : leftStick(layout, i, LINKED_KEYS[i]);
+            if (placement == null) {
                 leftOut.add(i);
             } else {
-                placements.add(new Placement(i, Part.BUTTON, ids[i], KeyRef.key(LINKED_KEYS[i])));
+                placements.add(placement);
             }
         }
         return new Result(placements, leftOut);
+    }
+
+    /** The direction of the left stick whose default key is {@code glfwKey}, or {@code null}. */
+    private static Placement leftStick(ControlLayout layout, int source, int glfwKey) {
+        KeyRef key = KeyRef.key(glfwKey);
+        for (ControlLayout.Axis axis : layout.axes()) {
+            if (axis.id().startsWith("left_")) {
+                if (key.equals(axis.defaultPositive())) {
+                    return new Placement(source, Part.AXIS_POSITIVE, axis.id(), key);
+                }
+                if (key.equals(axis.defaultNegative())) {
+                    return new Placement(source, Part.AXIS_NEGATIVE, axis.id(), key);
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -154,8 +173,12 @@ public final class ImportMapper {
         int n = glfwKeys.length;
         Placement[] placed = new Placement[n];
         Set<String> taken = new HashSet<>();
-        // The button whose own key is that key.
+        // The stick's direction or the button whose own key is that key.
         for (int i = 0; i < n; i++) {
+            placed[i] = leftStick(layout, i, glfwKeys[i]);
+            if (placed[i] != null) {
+                continue;
+            }
             for (ControlLayout.Button button : layout.buttons()) {
                 if (!button.keypad() && !taken.contains(button.id()) && button.defaultKey().code() == glfwKeys[i]
                         && button.defaultKey().type() == KeyRef.KEYSYM) {
