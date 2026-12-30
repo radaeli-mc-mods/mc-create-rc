@@ -12,13 +12,14 @@
     python blockbench/tools/compare_in_game.py tooltips       each item's tooltip, as it is and with Shift held, in both languages
     python blockbench/tools/compare_in_game.py transmitter_keypad   the T3's keypad closed, opening, open and lit, on another player
     python blockbench/tools/compare_in_game.py transmitter_controls   each controller's body with its controls held, on another player
+    python blockbench/tools/compare_in_game.py transmitter_hand   each transmitter in another player's right and left hand
     python blockbench/tools/compare_in_game.py transmitter_beacon   the blinking tips of a connected T3, at night
     python blockbench/tools/compare_in_game.py screens        every screen in three sizes and both languages; fails on hidden controls and cut texts
     python blockbench/tools/compare_in_game.py icons          the item icons in the inventory and on the hotbar
     python blockbench/tools/compare_in_game.py blocks             bench of blocks
 
 With REVIEW_SHADERS=<a pack's file name in runs/client/shaderpacks> the game runs with Iris and that pack.
-REVIEW_QUICK=1 keeps the screens to one size and one language, to look at a change before the whole round.
+REVIEW_QUICK=1 keeps the screens to one size and one language, and transmitter_hand to the T3, to look at a change before the whole round.
 REVIEW_GRADLE_ARGS are passed on to Gradle, as in -Pr_ui_lib_jar=<path> to review with a library not yet published.
 
 Opens a game window for about a minute; it must stay open, though not in front. Shots and sheet (folha.png) go to runs/visual-review/jogo/<piece> (outside Git: they show

@@ -187,6 +187,8 @@ public final class VisualReview {
             screens();
         } else if (PIECE.equals("transmitter_controls")) {
             controls();
+        } else if (PIECE.equals("transmitter_hand")) {
+            handHeld();
         } else if (PIECE.equals("transmitter_keypad")) {
             keypad();
         } else if (PIECE.equals("rcu_gps")) {
@@ -783,6 +785,57 @@ public final class VisualReview {
             pause(5);
         }
         client(() -> Minecraft.getInstance().level.removeEntity(-80, Entity.RemovalReason.DISCARDED));
+    }
+
+    /** Each transmitter in another player's right and left hand: where the hand is on it, from every side. */
+    private static void handHeld() {
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        server(VisualReview::spectate);
+        client(() -> {
+            RemotePlayer other = new RemotePlayer(Minecraft.getInstance().level, new GameProfile(new UUID(3, 9), "review"));
+            other.setId(-82);
+            other.moveTo(7.5, Y, -8, 180, 0);
+            other.setYHeadRot(180);
+            other.setYBodyRot(180);
+            other.setOldPosAndRot();
+            Minecraft.getInstance().level.addEntity(other);
+        });
+        for (TransmitterTier tier : QUICK ? new TransmitterTier[]{TransmitterTier.ADVANCED} : TransmitterTier.values()) {
+            for (boolean right : new boolean[]{true, false}) {
+                double side = right ? 1 : -1;
+                String name = "t" + (tier.ordinal() + 1) + (right ? "-direita" : "-esquerda");
+                client(() -> {
+                    RemotePlayer other = (RemotePlayer) Minecraft.getInstance().level.getEntity(-82);
+                    other.setItemSlot(EquipmentSlot.MAINHAND, right ? item("create_rc:" + tier.modelId()) : ItemStack.EMPTY);
+                    other.setItemSlot(EquipmentSlot.OFFHAND, right ? ItemStack.EMPTY : item("create_rc:" + tier.modelId()));
+                });
+                double hand = 7.5 + side * .37;
+                server(p -> look(p, hand + side * 1.5, Y + .75, -8.1, hand, Y + .65, -8.1));
+                pause(12);
+                shot(name + "-lado");
+                server(p -> look(p, hand, Y + .8, -9.7, hand, Y + .65, -8.1));
+                pause(6);
+                shot(name + "-frente");
+                server(p -> look(p, hand + side * 1, Y + 1.5, -9.1, hand, Y + .65, -8.1));
+                pause(6);
+                shot(name + "-cima");
+                // Where putting it on begins, which must be where it was held.
+                server(p -> look(p, hand + side * 1.5, Y + .75, -8.1, hand, Y + .65, -8.1));
+                pause(6);
+                client(() -> {
+                    RemotePlayer other = (RemotePlayer) Minecraft.getInstance().level.getEntity(-82);
+                    other.setItemSlot(EquipmentSlot.CHEST, item("create_rc:" + tier.modelId()));
+                });
+                send(new TransmitterPayloads.Pose(new UUID(3, 9), TransmitterMotion.EQUIP, right));
+                for (int tick = 0; tick < 5; tick++) {
+                    shot(name + "-vestindo-" + tick, 1);
+                }
+                pause((int) TransmitterMotion.EQUIP.length(tier));
+                client(() -> ((RemotePlayer) Minecraft.getInstance().level.getEntity(-82))
+                        .setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY));
+            }
+        }
+        client(() -> Minecraft.getInstance().level.removeEntity(-82, Entity.RemovalReason.DISCARDED));
     }
 
     /** Tells the game the pointer is at (x, y) of the open menu, without moving the computer's own. */

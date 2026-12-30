@@ -2,13 +2,13 @@
 // Solves the held item's display transforms (thirdperson_* and firstperson_*) so the transmitter in the hand is
 // exactly the first frame of the equip animation: TransmitterRig.inHand (third person, the arm in vanilla's ITEM
 // pose) and TransmitterRig.viewInHand (first person). The T1 and the T2 hang by their side; the T3 case hangs by its
-// handle, the lid away from the leg (TransmitterShape.InHand). Keep the poses here in step with TransmitterRig and the
+// handle, in the middle of the hand (palm), the lid away from the leg (TransmitterShape.InHand). Keep the poses here in step with TransmitterRig and the
 // grips with TransmitterShape, run it for a tier, and copy the printed values into that tier's .bbmodel display
 // (maxError must stay near 0, in pixels); then export.
 // node blockbench/transmitter-held-display.mjs <basic|intermediate|advanced>
 const side=x=>({grip:[x,2,8],turn:[0,0,90],view:{at:[0.4,-0.38,-0.8],turn:[40,-18,0],point:[8,6,6]}});
 const TIER={basic:side(15.5),intermediate:side(16.5),
-  advanced:{grip:[8,3.5,-0.5],turn:[90,90,0],view:{at:[0.48,-0.21,-0.83],turn:[95,-58,0],point:[8,3.5,-0.5]}}}[process.argv[2]];
+  advanced:{grip:[8,3.5,-0.5],turn:[90,90,0],palm:2,view:{at:[0.48,-0.21,-0.83],turn:[95,-58,0],point:[8,3.5,-0.5]}}}[process.argv[2]];
 if(!TIER){console.error('usage: node blockbench/transmitter-held-display.mjs <basic|intermediate|advanced>');process.exit(1);}
 const r=d=>d*Math.PI/180, D=a=>a*180/Math.PI;
 const mul=(A,B)=>A.map((row,i)=>B[0].map((_,j)=>row.reduce((s,_,k)=>s+A[i][k]*B[k][j],0)));
@@ -36,12 +36,12 @@ function tpChain(right,disp,m){ // vanilla, entity px
   const Rd=xyz(rot);
   return add(Pv,ap(mul(Rarm,Mh),add(add(o,t),ap(Rd,sc(sub(m,[8,8,8]),disp.s)))));
 }
-const handRig=right=>{const Pv=[right?-5:5,2,0];const o=[right?1:-1,2,-10];const e=add(Pv,ap(mul(Rx(ARMX),mul(Rx(r(-90)),Ry(r(180)))),o));return ap(F,e)};
+const handRig=right=>{const Pv=[right?-5:5,2,0];const o=[right?1:-1,2-(TIER.palm??0),-10];const e=add(Pv,ap(mul(Rx(ARMX),mul(Rx(r(-90)),Ry(r(180)))),o));return ap(F,e)};
 function inHand(right){ const Rp=turned(TIER.turn,right); const A=sub(handRig(right),ap(Rp,sc(sub(grip(right),P),SCALE))); return {A,Rp}; }
 function desired(right,m){const {A,Rp}=inHand(right);return ap(F,add(A,ap(Rp,sc(sub(m,P),SCALE))));}
 const Mh=mul(Rx(ARMX),mul(Rx(r(-90)),Ry(r(180))));
 const RdTP=mul(T(Mh),mul(F,turned(TIER.turn,true)));
-const tpDisp={r:euler(RdTP),s:SCALE,t:ap(RdTP,sc(sub([8,8,8],grip(true)),SCALE))};
+const tpDisp={r:euler(RdTP),s:SCALE,t:ap(RdTP,sc(sub([8,8,8],grip(true)),SCALE)).map((x,i)=>i===1?x-(TIER.palm??0):x)};
 // ---- first person
 const viewInHand=right=>{const V=TIER.view,Rp=turned(V.turn,right),at=[right?V.at[0]:-V.at[0],V.at[1],V.at[2]];
   return {A:sub(at,ap(Rp,sc(sub(flip(V.point,right),P),VIEW_SCALE))),Rp};};
