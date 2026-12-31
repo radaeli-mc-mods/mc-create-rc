@@ -19,6 +19,7 @@
     python blockbench/tools/compare_in_game.py label_gun      the Label Gun in the hand, its dialog and what goggles show about a labelled link
     python blockbench/tools/compare_in_game.py icons          the item icons in the inventory and on the hotbar
     python blockbench/tools/compare_in_game.py blocks             bench of blocks
+    python blockbench/tools/compare_in_game.py media_kit      the captures of the project page (docs/MEDIA_KIT.md), over real terrain
 
 With REVIEW_SHADERS=<a pack's file name in runs/client/shaderpacks> the game runs with Iris and that pack.
 REVIEW_QUICK=1 keeps the screens to one size and one language, and transmitter_hand to the T3, to look at a change before the whole round.
