@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Registers the transmitter payloads; client handlers only on the physical client. */
 public final class TransmitterNetworking {
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "5";
 
     private TransmitterNetworking() {
     }
@@ -53,6 +53,8 @@ public final class TransmitterNetworking {
                 (payload, context) -> onServer(context, player -> TransmitterConfigService.clear(player, payload)));
         registrar.playToServer(ConfigPayloads.Discover.TYPE, ConfigPayloads.Discover.STREAM_CODEC,
                 (payload, context) -> onServer(context, player -> TransmitterConfigService.discover(player, payload)));
+        registrar.playToServer(ConfigPayloads.RequestSignals.TYPE, ConfigPayloads.RequestSignals.STREAM_CODEC,
+                (payload, context) -> onServer(context, player -> TransmitterConfigService.sendSignals(player, payload)));
         registrar.playToServer(ConfigPayloads.Import.TYPE, ConfigPayloads.Import.STREAM_CODEC,
                 (payload, context) -> onServer(context, player -> TransmitterConfigService.importFrom(player, payload)));
         registrar.playToServer(ConfigPayloads.Learn.TYPE, ConfigPayloads.Learn.STREAM_CODEC,
@@ -63,6 +65,8 @@ public final class TransmitterNetworking {
                 client ? TransmitterClientPayloads::learnOffer : ignored());
         registrar.playToClient(ConfigPayloads.ImportReport.TYPE, ConfigPayloads.ImportReport.STREAM_CODEC,
                 client ? TransmitterClientPayloads::importReport : ignored());
+        registrar.playToClient(ConfigPayloads.Signals.TYPE, ConfigPayloads.Signals.STREAM_CODEC,
+                client ? TransmitterClientPayloads::signals : ignored());
         registrar.playToClient(ConfigPayloads.DiscoveryResult.TYPE, ConfigPayloads.DiscoveryResult.STREAM_CODEC,
                 client ? TransmitterClientPayloads::discoveryResult : ignored());
     }

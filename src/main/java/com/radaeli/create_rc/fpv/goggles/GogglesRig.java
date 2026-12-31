@@ -182,7 +182,11 @@ public final class GogglesRig {
 
     /** Where a point of the head's space is on the screen of the hand pass, {x, y} from -1 to 1, for a view straight ahead. */
     public static float[] screenOf(float[] inHead, float aspect) {
-        float[] view = rootToView(inHead, 0F);
+        return screenOfView(rootToView(inHead, 0F), aspect);
+    }
+
+    /** The same for a point of camera space. */
+    public static float[] screenOfView(float[] view, float aspect) {
         double depth = Math.max(0.05D, -view[2]) * Math.tan(Math.toRadians(HAND_FOV_DEGREES) / 2D);
         return new float[]{(float) (view[0] / (depth * aspect)), (float) (view[1] / depth)};
     }

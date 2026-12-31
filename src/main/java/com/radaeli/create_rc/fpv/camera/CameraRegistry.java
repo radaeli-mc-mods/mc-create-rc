@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,11 +50,17 @@ public final class CameraRegistry {
      *
      * @param sublevel  the sublevel holding the camera, or {@code null} for a static camera
      * @param pos       block position; plot coordinates for a camera on a sublevel
-     * @param facing    the direction the lens looks
+     * @param facing    the direction away from the camera's base
+     * @param heading   where a camera facing up or down looks once its head is level
+     * @param pitch     the pitch of its head, in degrees ({@link CameraAngle#pitch})
      * @param linkedRcu the static RCU a static camera is linked to, if any
      */
     public record CameraRef(UUID id, ResourceKey<Level> dimension, @Nullable UUID sublevel, BlockPos pos,
-                            Direction facing, float fov, @Nullable UUID linkedRcu) {
+                            Direction facing, Direction heading, int pitch, float fov, @Nullable UUID linkedRcu) {
+        /** Where the head looks, relative to what holds the camera. */
+        public Quaterniond view() {
+            return CameraPose.viewRotation(FpvCameraBlock.mount(facing, heading), pitch);
+        }
     }
 
     private record Place(ResourceKey<Level> dimension, BlockPos pos) {
@@ -231,7 +238,8 @@ public final class CameraRegistry {
         SubLevel containing = Sable.HELPER.getContaining(level, pos);
         UUID sublevel = containing == null ? null : containing.getUniqueId();
         return new CameraRef(id, level.dimension(), sublevel, pos.immutable(),
-                camera.getBlockState().getValue(FpvCameraBlock.FACING), camera.fov(), camera.linkedRcu());
+                camera.getBlockState().getValue(FpvCameraBlock.FACING), camera.getBlockState().getValue(FpvCameraBlock.HEADING),
+                camera.pitch(), camera.fov(), camera.linkedRcu());
     }
 
     private static CameraSelection.Camera toSelection(MinecraftServer server, CameraRef ref) {

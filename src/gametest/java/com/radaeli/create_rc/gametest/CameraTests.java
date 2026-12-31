@@ -18,11 +18,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -126,6 +128,57 @@ public final class CameraTests {
                     check(CameraRegistry.all(server).stream().noneMatch(ref -> ref.id().equals(id[0])),
                             "a removed camera is still listed");
                 })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    /** On the floor, from above: sneaking puts the base down, and turned forward the camera looks the way its player did. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "camera_angle", timeoutTicks = 200)
+    public static void sneakingFlipsACameraAndItsAngleTurnsTheView(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        BlockPos pos = new BlockPos(3050, 100, 4000);
+        RcuScene.force(level, pos, 1);
+        ServerPlayer player = RcuScene.placer(level);
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ItemStack stack = new ItemStack(ModContent.FPV_CAMERA_ITEM.get());
+                    BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                    player.setXRot(80);
+                    player.setYRot(-90);
+                    player.setYHeadRot(-90);
+                    BlockState down = ModContent.FPV_CAMERA.get()
+                            .getStateForPlacement(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit));
+                    check(down != null && down.getValue(FpvCameraBlock.FACING) == Direction.DOWN, "looking down gave " + down);
+                    player.setShiftKeyDown(true);
+                    BlockState standing = ModContent.FPV_CAMERA.get()
+                            .getStateForPlacement(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit));
+                    player.setShiftKeyDown(false);
+                    check(standing != null && standing.getValue(FpvCameraBlock.FACING) == Direction.UP
+                            && standing.getValue(FpvCameraBlock.HEADING) == Direction.EAST, "sneaking gave " + standing);
+                    level.setBlock(pos, standing, 3);
+                })
+                .thenWaitUntil(() -> check(cameraId(level, pos) != null, "identity not assigned yet"))
+                .thenExecute(() -> {
+                    FpvCameraBlockEntity camera = camera(level, pos);
+                    check(camera.angle() == 0, "a new camera is turned by " + camera.angle());
+                    camera.setAngle(500);
+                    check(camera.angle() == 90, "the angle must be clamped to 90, not " + camera.angle());
+                    CompoundTag saved = camera.saveWithFullMetadata(level.registryAccess());
+                    check(FpvCameraBlockEntity.loadStatic(pos, camera.getBlockState(), saved, level.registryAccess())
+                            instanceof FpvCameraBlockEntity loaded && loaded.angle() == 90 && loaded.fov() == camera.fov(),
+                            "the angle did not survive saving");
+                    CameraRef ref = CameraRegistry.find(server, camera.cameraId()).orElseThrow();
+                    Vector3d look = ref.view().transform(new Vector3d(0, 0, -1));
+                    Vector3d up = ref.view().transform(new Vector3d(0, 1, 0));
+                    check(look.distance(1, 0, 0) < 1e-6 && up.distance(0, 1, 0) < 1e-6,
+                            "turned forward it must look east and upright, not " + look + " with " + up + " up");
+                    check(camera.getBlockState().rotate(level, pos, Rotation.CLOCKWISE_90).getValue(FpvCameraBlock.HEADING)
+                            == Direction.SOUTH, "a turned vehicle must turn the camera's heading");
+                })
+                .thenExecute(() -> level.removeBlock(pos, false))
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
     }

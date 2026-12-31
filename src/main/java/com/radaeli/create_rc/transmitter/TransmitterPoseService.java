@@ -63,6 +63,11 @@ public final class TransmitterPoseService {
         return ACTIVE.containsKey(player);
     }
 
+    /** Whether the player's transmitter is in use or moving, so that it cannot be swapped for another. */
+    public static boolean isBusy(ServerPlayer player) {
+        return isActive(player.getUUID()) || moving(player);
+    }
+
     /** The item was put on from {@code hand}: that hand brings it to the chest, the other takes the strap. */
     public static void equippedFromHand(ServerPlayer player, InteractionHand hand) {
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();

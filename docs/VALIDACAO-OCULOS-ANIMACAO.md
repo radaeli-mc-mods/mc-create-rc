@@ -38,6 +38,13 @@
 - `ItemInHandLayerMixin` esconde o item da mão livre enquanto ela trabalha.
 - Com Curios e um capacete ao mesmo tempo, o óculos é desenhado 10% maior em volta da cabeça, para não atravessar o capacete.
 
+### Na mão e ao vestir
+
+- **Modelo na mão.** O óculos tem o modelo 3D na mão, no chão e na moldura, e o sprite só no inventário, como os transmissores. É o mesmo `.bbmodel` do óculos usado: o exportador junta as três partes em `fpv_goggles_worn_full*.json`, com o display do `.bbmodel`.
+- **Pose.** A mão segura a lateral da armação, que aponta para a frente e um pouco para baixo, e a tira pende embaixo dela. Em primeira pessoa é igual: as lentes ficam para cima e viradas para o jogador, e a tira pende. Os números estão em `GogglesHold` e no display do `.bbmodel`; `GogglesHoldTest` acusa a diferença.
+- **Vestir parte da mão.** Entre os ticks 0 e 9 o óculos gira da pose da mão até ficar em pé, e a tira se abre (`GogglesPutOn.Pose.held`). A mão segura o mesmo ponto da armação do começo ao fim (`GogglesHold.grip`): em terceira pessoa ela o leva num arco em volta do ombro, na frente do corpo e no alcance do braço (`GogglesHold.carried`), então nada escorrega nem se solta dela.
+- **Piscada corrigida.** O cliente põe o óculos na cabeça na hora do clique, mas a animação só começava quando o servidor respondia; nesse intervalo ele aparecia em repouso na cabeça. Agora ela começa junto com o clique (`HandEquip.Client`), e a resposta do servidor não a reinicia. O transmissor tinha a mesma causa e recebeu a mesma correção.
+
 ## Verificações automáticas
 
 | Verificação | Comando | Resultado |

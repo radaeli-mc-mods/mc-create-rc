@@ -27,14 +27,21 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 
 - **What it does:** Radio controllers you wear on your chest and raise with **`U`**. They send on/off buttons and analog sticks to any frequency you choose.
 - **Highlights:** **T1** has 8 buttons and 1 stick · **T2** has 16 buttons, 2 sticks and 2 triggers · **T3** is a briefcase with 22 buttons, 2 sticks, 2 triggers and a **40-key keypad** in its lid.
-- **Controls:** Keyboard, mouse or gamepad · **`I`** opens the configuration, where **Find links** picks up the receivers of the vehicle and **Copy from…** takes the setup of another controller · **Right-Click** a **Redstone Link** with a transmitter in hand to assign its frequency to a control.
+- **Controls:** Keyboard, mouse or gamepad · **`I`** opens the configuration, where **Find links** picks up the receivers of the vehicle, **Pick signal** lists the ones around you by name and **Copy from…** takes the setup of another controller · **Right-Click** a **Redstone Link** with a transmitter in hand to assign its frequency to a control.
 - **Crafting:** **T1** on a **Crafting Table**. **T2** and **T3** are upgrades of the previous one and keep its setup and its link to the RCU.
+
+### Label Gun
+
+- **What it does:** Gives names to your signals. Label a **Redstone Link** as "Landing gear" and you no longer have to remember its two items.
+- **Highlights:** Works on vehicles and in the world · any **Goggles** show the label when you look at the link · **Pick signal** in a transmitter's configuration lists the signals of the vehicle and of the links near you by label, and then the ones without a label, by the block they are placed on.
+- **Controls:** **Right-Click** a **Redstone Link** to see its signal and write, change or remove its label.
+- **Crafting:** On a **Crafting Table**.
 
 ### FPV
 
 - **What it does:** Wear the **FPV Goggles** and see through the **FPV Cameras** of your vehicle, even from very far away.
-- **Highlights:** Several cameras per vehicle · field of view from `30` to `110`, set on the camera with a **Wrench** or changed while you watch · a HUD with link, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
-- **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching.
+- **Highlights:** Several cameras per vehicle · field of view from `30` to `110`, set on the camera with a **Wrench** or changed while you watch · the angle of each camera, set with a **Wrench** on its side arms · the goggles also show what **Engineer's Goggles** show · a HUD with link, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
+- **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching · **Sneak** while placing a camera to flip its base, for example to stand it on the floor.
 - **Crafting:** No recipe yet for the camera and the goggles: take them from the creative inventory.
 
 ### Antennas & GPS
@@ -72,6 +79,7 @@ Yes. Server options live in `create_rc-server.toml`, and your HUD layout is save
 | `maxSublevelsPerPlayer` / `maxSublevelsGlobal` | Server | `2` / `16` | How many vehicles can be kept loaded, per player and in total |
 | `allowTerrainGeneration` | Server | `true` | Whether a remote vehicle can generate new terrain |
 | `viewDistance` | Server | `8` | How far you see around a camera in another dimension or very far away, in chunks |
+| `nearbyRange` | Server | `64` | How far from you **Pick signal** finds links outside your vehicle, in blocks. `0` lists only the vehicle's |
 | `maxSessions` | Server | `16` | How many players can watch through cameras at the same time |
 
 ---

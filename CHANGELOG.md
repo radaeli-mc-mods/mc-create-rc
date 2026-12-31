@@ -2,6 +2,28 @@
 
 All notable player-facing changes to Create: RC are listed here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Added the Label Gun: right-click a Redstone Link to see its signal and give it a name, on a vehicle or in the world.
+- Added the label of a Redstone Link to what goggles show when you look at it.
+- Added Pick signal to the transmitter configuration screen: a list of the signals on your vehicle and near you, by label. The unlabelled ones come last, each with the block its Redstone Link is placed on.
+- Added an angle to the FPV camera, set with a wrench on its side arms. A camera on the floor can now look forward.
+- Added Create's goggle information to the FPV goggles: they show what Engineer's Goggles show.
+- Added a 3D model for the FPV goggles in the hand, on the ground, and in item frames; you hold them by the side of the frame.
+
+### Changed
+
+- Changed placing an FPV camera while sneaking to flip it, so that its base sits on the block you click.
+- Changed the boxes on the side arms of the FPV camera to set its angle; the field of view is on its other faces.
+- Changed using a transmitter from the hand to swap it with the one you are wearing. A raised transmitter has to be lowered first.
+- Changed the animation for putting the goggles on to start from the hand that holds them.
+
+### Fixed
+
+- Fixed the goggles flashing on the head for an instant before the animation for putting them on started.
+
 ## [0.2.1] - 2026-12-30
 
 ### Added

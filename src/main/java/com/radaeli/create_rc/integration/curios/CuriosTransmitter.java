@@ -47,6 +47,22 @@ public final class CuriosTransmitter {
         return true;
     }
 
+    /** Puts {@code stack} where the worn transmitter is and returns that one; with none worn, nothing is moved. */
+    public static ItemStack replace(Player player, ItemStack stack) {
+        return handler(player).map(handler -> {
+            IDynamicStackHandler stacks = handler.getStacks();
+            for (int i = 0; i < stacks.getSlots(); i++) {
+                ItemStack worn = stacks.getStackInSlot(i);
+                if (Transmitters.isTransmitter(worn)) {
+                    ItemStack back = worn.copy();
+                    stacks.setStackInSlot(i, stack.copyAndClear());
+                    return back;
+                }
+            }
+            return stack;
+        }).orElse(stack);
+    }
+
     private static int freeSlot(Player player) {
         return handler(player).map(handler -> {
             IDynamicStackHandler stacks = handler.getStacks();

@@ -7,6 +7,7 @@
     python blockbench/tools/compare_in_game.py rcu_selection  the RCU's outline with each upgrade
     python blockbench/tools/compare_in_game.py fpv_camera     the camera, its two states, six directions and outline
     python blockbench/tools/compare_in_game.py fpv_goggles    the goggles on the head: at rest, coming down and over the eyes
+    python blockbench/tools/compare_in_game.py fpv_goggles_hand   the goggles in each hand, on their way to the head and put on by a real use
     python blockbench/tools/compare_in_game.py fpv_goggles_helmets   the goggles in their Curios slot, over Minecraft's helmets
     python blockbench/tools/compare_in_game.py fpv_hud        the FPV HUD of a named vehicle: going in, every element, a stick held, going out
     python blockbench/tools/compare_in_game.py tooltips       each item's tooltip, as it is and with Shift held, in both languages
@@ -15,6 +16,7 @@
     python blockbench/tools/compare_in_game.py transmitter_hand   each transmitter in another player's right and left hand
     python blockbench/tools/compare_in_game.py transmitter_beacon   the blinking tips of a connected T3, at night
     python blockbench/tools/compare_in_game.py screens        every screen in three sizes and both languages; fails on hidden controls and cut texts
+    python blockbench/tools/compare_in_game.py label_gun      the Label Gun in the hand, its dialog and what goggles show about a labelled link
     python blockbench/tools/compare_in_game.py icons          the item icons in the inventory and on the hotbar
     python blockbench/tools/compare_in_game.py blocks             bench of blocks
 

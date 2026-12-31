@@ -18,20 +18,24 @@ class CameraPoseTest {
         assertEquals(expected.z, actual.z, EPS, "z of " + actual);
     }
 
+    /** A camera mounted along {@code facing}; one facing up or down is headed south, as before headings existed. */
+    private static Quaterniond mounted(int[] facing) {
+        return CameraPose.mount(facing[0], facing[1], facing[2], 0, 1);
+    }
+
     @Test
     void lensIsTheFaceCentreOffsetAlongTheFacing() {
         double reach = 0.5 + CameraPose.LENS_OFFSET;
         for (int[] f : FACINGS) {
-            Vector3d lens = CameraPose.lensPosition(10, 64, -3, f[0], f[1], f[2]);
+            Vector3d lens = CameraPose.lensPosition(10, 64, -3, mounted(f));
             assertVec(new Vector3d(10.5 + f[0] * reach, 64.5 + f[1] * reach, -2.5 + f[2] * reach), lens);
         }
     }
 
     @Test
-    void localRotationMapsMinusZToTheFacing() {
+    void mountMapsMinusZToTheFacing() {
         for (int[] f : FACINGS) {
-            Vector3d look = CameraPose.localRotation(f[0], f[1], f[2]).transform(new Vector3d(0, 0, -1));
-            assertVec(new Vector3d(f[0], f[1], f[2]), look);
+            assertVec(new Vector3d(f[0], f[1], f[2]), mounted(f).transform(new Vector3d(0, 0, -1)));
         }
     }
 
@@ -41,21 +45,52 @@ class CameraPoseTest {
             if (f[1] != 0) {
                 continue;
             }
-            Vector3d up = CameraPose.localRotation(f[0], f[1], f[2]).transform(new Vector3d(0, 1, 0));
-            assertVec(new Vector3d(0, 1, 0), up);
+            assertVec(new Vector3d(0, 1, 0), mounted(f).transform(new Vector3d(0, 1, 0)));
         }
     }
 
     @Test
     void verticalCamerasPutNorthOrSouthAtTheTopOfTheImage() {
-        assertVec(new Vector3d(0, 0, -1), CameraPose.localRotation(0, 1, 0).transform(new Vector3d(0, 1, 0)));
-        assertVec(new Vector3d(0, 0, 1), CameraPose.localRotation(0, -1, 0).transform(new Vector3d(0, 1, 0)));
+        assertVec(new Vector3d(0, 0, -1), CameraPose.mount(0, 1, 0, 0, 1).transform(new Vector3d(0, 1, 0)));
+        assertVec(new Vector3d(0, 0, 1), CameraPose.mount(0, -1, 0, 0, 1).transform(new Vector3d(0, 1, 0)));
+    }
+
+    /** Standing on the floor or hung from the ceiling, a quarter turn forward looks along the heading, horizon level. */
+    @Test
+    void aVerticalCameraTurnedForwardLooksAlongItsHeadingUpright() {
+        for (int facingY : new int[]{-1, 1}) {
+            for (int[] h : new int[][]{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}) {
+                Quaterniond view = CameraPose.viewRotation(CameraPose.mount(0, facingY, 0, h[0], h[1]),
+                        CameraAngle.pitch(facingY, CameraAngle.MAX));
+                assertVec(new Vector3d(h[0], 0, h[1]), view.transform(new Vector3d(0, 0, -1)));
+                assertVec(new Vector3d(0, 1, 0), view.transform(new Vector3d(0, 1, 0)));
+            }
+        }
+    }
+
+    @Test
+    void aWallCameraTurnedUpLooksUp() {
+        Quaterniond view = CameraPose.viewRotation(CameraPose.mount(1, 0, 0, 0, 1), CameraAngle.pitch(0, 45));
+        Vector3d look = view.transform(new Vector3d(0, 0, -1));
+        assertVec(new Vector3d(Math.sqrt(0.5), Math.sqrt(0.5), 0), look);
+        // The lens turns with the head.
+        assertVec(new Vector3d(look).mul(0.5 + CameraPose.LENS_OFFSET).add(0.5, 0.5, 0.5),
+                CameraPose.lensPosition(0, 0, 0, view));
+    }
+
+    @Test
+    void anglesStayOnTheStepsAndInRange() {
+        assertEquals(45, CameraAngle.snap(44));
+        assertEquals(-45, CameraAngle.snap(-46));
+        assertEquals(0, CameraAngle.snap(2));
+        assertEquals(CameraAngle.MAX, CameraAngle.snap(500));
+        assertEquals(-CameraAngle.MAX, CameraAngle.snap(-500));
     }
 
     @Test
     void rotationsAreUnitAndRightHanded() {
         for (int[] f : FACINGS) {
-            Quaterniond q = CameraPose.localRotation(f[0], f[1], f[2]);
+            Quaterniond q = mounted(f);
             assertEquals(1.0, q.lengthSquared(), EPS);
             // Image right (+X) must be forward x up, so the image is not mirrored.
             Vector3d right = q.transform(new Vector3d(1, 0, 0));
@@ -68,7 +103,7 @@ class CameraPoseTest {
     @Test
     void worldRotationWithIdentityHolderEqualsLocal() {
         for (int[] f : FACINGS) {
-            Quaterniond local = CameraPose.localRotation(f[0], f[1], f[2]);
+            Quaterniond local = mounted(f);
             Quaternionf world = CameraPose.worldRotation(new Quaterniond(), local);
             assertEquals(local.x, world.x, 1e-6);
             assertEquals(local.y, world.y, 1e-6);
@@ -80,7 +115,7 @@ class CameraPoseTest {
     @Test
     void holderRotationTurnsTheLookDirection() {
         Quaterniond yawQuarter = new Quaterniond().rotateY(Math.PI / 2);
-        Quaternionf world = CameraPose.worldRotation(yawQuarter, CameraPose.localRotation(0, 0, -1));
+        Quaternionf world = CameraPose.worldRotation(yawQuarter, CameraPose.mount(0, 0, -1, 0, 1));
         Vector3d look = new Vector3d(0, 0, -1);
         world.transform(look);
         // North turned a quarter turn about +Y (counter-clockwise from above) looks west.

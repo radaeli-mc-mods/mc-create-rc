@@ -37,6 +37,7 @@ public final class LoadingConfig {
     private static final ModConfigSpec.IntValue RANGE_TIER4_BLOCKS;
     private static final ModConfigSpec.DoubleValue RANGE_DEGRADATION_ZONE;
     private static final ModConfigSpec.BooleanValue RANGE_CROSSES_DIMENSIONS;
+    private static final ModConfigSpec.IntValue NEARBY_SIGNAL_RANGE;
     private static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
 
     static {
@@ -101,6 +102,11 @@ public final class LoadingConfig {
                         "When false, it is unlimited only within the dimension of the installation.")
                 .define("unlimitedCrossesDimensions", true);
         builder.pop();
+        builder.comment("The signals a transmitter's screen offers to pick from.").push("signals");
+        NEARBY_SIGNAL_RANGE = builder.comment("How far from the player, in blocks, Redstone Links are listed besides those of the bound vehicle.",
+                        "0 lists only the bound vehicle's.")
+                .defineInRange("nearbyRange", 64, 0, 256);
+        builder.pop();
         DEBUG_LOGGING = builder.comment("Logs every loading and streaming decision.").define("debugLogging", false);
         SPEC = builder.build();
     }
@@ -130,6 +136,11 @@ public final class LoadingConfig {
 
     public static int maxSublevelsGlobal() {
         return read("maxSublevelsGlobal", MAX_GLOBAL::get, 16);
+    }
+
+    /** How far from the player links are offered as signals to pick, in blocks. */
+    public static int nearbySignalRange() {
+        return read("nearbySignalRange", NEARBY_SIGNAL_RANGE::get, 64);
     }
 
     public static int simulationRadius() {

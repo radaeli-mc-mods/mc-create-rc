@@ -213,6 +213,17 @@ public final class TransmitterConfigScreen extends UiScreen {
         }
     }
 
+    /** Lists the signals the player asked for; the picked one goes on the control they asked it for. */
+    public void pickSignal(List<ConfigPayloads.SignalEntry> signals) {
+        ControlLayout.Slot slot = editor.takePicking();
+        if (slot != null && modal() == null) {
+            showModal(SignalDialog.pick(signals, editor.pair(slot), pair -> {
+                closeModal();
+                editor.setFrequency(slot, pair.first(), pair.second());
+            }));
+        }
+    }
+
     /* Input. */
 
     /** The controllers carried that can be copied, to pick one. */

@@ -42,7 +42,7 @@ public final class ItemTooltips {
         return List.of(ModContent.REMOTE_CONTROL_UNIT, ModContent.FPV_CAMERA, ModContent.FPV_GOGGLES,
                 ModContent.BASIC_CONTROLLER, ModContent.INTERMEDIATE_CONTROLLER, ModContent.ADVANCED_CONTROLLER,
                 ModContent.COPPER_ANTENNA, ModContent.BRASS_ANTENNA, ModContent.DISH_ANTENNA,
-                ModContent.ENDER_ANTENNA, ModContent.GPS_MODULE);
+                ModContent.ENDER_ANTENNA, ModContent.GPS_MODULE, ModContent.LABEL_GUN);
     }
 
     private static void describe(ItemLike what) {
