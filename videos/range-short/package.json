@@ -1,0 +1,26 @@
+{
+  "name": "create-rc-range-short",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion project of the release short of Create: RC, How far can it go?",
+  "scripts": {
+    "studio": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "clips": "node scripts/prepare-clips.mjs",
+    "sounds": "node scripts/make-static-sound.mjs",
+    "draft": "remotion render Draft out/draft.mp4 --scale=0.5 --crf=28",
+    "render": "remotion render Short out/create-rc-short.mp4 --codec=h264 --crf=14 --x264-preset=slow --pixel-format=yuv420p --color-space=bt709 --audio-codec=aac --audio-bitrate=320k"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "6.0.2",
+    "@remotion/cli": "4.0.550",
+    "@remotion/studio": "4.0.550",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "7.0.2"
+  }
+}
