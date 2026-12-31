@@ -274,7 +274,7 @@
     },
     "view": {
       "rotation": [
-        24,
+        28,
         145,
         0
       ]
@@ -289,7 +289,7 @@
     "files": [
       {
         "path": "assets/create_rc/models/media_kit/fpv_camera.json",
-        "sha256": "bdf3243bf26a03aec8a00f627595d7ee445a874dc6a63c89ca46e269252b1d2b"
+        "sha256": "2df57139152f8811d0454487feda18c4502c217eb04ca4867829d5dbafca7003"
       },
       {
         "path": "assets/create_rc/textures/block/fpv_camera_observing.png",

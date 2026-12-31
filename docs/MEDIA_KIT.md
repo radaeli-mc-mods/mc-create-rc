@@ -31,7 +31,7 @@ node tools/media-kit/captures.mjs                      # recorta para docs/galle
 | Caminho | Conteúdo |
 | --- | --- |
 | `tools/media-kit/manifests/media-kit.json` | Textos, lineup do hero, vitrines e receitas dos renders |
-| `tools/media-kit/stage-resources.mjs` | Monta cada peça na pose do jogo: antenas para fora, tampa do T3 aberta, antenas e GPS na RCU, ícones dos itens |
+| `tools/media-kit/stage-resources.mjs` | Monta cada peça na pose do jogo: antenas para fora, tampa do T3 aberta, antenas e GPS na RCU, câmera no chão com a cabeça para a frente, ícones dos itens |
 | `tools/media-kit/theme/` | Tema dos mods Radaeli, cópia do Fly By Instruments; não edite só neste mod |
 | `tools/media-kit/assets/title.png` | Título do hero. **Provisório**: o nome em texto, até a arte final chegar |
 | `tools/media-kit/assets/renders/` | Renders transparentes e proveniência |
