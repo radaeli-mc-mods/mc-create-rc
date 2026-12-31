@@ -17,7 +17,7 @@ public final class CameraOutline {
             {0, 0, 14, 16, 16, 16},  // bulkhead
             {1, 5, 4, 3, 11, 14},    // fork_west
             {13, 5, 4, 15, 11, 14},  // fork_east
-            {5, 5, 11, 11, 11, 14},  // coil
+            {5, 6, 11, 11, 10, 14},  // coil, lower than the arms: level with them it flickers in a head turned 90 degrees
             {13, 11, 12, 15, 15, 14}, // dipole
             {13, 15, 12, 15, 16, 14} // dipole_tip
     };
