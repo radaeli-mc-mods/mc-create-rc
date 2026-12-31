@@ -1,0 +1,317 @@
+{
+  "theme": "../theme",
+  "outputDir": "../../../docs/gallery/media-kit",
+  "provenanceFile": "../assets/renders/provenance.json",
+  "sections": {
+    "hero": {
+      "layout": "hero-group",
+      "title": "Create: RC",
+      "titleImage": "../assets/title.png",
+      "description": "Fly your Create contraptions from afar, through a camera on the nose.",
+      "aside": "Please return to sender.",
+      "lineup": [
+        {
+          "image": "../assets/renders/brass_antenna.png",
+          "alt": "Remote Control Unit with a Brass Antenna",
+          "x": 170,
+          "floor": 385,
+          "width": 205,
+          "row": 0,
+          "tint": "#DBEAF5"
+        },
+        {
+          "image": "../assets/renders/intermediate_controller.png",
+          "alt": "Intermediate transmitter with its antenna out",
+          "x": 555,
+          "floor": 385,
+          "width": 410,
+          "row": 0,
+          "tint": "#F6E3C8"
+        },
+        {
+          "image": "../assets/renders/fpv_goggles.png",
+          "alt": "FPV Goggles",
+          "x": 310,
+          "floor": 500,
+          "width": 235,
+          "row": 1,
+          "tint": "#F6E3C8"
+        },
+        {
+          "image": "../assets/renders/fpv_camera.png",
+          "alt": "FPV Camera",
+          "x": 575,
+          "floor": 500,
+          "width": 165,
+          "row": 1,
+          "tint": "#DBEAF5"
+        }
+      ],
+      "scale": 2
+    },
+    "transmitters": {
+      "layout": "showcase",
+      "columns": 3,
+      "entries": [
+        {
+          "title": "RC Transmitter (T1)",
+          "image": "../assets/renders/basic_controller.png",
+          "description": "Eight buttons, one stick and a folding mast. Enough to get off the ground."
+        },
+        {
+          "title": "RC Transmitter (T2)",
+          "image": "../assets/renders/intermediate_controller.png",
+          "description": "Two sticks and two triggers, for when one thumb is not enough."
+        },
+        {
+          "title": "RC Transmitter (T3)",
+          "image": "../assets/renders/advanced_controller.png",
+          "description": "A whole briefcase of controls, with a keypad hidden in the lid."
+        }
+      ]
+    },
+    "antennas": {
+      "layout": "showcase",
+      "columns": 2,
+      "entries": [
+        {
+          "title": "Copper Antenna",
+          "image": "../assets/renders/copper_antenna.png",
+          "description": "Your first step past the airfield fence.",
+          "backdrop": "../assets/renders/copper_antenna_item.png"
+        },
+        {
+          "title": "Brass Antenna",
+          "image": "../assets/renders/brass_antenna.png",
+          "description": "For flights well beyond the horizon.",
+          "backdrop": "../assets/renders/brass_antenna_item.png"
+        },
+        {
+          "title": "Dish Antenna",
+          "image": "../assets/renders/dish_antenna.png",
+          "description": "Turns to look at you, and reaches even farther.",
+          "backdrop": "../assets/renders/dish_antenna_item.png"
+        },
+        {
+          "title": "Ender Antenna",
+          "image": "../assets/renders/ender_antenna.png",
+          "description": "No limit at all. Not even the dimension you are in.",
+          "backdrop": "../assets/renders/ender_antenna_item.png"
+        }
+      ]
+    },
+    "gear": {
+      "layout": "showcase",
+      "columns": 3,
+      "entries": [
+        {
+          "title": "Remote Control Unit",
+          "image": "../assets/renders/remote_control_unit.png",
+          "description": "The heart of the vehicle. Your controllers and goggles link to it."
+        },
+        {
+          "title": "FPV Camera",
+          "image": "../assets/renders/fpv_camera.png",
+          "description": "Mount it on the nose, tilt it with a Wrench and enjoy the view."
+        },
+        {
+          "title": "FPV Goggles",
+          "image": "../assets/renders/fpv_goggles.png",
+          "description": "Pull them down and you are on board, without leaving the ground."
+        },
+        {
+          "title": "GPS Module",
+          "image": "../assets/renders/gps_module.png",
+          "description": "Puts a compass, the coordinates and the distance on your HUD.",
+          "backdrop": "../assets/renders/gps_module_item.png"
+        },
+        {
+          "title": "Label Gun",
+          "image": "../assets/renders/label_gun.png",
+          "description": "Names your Redstone Links, so nobody has to remember two items."
+        }
+      ]
+    }
+  },
+  "blockAssetDefaults": {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui"
+  },
+  "blockAssets": [
+    {
+      "id": "basic_controller",
+      "model": "create_rc:media_kit/basic_controller",
+      "output": "../assets/renders/basic_controller.png",
+      "view": {
+        "rotation": [
+          42,
+          -28,
+          0
+        ]
+      }
+    },
+    {
+      "id": "intermediate_controller",
+      "model": "create_rc:media_kit/intermediate_controller",
+      "output": "../assets/renders/intermediate_controller.png",
+      "view": {
+        "rotation": [
+          42,
+          -28,
+          0
+        ]
+      }
+    },
+    {
+      "id": "advanced_controller",
+      "model": "create_rc:media_kit/advanced_controller",
+      "output": "../assets/renders/advanced_controller.png",
+      "view": {
+        "rotation": [
+          30,
+          -28,
+          0
+        ]
+      }
+    },
+    {
+      "id": "copper_antenna",
+      "model": "create_rc:media_kit/copper_antenna",
+      "output": "../assets/renders/copper_antenna.png"
+    },
+    {
+      "id": "brass_antenna",
+      "model": "create_rc:media_kit/brass_antenna",
+      "output": "../assets/renders/brass_antenna.png"
+    },
+    {
+      "id": "dish_antenna",
+      "model": "create_rc:media_kit/dish_antenna",
+      "output": "../assets/renders/dish_antenna.png"
+    },
+    {
+      "id": "ender_antenna",
+      "model": "create_rc:media_kit/ender_antenna",
+      "output": "../assets/renders/ender_antenna.png"
+    },
+    {
+      "id": "remote_control_unit",
+      "model": "create_rc:media_kit/remote_control_unit",
+      "output": "../assets/renders/remote_control_unit.png"
+    },
+    {
+      "id": "fpv_camera",
+      "model": "create_rc:media_kit/fpv_camera",
+      "output": "../assets/renders/fpv_camera.png",
+      "view": {
+        "rotation": [
+          24,
+          145,
+          0
+        ]
+      }
+    },
+    {
+      "id": "fpv_goggles",
+      "model": "create_rc:media_kit/fpv_goggles",
+      "output": "../assets/renders/fpv_goggles.png",
+      "view": {
+        "rotation": [
+          20,
+          150,
+          0
+        ]
+      }
+    },
+    {
+      "id": "gps_module",
+      "model": "create_rc:media_kit/gps_module",
+      "output": "../assets/renders/gps_module.png"
+    },
+    {
+      "id": "label_gun",
+      "model": "create_rc:media_kit/label_gun",
+      "output": "../assets/renders/label_gun.png",
+      "view": {
+        "rotation": [
+          15,
+          60,
+          0
+        ]
+      }
+    },
+    {
+      "id": "copper_antenna_item",
+      "model": "create_rc:media_kit/copper_antenna_item",
+      "output": "../assets/renders/copper_antenna_item.png",
+      "view": {
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "brass_antenna_item",
+      "model": "create_rc:media_kit/brass_antenna_item",
+      "output": "../assets/renders/brass_antenna_item.png",
+      "view": {
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "dish_antenna_item",
+      "model": "create_rc:media_kit/dish_antenna_item",
+      "output": "../assets/renders/dish_antenna_item.png",
+      "view": {
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ender_antenna_item",
+      "model": "create_rc:media_kit/ender_antenna_item",
+      "output": "../assets/renders/ender_antenna_item.png",
+      "view": {
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "gps_module_item",
+      "model": "create_rc:media_kit/gps_module_item",
+      "output": "../assets/renders/gps_module_item.png",
+      "view": {
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

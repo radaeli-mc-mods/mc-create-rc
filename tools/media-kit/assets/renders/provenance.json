@@ -1,0 +1,561 @@
+[
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        42,
+        -28,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "basic_controller",
+    "model": "create_rc:media_kit/basic_controller",
+    "output": "../assets/renders/basic_controller.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/basic_controller.json",
+        "sha256": "9a080511457af080aa1531a8fe2cc205986b33283a0b6465c5bedb5cb7557088"
+      },
+      {
+        "path": "assets/create_rc/textures/item/basic_controller_bound.png",
+        "sha256": "9a57121255ef86a0b7298099e1366ac50ea7661ed94b751738d72cf5e9ef39fe"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        42,
+        -28,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "intermediate_controller",
+    "model": "create_rc:media_kit/intermediate_controller",
+    "output": "../assets/renders/intermediate_controller.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/intermediate_controller.json",
+        "sha256": "4d631650c98bf281c47395994c7d176d30f2a38cdce9b4ef5ba8950c2ea206b3"
+      },
+      {
+        "path": "assets/create_rc/textures/item/intermediate_controller_bound.png",
+        "sha256": "a342141d3c193b3cdb3be771585e7e3cb4374388820f79604e8ba3fef06d4883"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        -28,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "advanced_controller",
+    "model": "create_rc:media_kit/advanced_controller",
+    "output": "../assets/renders/advanced_controller.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/advanced_controller.json",
+        "sha256": "298b405ce6a478a3b87bf741d6825bbed7b986d82f425353b20c2979d83369e0"
+      },
+      {
+        "path": "assets/create_rc/textures/item/advanced_controller_bound.png",
+        "sha256": "d71fb32c94b1ad02d97075a81f9db7a52232304b126082a4936a918b18a2cd28"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "copper_antenna",
+    "model": "create_rc:media_kit/copper_antenna",
+    "output": "../assets/renders/copper_antenna.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/copper_antenna.json",
+        "sha256": "ca233faa21d94ec8a315d8b3948b4e8aac043810084ec054742338c22a8b5351"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit_powered.png",
+        "sha256": "ded1aa7094c9617f25aab5e5390fa45805d972717dabfec05666a8a872c40e33"
+      },
+      {
+        "path": "assets/create_rc/textures/block/rcu_antenna_t1.png",
+        "sha256": "6101c4a62b9bc2e64ac5d89f6ae32a7af889fc5e752d11b7a09a3f0f95a75ff8"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "brass_antenna",
+    "model": "create_rc:media_kit/brass_antenna",
+    "output": "../assets/renders/brass_antenna.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/brass_antenna.json",
+        "sha256": "b787c15ac8f4daee22860880a15824c07663f51600d8b8edec2546e5f42de85a"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit_powered.png",
+        "sha256": "ded1aa7094c9617f25aab5e5390fa45805d972717dabfec05666a8a872c40e33"
+      },
+      {
+        "path": "assets/create_rc/textures/block/rcu_antenna_t2.png",
+        "sha256": "38db719a2078b6f54fd41e5f07d53cfeaef83d473371de7c0f3458d557d6a7dc"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "dish_antenna",
+    "model": "create_rc:media_kit/dish_antenna",
+    "output": "../assets/renders/dish_antenna.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/dish_antenna.json",
+        "sha256": "7f4b2291f5a40a666708a43c2e186de786d1323ec94f29fa2619913fc448c46e"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit_powered.png",
+        "sha256": "ded1aa7094c9617f25aab5e5390fa45805d972717dabfec05666a8a872c40e33"
+      },
+      {
+        "path": "assets/create_rc/textures/block/rcu_antenna_t3.png",
+        "sha256": "dc2492df37245c5f6ca122f134b625f2661921941d8deb052a6dbec0fcbbdf6d"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "ender_antenna",
+    "model": "create_rc:media_kit/ender_antenna",
+    "output": "../assets/renders/ender_antenna.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/ender_antenna.json",
+        "sha256": "77c37aa32076443735d5e087e213e1c456947c55c51b7385f6bcb950d582f6e1"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit_powered.png",
+        "sha256": "ded1aa7094c9617f25aab5e5390fa45805d972717dabfec05666a8a872c40e33"
+      },
+      {
+        "path": "assets/create_rc/textures/block/rcu_antenna_t4.png",
+        "sha256": "10121750ec87f9a362f3ab8dac5466bb0188ae43430994bf281d1c19feb0a302"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "remote_control_unit",
+    "model": "create_rc:media_kit/remote_control_unit",
+    "output": "../assets/renders/remote_control_unit.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/remote_control_unit.json",
+        "sha256": "2e4eac5e3617a005d3c0523df35a2dd95e09ce4f57b1bde4587425f4ae1a986b"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit_powered.png",
+        "sha256": "ded1aa7094c9617f25aab5e5390fa45805d972717dabfec05666a8a872c40e33"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit.png",
+        "sha256": "d7fbc0eef4796eca47bdfcdb83bcb9e82c1669c56d58492fab8404ba4238872d"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        24,
+        145,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "fpv_camera",
+    "model": "create_rc:media_kit/fpv_camera",
+    "output": "../assets/renders/fpv_camera.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/fpv_camera.json",
+        "sha256": "bdf3243bf26a03aec8a00f627595d7ee445a874dc6a63c89ca46e269252b1d2b"
+      },
+      {
+        "path": "assets/create_rc/textures/block/fpv_camera_observing.png",
+        "sha256": "4a993dfaa9b842ed26ab075ca948aedf4f4d250dd742ef033d421312644d2404"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        20,
+        150,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "fpv_goggles",
+    "model": "create_rc:media_kit/fpv_goggles",
+    "output": "../assets/renders/fpv_goggles.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/fpv_goggles.json",
+        "sha256": "92745fde93bc17c39823296bbd39480375af7a6a121ded8f03178c5f47b941f0"
+      },
+      {
+        "path": "assets/create_rc/textures/item/fpv_goggles_worn_bound.png",
+        "sha256": "d5e6a182ae8cc0825376445c5abe149b5ad0d51c23caee5b3f23cc50a2991e0c"
+      },
+      {
+        "path": "assets/create_rc/textures/item/fpv_goggles_worn_live.png",
+        "sha256": "c5921f5d437268d8a3952c8118fcd435bbb1609a7a454761df7df2df4c07496a"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        30,
+        225,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "gps_module",
+    "model": "create_rc:media_kit/gps_module",
+    "output": "../assets/renders/gps_module.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/gps_module.json",
+        "sha256": "56c6afeb759f6691e064860a1e9a12d048ef28ee2d79ce678111cae2702aba7b"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit_powered.png",
+        "sha256": "ded1aa7094c9617f25aab5e5390fa45805d972717dabfec05666a8a872c40e33"
+      },
+      {
+        "path": "assets/create_rc/textures/block/remote_control_unit.png",
+        "sha256": "d7fbc0eef4796eca47bdfcdb83bcb9e82c1669c56d58492fab8404ba4238872d"
+      },
+      {
+        "path": "assets/create_rc/textures/block/rcu_gps.png",
+        "sha256": "6d6bcc27e891357ac2ed494a87d20a7859cccbfd941ad4a89309a90a1d8cdb0b"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        15,
+        60,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "label_gun",
+    "model": "create_rc:media_kit/label_gun",
+    "output": "../assets/renders/label_gun.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/label_gun.json",
+        "sha256": "3075d2a4e6d54e7ad0df9ba51fc69b5eadd297347cbdea9ee76a4041b91b5975"
+      },
+      {
+        "path": "assets/create_rc/textures/item/label_gun_held.png",
+        "sha256": "ba97bfc93b1fef786897ef2f8b4270365d9e28df6cc1b203f318edcc4c8e22d2"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "copper_antenna_item",
+    "model": "create_rc:media_kit/copper_antenna_item",
+    "output": "../assets/renders/copper_antenna_item.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/copper_antenna_item.json",
+        "sha256": "2923dceb9657665d77868055833e2d317919572c05bdf67e266daae1db9ef6f7"
+      },
+      {
+        "path": "assets/create_rc/textures/item/copper_antenna.png",
+        "sha256": "67a6035f55939d7c17eb5f805db5c8c39e7d39aaa5219528ac6e92437b2688e3"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "brass_antenna_item",
+    "model": "create_rc:media_kit/brass_antenna_item",
+    "output": "../assets/renders/brass_antenna_item.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/brass_antenna_item.json",
+        "sha256": "cc8b7920093595d5650ce8c1aa036365fd2cc760ddc7fe6d4ebe00206f8bd023"
+      },
+      {
+        "path": "assets/create_rc/textures/item/brass_antenna.png",
+        "sha256": "9bab5fdca82e379403ab84e0fe68bd900c9079bbc34357d8c57ab1ddc2942db4"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "dish_antenna_item",
+    "model": "create_rc:media_kit/dish_antenna_item",
+    "output": "../assets/renders/dish_antenna_item.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/dish_antenna_item.json",
+        "sha256": "a08ddd763b16a4d7c39aa7bf3b8d901fb0d2f76fce821516c4fcce54bef6b838"
+      },
+      {
+        "path": "assets/create_rc/textures/item/dish_antenna.png",
+        "sha256": "5451ec5543d05ecc562bc2b7309b4a1420a57910acede1ff89e1b50cf2f2ca05"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "ender_antenna_item",
+    "model": "create_rc:media_kit/ender_antenna_item",
+    "output": "../assets/renders/ender_antenna_item.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/ender_antenna_item.json",
+        "sha256": "a13a5882864d4a17f82c14681c406737d47e38b5f0d4b6638bcfa572133ad894"
+      },
+      {
+        "path": "assets/create_rc/textures/item/ender_antenna.png",
+        "sha256": "f8cd980786dded7dbee86ccd4b8eb96acb3c52128cad45daabd2a1d68c4dc2eb"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  },
+  {
+    "source": {
+      "type": "resources",
+      "dir": "../.cache/resources"
+    },
+    "view": {
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "size": 1024,
+    "margin": 0.06,
+    "antialias": false,
+    "shading": "gui",
+    "id": "gps_module_item",
+    "model": "create_rc:media_kit/gps_module_item",
+    "output": "../assets/renders/gps_module_item.png",
+    "files": [
+      {
+        "path": "assets/create_rc/models/media_kit/gps_module_item.json",
+        "sha256": "d4608f987cfdbdb440e628ad4960c3ddb758507480f0ede10ff6f62baa9dc769"
+      },
+      {
+        "path": "assets/create_rc/textures/item/gps_module.png",
+        "sha256": "365673b521cc61beb91b61d54b78335e4d3487b1a2136a66f1dc35270fda416a"
+      }
+    ],
+    "engine": "5b37a31a53555452927eb47214db3df3aefdb745"
+  }
+]

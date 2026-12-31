@@ -115,6 +115,7 @@ public final class VisualReview {
     private static final String PIECE = System.getProperty("create_rc.review.piece", "");
     private static final String RCU = "create_rc:remote_control_unit";
     private static final int Y = 150;
+    private static final String MEDIA_KIT = "media_kit";
     private static final int TIMEOUT_TICKS = 3000;
 
     private record Step(int tick, Runnable client, Consumer<ServerPlayer> server) {
@@ -158,6 +159,11 @@ public final class VisualReview {
 
     private static void script() {
         pause(10);
+        if (PIECE.equals(MEDIA_KIT)) {
+            mediaKit();
+            finish();
+            return;
+        }
         server(p -> {
             ServerLevel l = p.serverLevel();
             l.setDayTime(5000);
@@ -213,11 +219,92 @@ public final class VisualReview {
                 antennaOnAnother(PIECE);
             }
         }
+        finish();
+    }
+
+    private static void finish() {
         pause(10);
         client(() -> {
             System.out.println("REVIEW DONE");
             Minecraft.getInstance().stop();
         });
+    }
+
+    /**
+     * The captures of the project page (docs/MEDIA_KIT.md), over real terrain: the RCU's screen, the T2's configuration
+     * and the view from a vehicle's camera with the T2 in use.
+     */
+    private static void mediaKit() {
+        BlockPos[] at = new BlockPos[1]; // the raft, found with the terrain
+        server(p -> {
+            fly(p);
+            BlockPos meadow = p.serverLevel().findClosestBiome3d(biome -> biome.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE),
+                    new BlockPos(0, Y, 0), 6400, 32, 64).getFirst();
+            at[0] = meadow.atY(p.serverLevel().getChunk(meadow).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
+                    meadow.getX(), meadow.getZ()) + 24);
+            System.out.println("REVIEW AT " + at[0]);
+            p.serverLevel().setDayTime(2500);
+            p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
+            p.serverLevel().getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, p.server);
+            BlockPos raft = at[0];
+            // The raft rests on the south edge of a deck, so that its camera sees nothing but the land.
+            BlockPos.betweenClosed(raft.offset(-3, -1, -7), raft.offset(3, -1, 1))
+                    .forEach(pos -> p.serverLevel().setBlock(pos, Blocks.SPRUCE_PLANKS.defaultBlockState(), 2));
+            look(p, raft.getX() + .5, raft.getY() + 1.62, raft.getZ() - 3, raft.getX() + .5, raft.getY() + 1.4, raft.getZ() + 1);
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+        });
+        pause(200);
+        server(p -> {
+            still(p.serverLevel(), at[0], true, RCU, "brass_antenna", "gps_module");
+        });
+        pause(80);
+        ControlLayout layout = ControlLayout.of(TransmitterTier.INTERMEDIATE);
+        List<net.minecraft.world.item.Item> marks = List.of(Items.REDSTONE, Items.LEVER, Items.FEATHER, Items.TNT, Items.LANTERN,
+                Items.OAK_BOAT, Items.IRON_DOOR, Items.BELL, Items.SPYGLASS, Items.COMPASS, Items.PISTON, Items.GOLD_INGOT);
+        server(p -> {
+            RcuEntry entry = RcuRegistry.indexOf(p.server).entries().stream().filter(each -> each.sublevelId() != null).findFirst().orElseThrow();
+            RemoteControlUnitBlockEntity unit = RcuRegistry.unitAt(p.serverLevel(), new BlockPos(entry.location().x(),
+                    entry.location().y(), entry.location().z()));
+            unit.setOwner(p.getUUID());
+            RcuRegistry.rename(p.server, unit, "Skyhook");
+            TransmitterBindings bindings = TransmitterBindings.EMPTY;
+            for (int i = 0; i < layout.slots().size(); i++) {
+                bindings = bindings.withPair(layout, layout.slots().get(i), FrequencyPair.of(new ItemStack(marks.get(i % marks.size())),
+                        new ItemStack(i < marks.size() ? Items.COPPER_INGOT : Items.IRON_INGOT)));
+            }
+            ItemStack goggles = item("create_rc:fpv_goggles");
+            ItemStack transmitter = item("create_rc:intermediate_controller");
+            for (ItemStack stack : List.of(goggles, transmitter)) {
+                stack.set(ModContent.RCU_BINDING.get(), new RcuBinding(entry.id()));
+            }
+            TransmitterBindings.store(transmitter, bindings);
+            p.setItemSlot(EquipmentSlot.HEAD, goggles);
+            p.setItemSlot(EquipmentSlot.CHEST, transmitter);
+            RcuAccessService.openScreen(p, p.serverLevel(), unit.getBlockPos());
+        });
+        prepare("en_us", new int[]{1920, 1080});
+        pause(30);
+        client(() -> pointAt(-20, -20));
+        pause(4);
+        shot("rcu_screen");
+        server(ServerPlayer::closeContainer);
+        pause(5);
+        server(TransmitterConfigService::openWorn);
+        pause(20);
+        config(screen -> screen.openTab(1));
+        pause(20);
+        shot("transmitter_screen");
+        client(() -> Minecraft.getInstance().setScreen(null));
+        pause(5);
+        press(InputConstants.KEY_Y);
+        pause(80);
+        press(InputConstants.KEY_U);
+        pause(140);
+        client(() -> hold(true, InputConstants.KEY_W, InputConstants.KEY_D));
+        pause(10);
+        shot("fpv_hud");
+        client(() -> hold(false, InputConstants.KEY_W, InputConstants.KEY_D));
     }
 
     /** The inventory: every item, then the ones that bind bound to an RCU beside Create's items; the same on the hotbar. */
@@ -1413,6 +1500,11 @@ public final class VisualReview {
      * An RCU with {@code upgrades} on a raft, dropped turning onto a slab so that it comes to rest turned and leaning.
      */
     private static void raft(ServerLevel l, BlockPos raft, boolean camera, String rcu, String... upgrades) {
+        RigidBodyHandle.of(still(l, raft, camera, rcu, upgrades)).addLinearAndAngularVelocity(new Vector3d(), new Vector3d(0, 1.6, 0));
+    }
+
+    /** The raft, resting on a slab instead of turning on it. */
+    private static ServerSubLevel still(ServerLevel l, BlockPos raft, boolean camera, String rcu, String... upgrades) {
         l.setBlock(new BlockPos(raft.getX() + 1, Y, raft.getZ()), Blocks.STONE_SLAB.defaultBlockState(), 2);
         Set<BlockPos> blocks = new HashSet<>();
         BlockPos.betweenClosed(raft.offset(-1, 0, -1), raft.offset(1, 0, 1)).forEach(pos -> {
@@ -1428,9 +1520,8 @@ public final class VisualReview {
         for (String upgrade : upgrades) {
             install(l, raft.above(), upgrade);
         }
-        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(l, raft, blocks, new BoundingBox3i(
+        return SubLevelAssemblyHelper.assembleBlocks(l, raft, blocks, new BoundingBox3i(
                 raft.getX() - 1, raft.getY(), raft.getZ() - 1, raft.getX() + 1, raft.getY() + 1, raft.getZ() + 1));
-        RigidBodyHandle.of(subLevel).addLinearAndAngularVelocity(new Vector3d(), new Vector3d(0, 1.6, 0));
     }
 
     /** The camera: both states from every side, the six directions, the outline and the FOV box. */
@@ -1869,8 +1960,9 @@ public final class VisualReview {
         opened = true;
         LevelSettings settings = new LevelSettings("review", GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
                 new GameRules(), WorldDataConfiguration.DEFAULT);
-        mc.createWorldOpenFlows().createFreshLevel("review", settings, new WorldOptions(1L, false, false),
-                r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+        mc.createWorldOpenFlows().createFreshLevel("review", settings, new WorldOptions(1L, PIECE.equals(MEDIA_KIT), false),
+                r -> r.registryOrThrow(Registries.WORLD_PRESET)
+                        .getHolderOrThrow(PIECE.equals(MEDIA_KIT) ? WorldPresets.NORMAL : WorldPresets.FLAT).value()
                         .createWorldDimensions(), mc.screen);
     }
 

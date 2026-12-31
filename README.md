@@ -1,4 +1,4 @@
-# Create: RC
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/media-kit/hero.png" alt="Create: RC" width="1600"></p>
 
 An addon for **Create**, **Sable** and **Create Aeronautics**
 
@@ -6,7 +6,7 @@ An addon for **Create**, **Sable** and **Create Aeronautics**
 
 ---
 
-## WHAT IT IS?
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/what_it_is.png" alt="WHAT IT IS?" width="240"></p>
 
 You built a plane, a drone or a truck with **Create Aeronautics**, and its **Linked Controller** stops answering as soon as it flies too far. **Create: RC** turns it into a real remote-controlled vehicle: put a **Remote Control Unit** (**RCU**) on board, link your controller to it, and fly it through the camera on its nose, thousands of blocks away.
 
@@ -14,14 +14,9 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 
 ---
 
-## WHAT CAN IT DO?
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/what_can_it_do.png" alt="WHAT CAN IT DO?" width="240"></p>
 
-### Remote Control Unit
-
-- **What it does:** The heart of the vehicle. Controllers and goggles link to it, and your signals reach every **Redstone Link** receiver on board. Click the title on its screen to give it a name.
-- **Highlights:** Signals also reach parts joined to the vehicle by a **swivel bearing**, **spring**, **rope** or **docking connector**, such as tilting wings · other vehicles nearby do not hear them.
-- **Controls:** **Right-Click** opens its screen, with the antenna and GPS slots, who can connect (**everyone**, **only the owner**, or **a list of players**) and an optional redstone output while someone is piloting.
-- **Crafting:** On a **Crafting Table**, with no brass needed.
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/media-kit/transmitters.png" alt="Transmitters: T1, T2 and T3" width="1600"></p>
 
 ### Transmitters
 
@@ -30,19 +25,9 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 - **Controls:** Keyboard, mouse or gamepad · **`I`** opens the configuration, where **Find links** picks up the receivers of the vehicle, **Pick signal** lists the ones around you by name and **Copy from…** takes the setup of another controller · **Right-Click** a **Redstone Link** with a transmitter in hand to assign its frequency to a control.
 - **Crafting:** **T1** on a **Crafting Table**. **T2** and **T3** are upgrades of the previous one and keep its setup and its link to the RCU; the **T3** also takes a **Linked Typewriter** for its keypad.
 
-### Label Gun
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/in-game/transmitter_screen.png" alt="Configuration of the T2: the left stick, with a key and a pair of items for each direction" width="640"></p>
 
-- **What it does:** Gives names to your signals. Label a **Redstone Link** as "Landing gear" and you no longer have to remember its two items.
-- **Highlights:** Works on vehicles and in the world · any **Goggles** show the label when you look at the link · **Pick signal** in a transmitter's configuration lists the signals of the vehicle and of the links near you by label, and then the ones without a label, by the block they are placed on.
-- **Controls:** **Right-Click** a **Redstone Link** to see its signal and write, change or remove its label.
-- **Crafting:** On a **Crafting Table**.
-
-### FPV
-
-- **What it does:** Wear the **FPV Goggles** and see through the **FPV Cameras** of your vehicle, even from very far away.
-- **Highlights:** Several cameras per vehicle · field of view from `30` to `110`, set on the camera with a **Wrench** or changed while you watch · the angle of each camera, set with a **Wrench** on its side arms · the goggles also show what **Engineer's Goggles** show · a HUD with link, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
-- **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching · **Sneak** while placing a camera to flip its base, for example to stand it on the floor.
-- **Crafting:** The camera and the goggles on a **Crafting Table**, with no brass needed. The goggles are made from **Engineer's Goggles**.
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/media-kit/antennas.png" alt="Antennas on a Remote Control Unit: Copper, Brass, Dish and Ender Antenna" width="1600"></p>
 
 ### Antennas & GPS
 
@@ -51,9 +36,36 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 - **Controls:** Place them in the slots of the RCU's screen. Near the end of the range the picture fills with static; beyond it the link drops, and it returns when you are back in range.
 - **Crafting:** **Copper Antenna** and **GPS Module** on a **Crafting Table**, **Brass Antenna** by **Sequenced Assembly**, **Dish** and **Ender Antenna** with **Mechanical Crafters**. Each antenna is made from the previous one.
 
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/media-kit/gear.png" alt="On board and on the pilot: Remote Control Unit, FPV Camera, FPV Goggles, GPS Module and Label Gun" width="1600"></p>
+
+### Remote Control Unit
+
+- **What it does:** The heart of the vehicle. Controllers and goggles link to it, and your signals reach every **Redstone Link** receiver on board. Click the title on its screen to give it a name.
+- **Highlights:** Signals also reach parts joined to the vehicle by a **swivel bearing**, **spring**, **rope** or **docking connector**, such as tilting wings · other vehicles nearby do not hear them.
+- **Controls:** **Right-Click** opens its screen, with the antenna and GPS slots, who can connect (**everyone**, **only the owner**, or **a list of players**) and an optional redstone output while someone is piloting.
+- **Crafting:** On a **Crafting Table**, with no brass needed.
+
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/in-game/rcu_screen.png" alt="Screen of an RCU named Skyhook with a Brass Antenna and a GPS Module installed" width="440"></p>
+
+### FPV
+
+- **What it does:** Wear the **FPV Goggles** and see through the **FPV Cameras** of your vehicle, even from very far away.
+- **Highlights:** Several cameras per vehicle · field of view from `30` to `110`, set on the camera with a **Wrench** or changed while you watch · the angle of each camera, set with a **Wrench** on its side arms · the goggles also show what **Engineer's Goggles** show · a HUD with link, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
+- **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching · **Sneak** while placing a camera to flip its base, for example to stand it on the floor.
+- **Crafting:** The camera and the goggles on a **Crafting Table**, with no brass needed. The goggles are made from **Engineer's Goggles**.
+
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/in-game/fpv_hud.png" alt="The view from the camera of a vehicle over a cherry grove, with the HUD, the compass and the controls being held" width="1000"></p>
+
+### Label Gun
+
+- **What it does:** Gives names to your signals. Label a **Redstone Link** as "Landing gear" and you no longer have to remember its two items.
+- **Highlights:** Works on vehicles and in the world · any **Goggles** show the label when you look at the link · **Pick signal** in a transmitter's configuration lists the signals of the vehicle and of the links near you by label, and then the ones without a label, by the block they are placed on.
+- **Controls:** **Right-Click** a **Redstone Link** to see its signal and write, change or remove its label.
+- **Crafting:** On a **Crafting Table**.
+
 ---
 
-## HOW DO I USE IT?
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/how-do-i-use-it.png" alt="HOW DO I USE IT?" width="440"></p>
 
 1. **Prepare the vehicle:** Place an **RCU**, an **FPV Camera** and your **Redstone Link** receivers on it, and assemble it.
 2. **Install an antenna:** **Right-Click** the RCU and put an antenna in its slot. Add a **GPS Module** if you have one.
@@ -66,7 +78,7 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 
 ---
 
-## CAN I CONFIGURE IT?
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/can_i_config.png" alt="CAN I CONFIGURE IT?" width="440"></p>
 
 Yes. Server options live in `create_rc-server.toml`, and your HUD layout is saved in `config/create_rc-fpv-hud.json`.
 
@@ -84,7 +96,7 @@ Yes. Server options live in `create_rc-server.toml`, and your HUD layout is save
 
 ---
 
-## REQUIREMENTS
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/requirements.png" alt="REQUIREMENTS" width="340"></p>
 
 - **Minecraft:** `1.21.1`
 - **Mod Loader:** NeoForge `21.1.265+`
@@ -94,7 +106,7 @@ Yes. Server options live in `create_rc-server.toml`, and your HUD layout is save
 
 ---
 
-## FOUND A BUG?
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/found_a_bug.png" alt="FOUND A BUG?" width="240"></p>
 
 Open an issue at the [issue tracker](https://github.com/radaeli-mc-mods/mc-create-rc/issues) and include:
 
@@ -104,7 +116,7 @@ Open an issue at the [issue tracker](https://github.com/radaeli-mc-mods/mc-creat
 
 ---
 
-## CAN I USE THIS IN A MODPACK?
+<p align="center" style="background-color: #f7f1e8; text-align: center; padding-top: 6px;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/section-titles/can_i_use.png" alt="CAN I USE THIS IN A MODPACK?" width="440"></p>
 
 Yes, as long as the pack downloads **Create: RC** from CurseForge. The mod is **All Rights Reserved**: do not re-upload it or redistribute modified versions.
 
