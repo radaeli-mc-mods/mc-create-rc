@@ -40,9 +40,9 @@
         {
           "image": "../assets/renders/fpv_camera.png",
           "alt": "FPV Camera",
-          "x": 575,
-          "floor": 500,
-          "width": 165,
+          "x": 600,
+          "floor": 502,
+          "width": 215,
           "row": 1,
           "tint": "#DBEAF5"
         }
@@ -218,7 +218,7 @@
       "output": "../assets/renders/fpv_camera.png",
       "view": {
         "rotation": [
-          24,
+          28,
           145,
           0
         ]

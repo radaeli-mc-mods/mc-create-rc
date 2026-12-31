@@ -40,6 +40,32 @@ function part(name, { shift = 0, rotation } = {}) {
   });
 }
 
+// The corners of each face, clockwise from its texture's top left, as 0 (from) or 1 (to) on each axis.
+const CORNERS = {
+  north: ["110", "010", "000", "100"],
+  south: ["011", "111", "101", "001"],
+  east: ["111", "110", "100", "101"],
+  west: ["010", "011", "001", "000"],
+  up: ["010", "110", "111", "011"],
+  down: ["001", "101", "100", "000"],
+};
+// What was at the front (north) goes to the top, about the block's middle: the mount of a camera facing up. The boxes
+// themselves are turned, not given a rotation, so that each face gets the light of the side it ends on.
+const FRONT_TO_TOP = { north: "up", up: "south", south: "down", down: "north", east: "east", west: "west" };
+function standing(elements) {
+  return elements.map((element) => {
+    if (element.rotation) throw Error(`${element.name} is already rotated`);
+    const { from: [x0, y0, z0], to: [x1, y1, z1] } = element;
+    const faces = Object.entries(element.faces).map(([side, face]) => {
+      const turned = CORNERS[side].map(([x, y, z]) => `${x}${1 - z}${y}`);
+      const now = FRONT_TO_TOP[side];
+      const quarters = CORNERS[now].indexOf(turned[0]);
+      return [now, { ...face, rotation: ((face.rotation ?? 0) + quarters * 90) % 360 }];
+    });
+    return { ...element, from: [x0, 16 - z1, y0], to: [x1, 16 - z0, y1], faces: Object.fromEntries(faces) };
+  });
+}
+
 // A connected transmitter (the "_bound" parts), but for the parts that move as one with the lid or the mast.
 async function transmitter(id, poses) {
   const names = (await fs.readdir(path.join(assets, "models/item", id)))
@@ -85,7 +111,8 @@ export async function stage() {
     brass_antenna: unit("rcu_antenna_t2", "rcu_antenna_t2_led"),
     dish_antenna: unit("rcu_antenna_t3", "rcu_antenna_t3_led", "rcu_antenna_t3_yoke", "rcu_antenna_t3_dish"),
     ender_antenna: unit("rcu_antenna_t4", "rcu_antenna_t4_led", "rcu_antenna_t4_hoop", "rcu_antenna_t4_crystal"),
-    fpv_camera: ["fpv_camera_observing", "fpv_camera_head_observing"].flatMap((name) => part(`block/${name}`)),
+    // On its base (facing up), the head at its 90 degree angle: turned back by as much, it looks ahead.
+    fpv_camera: [...standing(part("block/fpv_camera_observing")), ...part("block/fpv_camera_head_observing")],
     fpv_goggles: ["strap_bound", "optic_bound", "lens_live"].flatMap((name) => part(`item/fpv_goggles_worn_${name}`)),
     label_gun: part("item/label_gun_held"),
   };
