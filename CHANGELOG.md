@@ -12,6 +12,7 @@ All notable player-facing changes to Create: RC are listed here, following [Keep
 - Added an angle to the FPV camera, set with a wrench on its side arms. A camera on the floor can now look forward.
 - Added Create's goggle information to the FPV goggles: they show what Engineer's Goggles show.
 - Added a 3D model for the FPV goggles in the hand, on the ground, and in item frames; you hold them by the side of the frame.
+- Added crafting recipes for the RCU, the FPV camera, and the FPV goggles.
 
 ### Changed
 
@@ -19,10 +20,12 @@ All notable player-facing changes to Create: RC are listed here, following [Keep
 - Changed the boxes on the side arms of the FPV camera to set its angle; the field of view is on its other faces.
 - Changed using a transmitter from the hand to swap it with the one you are wearing. A raised transmitter has to be lowered first.
 - Changed the animation for putting the goggles on to start from the hand that holds them.
+- Changed the recipe of the basic transmitter to take an Analog Lever instead of Andesite Alloy, and the advanced one to take a Linked Typewriter for its keypad.
 
 ### Fixed
 
 - Fixed the goggles flashing on the head for an instant before the animation for putting them on started.
+- Fixed the Ender Antenna being impossible to craft in survival: it asked for Pearlescent Levitite, which cannot be collected. It now takes Eyes of Ender and a Levitite Blend Bucket.
 
 ## [0.2.1] - 2026-12-30
 

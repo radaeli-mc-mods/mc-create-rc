@@ -2,9 +2,6 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": {
-      "item": "create:andesite_alloy"
-    },
     "B": {
       "tag": "minecraft:wooden_buttons"
     },
@@ -13,12 +10,15 @@
     },
     "L": {
       "item": "create:redstone_link"
+    },
+    "S": {
+      "item": "create:analog_lever"
     }
   },
   "pattern": [
     " C ",
     "BLB",
-    "BAB"
+    "BSB"
   ],
   "result": {
     "count": 1,
