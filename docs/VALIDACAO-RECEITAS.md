@@ -29,8 +29,10 @@
 - Os ids foram conferidos nos jars fixados do Create, do Aeronautics e do Simulated.
 - `RecipesTest`: todo item da aba criativa tem receita, e nenhuma pede um bloco de levitite.
 
+- `runGameTest`: as 12 receitas carregam. `RecipeTests` monta as 11 de grade e recebe o item certo; a Dish e a Ender passam pela lógica do Mechanical Crafter.
+
 ## Falta
 
-- Rodar `runGameTest` e ver as 12 receitas no JEI.
+- Ver as 12 receitas no JEI.
 - Fazer a Brass Antenna, a Dish e a Ender em máquinas, e conferir o balde vazio da Ender.
 - Subir um T2 configurado para T3.
