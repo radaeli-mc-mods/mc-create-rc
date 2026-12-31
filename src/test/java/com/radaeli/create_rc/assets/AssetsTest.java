@@ -442,6 +442,61 @@ final class AssetsTest {
         return side;
     }
 
+    /**
+     * A stick pushed straight ahead dips into the switches behind it. Both keep their sides square to x all the way, so a
+     * switch within reach and level with the side of a cap would flicker.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void noSwitchIsLevelWithTheSideOfAStick() throws IOException {
+        for (TransmitterTier tier : TransmitterTier.values()) {
+            List<Object> all = (List<Object>) asObject(readJson(ASSETS.resolve("models/item/" + tier.modelId() + "/full.json"))).get("elements");
+            for (Object stick : all) {
+                for (Object other : all) {
+                    // The switches are the controls that lean.
+                    if (((String) asObject(stick).get("name")).startsWith("stick_") && asObject(other).containsKey("rotation")
+                            && farthestAhead(asObject(stick), tier) < leaningBack(asObject(other))) {
+                        for (String side : List.of("from", "to")) {
+                            assertTrue(Math.abs(at(asObject(stick), side, 0) - at(asObject(other), side, 0)) > 0.04,
+                                    tier + ": " + asObject(stick).get("name") + " and " + asObject(other).get("name"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The lowest z a stick's cube reaches, tilted straight ahead about the base of its stem. */
+    private static double farthestAhead(Map<String, Object> cube, TransmitterTier tier) {
+        float[] pivot = tier.shape().sticks().getFirst().pivot();
+        double tilt = Math.toRadians(com.radaeli.create_rc.transmitter.TransmitterRig.STICK_TILT_DEGREES);
+        return pivot[2] + (at(cube, "from", 2) - pivot[2]) * Math.cos(tilt) - (at(cube, "to", 1) - pivot[1]) * Math.sin(tilt);
+    }
+
+    /** The highest z of a switch at rest, leaning towards the player. */
+    private static double leaningBack(Map<String, Object> cube) {
+        double lean = Math.toRadians(((Number) asObject(cube.get("rotation")).get("angle")).doubleValue());
+        double middle = (at(cube, "from", 2) + at(cube, "to", 2)) / 2;
+        return middle + (at(cube, "to", 2) - middle) * Math.cos(lean) + (at(cube, "to", 1) - at(cube, "from", 1)) * Math.sin(lean);
+    }
+
+    /** Swung open as the goggles go on, the strap passes over the sides of the optic without sharing a plane with them. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theOpenStrapIsNotLevelWithTheOptic() throws IOException {
+        List<Object> strap = (List<Object>) asObject(readJson(ASSETS.resolve("models/item/fpv_goggles_worn_strap.json"))).get("elements");
+        List<Object> optic = (List<Object>) asObject(readJson(ASSETS.resolve("models/item/fpv_goggles_worn_optic.json"))).get("elements");
+        for (Object band : strap) {
+            for (Object part : optic) {
+                for (String side : List.of("from", "to")) {
+                    double wide = 8 + (at(asObject(band), side, 0) - 8) * com.radaeli.create_rc.fpv.goggles.GogglesPutOn.WIDER;
+                    assertTrue(Math.abs(wide - at(asObject(part), side, 0)) > 0.035,
+                            asObject(band).get("name") + " and " + asObject(part).get("name"));
+                }
+            }
+        }
+    }
+
     /** The value boxes lie on a part of the camera, instead of floating in front of it. */
     @Test
     void theCamerasValueBoxesTouchTheModel() {

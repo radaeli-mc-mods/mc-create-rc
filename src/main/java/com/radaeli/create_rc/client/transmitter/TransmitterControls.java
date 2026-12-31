@@ -128,7 +128,7 @@ public final class TransmitterControls {
             float[] middle = keypad.key(key);
             float half = keypad.keySize() / 2F;
             texel(consumer, poseStack.last(), light, middle[0] - half, middle[2] - half, middle[0] + half, middle[2] + half,
-                    (middle[1] - 0.01F) / 16F);
+                    (middle[1] - 0.04F) / 16F);
         }
     }
 
