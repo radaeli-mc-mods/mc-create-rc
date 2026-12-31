@@ -21,14 +21,14 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 - **What it does:** The heart of the vehicle. Controllers and goggles link to it, and your signals reach every **Redstone Link** receiver on board. Click the title on its screen to give it a name.
 - **Highlights:** Signals also reach parts joined to the vehicle by a **swivel bearing**, **spring**, **rope** or **docking connector**, such as tilting wings · other vehicles nearby do not hear them.
 - **Controls:** **Right-Click** opens its screen, with the antenna and GPS slots, who can connect (**everyone**, **only the owner**, or **a list of players**) and an optional redstone output while someone is piloting.
-- **Crafting:** No recipe yet: take it from the creative inventory.
+- **Crafting:** On a **Crafting Table**, with no brass needed.
 
 ### Transmitters
 
 - **What it does:** Radio controllers you wear on your chest and raise with **`U`**. They send on/off buttons and analog sticks to any frequency you choose.
 - **Highlights:** **T1** has 8 buttons and 1 stick · **T2** has 16 buttons, 2 sticks and 2 triggers · **T3** is a briefcase with 22 buttons, 2 sticks, 2 triggers and a **40-key keypad** in its lid.
 - **Controls:** Keyboard, mouse or gamepad · **`I`** opens the configuration, where **Find links** picks up the receivers of the vehicle, **Pick signal** lists the ones around you by name and **Copy from…** takes the setup of another controller · **Right-Click** a **Redstone Link** with a transmitter in hand to assign its frequency to a control.
-- **Crafting:** **T1** on a **Crafting Table**. **T2** and **T3** are upgrades of the previous one and keep its setup and its link to the RCU.
+- **Crafting:** **T1** on a **Crafting Table**. **T2** and **T3** are upgrades of the previous one and keep its setup and its link to the RCU; the **T3** also takes a **Linked Typewriter** for its keypad.
 
 ### Label Gun
 
@@ -42,7 +42,7 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 - **What it does:** Wear the **FPV Goggles** and see through the **FPV Cameras** of your vehicle, even from very far away.
 - **Highlights:** Several cameras per vehicle · field of view from `30` to `110`, set on the camera with a **Wrench** or changed while you watch · the angle of each camera, set with a **Wrench** on its side arms · the goggles also show what **Engineer's Goggles** show · a HUD with link, latency, speed, altitude and the controls you are holding, and every element can be moved, resized or turned off.
 - **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching · **Sneak** while placing a camera to flip its base, for example to stand it on the floor.
-- **Crafting:** No recipe yet for the camera and the goggles: take them from the creative inventory.
+- **Crafting:** The camera and the goggles on a **Crafting Table**, with no brass needed. The goggles are made from **Engineer's Goggles**.
 
 ### Antennas & GPS
 
