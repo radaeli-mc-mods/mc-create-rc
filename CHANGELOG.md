@@ -23,6 +23,7 @@ All notable player-facing changes to Create: RC are listed here, following [Keep
 ### Fixed
 
 - Fixed the goggles flashing on the head for an instant before the animation for putting them on started.
+- Fixed flickering surfaces on the goggles' strap while you put them on, and on the Basic Controller's switches with the stick pushed forward.
 
 ## [0.2.1] - 2026-12-30
 

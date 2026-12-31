@@ -197,10 +197,13 @@ class TransmitterSchematicTest {
                 .findFirst().orElseThrow().rect();
     }
 
+    /** How far a cube may stand off the pixel grid to keep clear of a moving one (the T1's switches and its stick). */
+    private static final float NUDGE = 0.051F;
+
     private static void assertExtent(TransmitterTier tier, String name, float[] cube, TransmitterSchematic.Rect rect) {
-        assertEquals(cube[0], rect.x1(), 1e-4, tier + " " + name + " x1");
+        assertEquals(cube[0], rect.x1(), NUDGE, tier + " " + name + " x1");
         assertEquals(cube[2], rect.z1(), 1e-4, tier + " " + name + " z1");
-        assertEquals(cube[3], rect.x2(), 1e-4, tier + " " + name + " x2");
+        assertEquals(cube[3], rect.x2(), NUDGE, tier + " " + name + " x2");
         assertEquals(cube[5], rect.z2(), 1e-4, tier + " " + name + " z2");
     }
 

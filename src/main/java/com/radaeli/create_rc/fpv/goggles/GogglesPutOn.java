@@ -84,6 +84,12 @@ public final class GogglesPutOn {
         return 1F + STRETCH * (float) Math.sin(Math.PI * Math.max(0F, Math.min(1F, open)));
     }
 
+    /**
+     * How much wider the strap is while it goes on. Swung open it passes over the sides of the frame, which is exactly as
+     * wide, and the two would flicker.
+     */
+    public static final float WIDER = 1.01F;
+
     /** Where a point of the strap is, {y, z} in goggles space, with the goggles on the forehead. */
     public static float[] strapPoint(float open, float y, float z) {
         double angle = Math.toRadians(strapDegrees(open));
