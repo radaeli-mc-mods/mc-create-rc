@@ -30,21 +30,81 @@
       "model": "create_rc:block/fpv_camera_observing",
       "y": 270
     },
-    "facing=up,observing=false": {
+    "facing=up,heading=north,observing=false": {
       "model": "create_rc:block/fpv_camera",
       "x": 270
     },
-    "facing=up,observing=true": {
+    "facing=up,heading=north,observing=true": {
       "model": "create_rc:block/fpv_camera_observing",
       "x": 270
     },
-    "facing=down,observing=false": {
+    "facing=up,heading=east,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 270,
+      "y": 90
+    },
+    "facing=up,heading=east,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 270,
+      "y": 90
+    },
+    "facing=up,heading=south,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 270,
+      "y": 180
+    },
+    "facing=up,heading=south,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 270,
+      "y": 180
+    },
+    "facing=up,heading=west,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 270,
+      "y": 270
+    },
+    "facing=up,heading=west,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 270,
+      "y": 270
+    },
+    "facing=down,heading=north,observing=false": {
       "model": "create_rc:block/fpv_camera",
       "x": 90
     },
-    "facing=down,observing=true": {
+    "facing=down,heading=north,observing=true": {
       "model": "create_rc:block/fpv_camera_observing",
       "x": 90
+    },
+    "facing=down,heading=east,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 90,
+      "y": 90
+    },
+    "facing=down,heading=east,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 90,
+      "y": 90
+    },
+    "facing=down,heading=south,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 90,
+      "y": 180
+    },
+    "facing=down,heading=south,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 90,
+      "y": 180
+    },
+    "facing=down,heading=west,observing=false": {
+      "model": "create_rc:block/fpv_camera",
+      "x": 90,
+      "y": 270
+    },
+    "facing=down,heading=west,observing=true": {
+      "model": "create_rc:block/fpv_camera_observing",
+      "x": 90,
+      "y": 270
     }
   }
 }

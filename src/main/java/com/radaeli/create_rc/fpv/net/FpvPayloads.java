@@ -38,12 +38,15 @@ public final class FpvPayloads {
      *
      * @param sublevel the sublevel holding the camera, or {@code null} for a static camera
      * @param pos      the block position, in plot coordinates for a camera on a sublevel
-     * @param facing   the direction the lens looks
+     * @param facing   the direction away from the camera's base
+     * @param heading  where a camera facing up or down looks once its head is level
+     * @param pitch    the pitch of its head, in degrees
      * @param fov      the camera's default field of view, in degrees
      * @param index    zero-based position in the installation's stable camera order
      * @param count    how many cameras the installation has
      */
-    public record CameraView(UUID cameraId, @Nullable UUID sublevel, BlockPos pos, Direction facing, float fov,
+    public record CameraView(UUID cameraId, @Nullable UUID sublevel, BlockPos pos, Direction facing,
+                             Direction heading, int pitch, float fov,
                              int index, int count) {
         public static final StreamCodec<ByteBuf, CameraView> STREAM_CODEC = StreamCodec.of(
                 (buf, view) -> {
@@ -51,13 +54,16 @@ public final class FpvPayloads {
                     ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).encode(buf, Optional.ofNullable(view.sublevel()));
                     BlockPos.STREAM_CODEC.encode(buf, view.pos());
                     Direction.STREAM_CODEC.encode(buf, view.facing());
+                    Direction.STREAM_CODEC.encode(buf, view.heading());
+                    buf.writeByte(view.pitch());
                     buf.writeFloat(view.fov());
                     ByteBufCodecs.VAR_INT.encode(buf, view.index());
                     ByteBufCodecs.VAR_INT.encode(buf, view.count());
                 },
                 buf -> new CameraView(UUIDUtil.STREAM_CODEC.decode(buf),
                         ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).decode(buf).orElse(null),
-                        BlockPos.STREAM_CODEC.decode(buf), Direction.STREAM_CODEC.decode(buf), buf.readFloat(),
+                        BlockPos.STREAM_CODEC.decode(buf), Direction.STREAM_CODEC.decode(buf),
+                        Direction.STREAM_CODEC.decode(buf), buf.readByte(), buf.readFloat(),
                         ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
     }
 

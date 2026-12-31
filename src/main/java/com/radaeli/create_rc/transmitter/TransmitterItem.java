@@ -21,7 +21,8 @@ import net.minecraft.world.level.Level;
  * to the chest and opens the antenna (see {@link TransmitterMotion}).
  *
  * <p>Using it from the hand puts it on, with the strap animation: the chestplate slot when it is free, otherwise a
- * free Curios body slot, otherwise it swaps with the chestplate like any armour. Held, it hangs from the hand by its
+ * free Curios body slot, otherwise it swaps with the chestplate like any armour. With a transmitter worn already, the two
+ * swap places, wherever that one is worn, unless it is in use or moving. Held, it hangs from the hand by its
  * side exactly as the first frame of that animation has it (display transforms from
  * blockbench/transmitter-held-display.mjs, {@link TransmitterRig#inHand}). Sneak + use opens its configuration menu
  * instead ({@link TransmitterConfigService}).
@@ -54,13 +55,28 @@ public final class TransmitterItem extends Item implements Equipable {
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
-        if (!Transmitters.worn(player).isEmpty()) {
+        ItemStack worn = Transmitters.worn(player);
+        if (!worn.isEmpty() && (player instanceof ServerPlayer serverPlayer ? TransmitterPoseService.isBusy(serverPlayer)
+                : HandEquip.transmitterBusyOnClient(player))) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                // The client may have swapped them already, a moment ahead.
+                serverPlayer.inventoryMenu.sendAllDataToRemote();
+            }
             return InteractionResultHolder.fail(stack);
         }
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         InteractionResultHolder<ItemStack> result;
-        if (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() || !Integrations.curios()
-                || !CuriosTransmitter.hasFreeSlot(player)) {
+        if (Transmitters.isTransmitter(chest) || worn.isEmpty() && (chest.isEmpty() || !Integrations.curios()
+                || !CuriosTransmitter.hasFreeSlot(player))) {
             result = HandEquip.swap(this, EquipmentSlot.CHEST, level, player, hand);
+        } else if (!worn.isEmpty()) {
+            // Worn in a Curios slot, which only the server changes.
+            if (HandEquip.locked(player, worn) || ItemStack.matches(stack, worn)) {
+                return InteractionResultHolder.fail(stack);
+            }
+            player.awardStat(net.minecraft.stats.Stats.ITEM_USED.get(this));
+            result = InteractionResultHolder.sidedSuccess(
+                    level.isClientSide() ? stack : CuriosTransmitter.replace(player, stack), level.isClientSide());
         } else {
             if (!level.isClientSide()) {
                 CuriosTransmitter.equip(player, stack.copyAndClear());

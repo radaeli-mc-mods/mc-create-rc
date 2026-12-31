@@ -1,7 +1,13 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "create_rc:item/fpv_goggles"
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "create_rc:item/fpv_goggles_worn_full"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "create_rc:item/fpv_goggles_icon"
+    }
   },
   "overrides": [
     {

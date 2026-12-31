@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LinkedControllerServerHandlerMixin",
+    "RedstoneLinkBlockEntityMixin",
     "RedstoneLinkNetworkHandlerMixin",
     "ServerLevelMixin",
     "SubLevelTrackingSystemMixin",

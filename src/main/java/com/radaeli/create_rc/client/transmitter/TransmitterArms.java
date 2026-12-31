@@ -55,7 +55,8 @@ public final class TransmitterArms {
         boolean right = arm == HumanoidArm.RIGHT;
         boolean holding = right == TransmitterPoses.equipsWithRight(player.getUUID());
         float reach = Math.max(right ? frame.right() : frame.left(), holding ? frame.hold() : frame.strapHand());
-        return reach > 0.05F;
+        // What the hand gets back for the transmitter it puts on waits for it to leave.
+        return reach > 0.05F || holding && frame.carry() > 0F;
     }
 
     /* Third person. */

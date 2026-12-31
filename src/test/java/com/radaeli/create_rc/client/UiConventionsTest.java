@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class UiConventionsTest {
     private static final Path CLIENT = Path.of("src/main/java/com/radaeli/create_rc/client");
     /** Where the screens and their parts live. */
-    private static final List<String> SCREENS = List.of("ui", "rcu", "transmitter/config",
+    private static final List<String> SCREENS = List.of("ui", "rcu", "labels", "transmitter/config",
             "transmitter/TransmitterLearnScreen.java", "transmitter/TransmitterUi.java", "fpv/HudEditorScreen.java");
     /** The canvas behind the HUD editor is drawn over the game, in the HUD's own white and at its half pixels. */
     private static final Set<String> CANVAS = Set.of("HudEditorScreen.java");

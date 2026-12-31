@@ -51,6 +51,15 @@ public final class TransmitterClientPayloads {
         });
     }
 
+    /** The signals to pick from, for the open configuration screen. */
+    public static void signals(ConfigPayloads.Signals payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (Minecraft.getInstance().screen instanceof TransmitterConfigScreen screen && screen.isFor(payload.session())) {
+                screen.pickSignal(payload.signals());
+            }
+        });
+    }
+
     /** What a discovery found, for the open configuration screen. */
     public static void discoveryResult(ConfigPayloads.DiscoveryResult payload, IPayloadContext context) {
         context.enqueueWork(() -> {

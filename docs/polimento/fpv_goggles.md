@@ -55,6 +55,10 @@ Visto no jogo, ao lado dos atuais: em repouso de frente, de três quartos, de la
 
 **Pendente:** seu olhar, uma sessão real, visão por uma câmera remota, braço fino, shaders e ícone (fase 5).
 
+## Na mão · 30/12/2026
+
+O óculos deixou de ser um sprite na mão: é o modelo usado, com as três partes juntas, seguro pela lateral da armação, com a tira pendendo embaixo. O sprite fica só no inventário. Captura: `compare_in_game.py fpv_goggles_hand`.
+
 ## 1 · Desfazer as orelhas · alta
 
 **Evidência.** Erguidos, os dois tubos cinza sobem acima da cabeça e a frente fica virada para cima. De frente, parecem orelhas de mouse sobre um chapéu preto.

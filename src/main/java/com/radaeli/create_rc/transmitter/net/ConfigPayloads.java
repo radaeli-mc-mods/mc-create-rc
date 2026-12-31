@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.transmitter.net;
 
+import com.radaeli.create_rc.labels.SignalCatalog;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.transmitter.bindings.FrequencyPair;
 import com.radaeli.create_rc.transmitter.bindings.KeyRefs;
@@ -192,6 +193,19 @@ public final class ConfigPayloads {
         }
     }
 
+    /** Asks for the signals that can be picked, answered with {@link Signals}. */
+    public record RequestSignals(int session) implements CustomPacketPayload {
+        public static final Type<RequestSignals> TYPE = new Type<>(id("transmitter_request_signals"));
+        public static final StreamCodec<ByteBuf, RequestSignals> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RequestSignals::session,
+                RequestSignals::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /**
      * Imports the controller in the player's own inventory slot {@code inventorySlot} (0 to 35: the hotbar, then the
      * main inventory). The original stays where it is, unchanged.
@@ -297,6 +311,36 @@ public final class ConfigPayloads {
                 ByteBufCodecs.VAR_INT, ImportReport::imported,
                 LeftOut.STREAM_CODEC.apply(ByteBufCodecs.list(512)), ImportReport::leftOut,
                 ImportReport::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * A signal to pick from: its label, or empty, how many links have it, and whether one of them is on the vehicle the
+     * transmitter is bound to.
+     */
+    public record SignalEntry(FrequencyPair pair, String label, List<String> blocks, int links, boolean aboard) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, SignalEntry> STREAM_CODEC = StreamCodec.composite(
+                FrequencyPair.STREAM_CODEC, SignalEntry::pair,
+                ByteBufCodecs.STRING_UTF8, SignalEntry::label,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(SignalCatalog.MAX_BLOCKS)), SignalEntry::blocks,
+                ByteBufCodecs.VAR_INT, SignalEntry::links,
+                ByteBufCodecs.BOOL, SignalEntry::aboard,
+                SignalEntry::new);
+    }
+
+    /** The signals that can be picked, the labelled ones first and by label. */
+    public record Signals(int session, List<SignalEntry> signals) implements CustomPacketPayload {
+        /** Most signals sent at once. */
+        public static final int MAX = 512;
+        public static final Type<Signals> TYPE = new Type<>(id("transmitter_signals"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Signals> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Signals::session,
+                SignalEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX)), Signals::signals,
+                Signals::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

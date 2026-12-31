@@ -80,3 +80,11 @@ Visto no jogo, ao lado da atual, do Laser Sensor e da Mechanical Pump: de perto,
 - **Aceite.** Cada volume que sobra tem uma função que se explica numa frase.
 
 `NORTH_BOXES` virou `CameraOutline`. O contorno foi visto só com a câmera para o norte; as outras direções usam a mesma rotação de antes.
+
+## Cabeça que gira · 30/12/2026
+
+O desenho não mudou. O `.bbmodel` foi separado em dois grupos: `body` (placa, garfo, bobina e dipolo) vira o modelo do bloco e `head` (corpo, aros, vidro e luz) é desenhado por `FpvCameraRenderer`, girado em torno dos pinos de latão, no centro do bloco. O item usa `fpv_camera_full.json`.
+
+- **Folga.** Em toda a volta de −90° a 90° a cabeça fica atrás do plano da placa; `AssetsTest` cobra.
+- **Contorno.** Cubo a cubo quando a cabeça está reta; uma caixa só em volta dela quando está inclinada.
+- **Visto no jogo.** Em pé no chão a 0°, 45° e 90°, no teto a 90° e na parede a 45° e −90°, de frente e de costas, com as caixas de valor. Falta com shaders.

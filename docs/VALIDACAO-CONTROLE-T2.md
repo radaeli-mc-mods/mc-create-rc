@@ -12,6 +12,7 @@ Primeira entrega do controle próprio (fases 11 e 12 de `PROPOSTA-ALCANCE-E-CONT
   - Peitoral vazio: vai para o peitoral.
   - Peitoral ocupado e Curios com slot `body` livre: vai para o Curios.
   - Senão: troca com o peitoral, como uma armadura.
+  - Com um transmissor já equipado (peitoral ou Curios): os dois trocam de lugar, e o antigo volta para a mão. Não troca enquanto o equipado está em uso ou em movimento.
   - Na mão, o transmissor pende de pé, preso pela lateral, com a face para a perna: é exatamente o primeiro quadro da animação de equipar, em terceira e em primeira pessoa (as transformações de exibição saem de `blockbench/transmitter-held-display.mjs intermediate`, que as calcula a partir de `TransmitterRig.inHand` e `viewInHand` e confere que coincidem).
   - Vínculo e modo aprender, que usariam o clique, ficam para quando existirem (provavelmente com shift).
 - **Usar:** a tecla `U` (configurável, "Transmissor: segurar e usar") levanta o transmissor e abre a antena, ou guarda. Com ele em uso, todo o input vai para ele: o jogador não anda, não pula, não agacha, não ataca, não usa, não troca de slot, não larga item e não abre o inventário. O mouse continua virando a cabeça, e chat, Esc, F5, `Y` e `U` continuam funcionando.

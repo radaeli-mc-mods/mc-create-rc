@@ -28,7 +28,6 @@ import com.radaeli.create_rc.session.UseIntent;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -787,15 +786,13 @@ public final class FpvService {
     /* Helpers. */
 
     static FpvPayloads.CameraView view(CameraRegistry.CameraRef camera, int index, int count) {
-        return new FpvPayloads.CameraView(camera.id(), camera.sublevel(), camera.pos(), camera.facing(), camera.fov(),
-                index, count);
+        return new FpvPayloads.CameraView(camera.id(), camera.sublevel(), camera.pos(), camera.facing(), camera.heading(),
+                camera.pitch(), camera.fov(), index, count);
     }
 
     /** Where the lens is in the world now: through the sublevel's pose, or the block itself when static. */
     public static Vec3 worldLens(ServerLevel level, CameraRegistry.CameraRef camera) {
-        Direction facing = camera.facing();
-        Vector3d lens = CameraPose.lensPosition(camera.pos().getX(), camera.pos().getY(), camera.pos().getZ(),
-                facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        Vector3d lens = CameraPose.lensPosition(camera.pos().getX(), camera.pos().getY(), camera.pos().getZ(), camera.view());
         Vec3 local = new Vec3(lens.x, lens.y, lens.z);
         if (camera.sublevel() == null) {
             return local;

@@ -9,6 +9,11 @@ public final class RcuName {
 
     /** What is kept of {@code typed}: no control or formatting characters, single spaces, at most {@link #MAX_LENGTH}. */
     public static String clean(String typed) {
+        return clean(typed, MAX_LENGTH);
+    }
+
+    /** {@link #clean(String)} for another text with the same rules, at most {@code maxLength} long. */
+    public static String clean(String typed, int maxLength) {
         if (typed == null) {
             return "";
         }
@@ -22,7 +27,7 @@ public final class RcuName {
                 }
             } else if (!Character.isISOControl(point) && point != '\u00a7'
                     && Character.getType(point) != Character.SURROGATE && Character.getType(point) != Character.FORMAT) {
-                if (kept.length() + Character.charCount(point) > MAX_LENGTH) {
+                if (kept.length() + Character.charCount(point) > maxLength) {
                     break;
                 }
                 kept.appendCodePoint(point);

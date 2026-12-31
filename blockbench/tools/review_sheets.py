@@ -24,7 +24,7 @@ PIECES = {
     'remote_control_unit': [UNIT, DIP], 'remote_control_unit_powered': [(B + 'remote_control_unit_powered', (0, 0, 0)), DIP],
     'rcu_gps': [UNIT, DIP, (B + 'rcu_gps', (0, 0, 0)), (B + 'rcu_gps_needle', (0, 0, 0))],
     **{n: ant(t) for t, n in enumerate(('copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna'), 1)},
-    'fpv_camera': [(B + 'fpv_camera', (0, 0, 0))], 'fpv_camera_observing': [(B + 'fpv_camera_observing', (0, 0, 0))],
+    'fpv_camera': [(B + 'fpv_camera', (0, 0, 0)), (B + 'fpv_camera_head', (0, 0, 0))], 'fpv_camera_observing': [(B + 'fpv_camera_observing', (0, 0, 0)), (B + 'fpv_camera_head_observing', (0, 0, 0))],
     'fpv_goggles': [(I + 'fpv_goggles_worn_optic', (0, 0, 0)), (I + 'fpv_goggles_worn_strap', (0, 0, 0)), (I + 'fpv_goggles_worn_lens', (0, 0, 0))],
     **{i: [(I + i + '/full', (0, 0, 0))] for i in ('basic_controller', 'intermediate_controller', 'advanced_controller')},
     'advanced_controller_open': open_parts('advanced_controller'), 'intermediate_controller_open': open_parts('intermediate_controller'),

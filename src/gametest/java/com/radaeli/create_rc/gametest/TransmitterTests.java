@@ -51,7 +51,7 @@ public final class TransmitterTests {
                     check(player.getMainHandItem().isEmpty(), "the hand still holds it");
 
                     RcuScene.hold(player, transmitter());
-                    check(!use(player, InteractionHand.MAIN_HAND).consumesAction(), "a second one replaced the first");
+                    check(!use(player, InteractionHand.MAIN_HAND).consumesAction(), "swapped while the first is being put on");
                     check(Transmitters.isTransmitter(player.getMainHandItem()), "the second one left the hand");
 
                     player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
@@ -59,6 +59,54 @@ public final class TransmitterTests {
                     RcuScene.hold(player, ItemStack.EMPTY);
                     check(use(player, InteractionHand.OFF_HAND).consumesAction(), "the off hand did not put it on");
                     check(!Transmitters.worn(player).isEmpty(), "not worn from the off hand");
+                })
+                .thenExecute(RcuScene::releaseAll)
+                .thenSucceed();
+    }
+
+    /** From the chest slot and, with Curios, from its slot over a chestplate; never while the worn one is in use. */
+    @GameTest(templateNamespace = RcuGameTestMod.MOD_ID, template = TEMPLATE, batch = "transmitter_swap",
+            timeoutTicks = 400)
+    public static void usingAnotherSwapsItWithTheWornOne(GameTestHelper helper) {
+        RcuScene.releaseAll();
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = RcuScene.placer(level);
+        int equip = (int) TransmitterMotion.EQUIP.length(TransmitterTier.ADVANCED);
+
+        helper.startSequence()
+                .thenExecute(() -> {
+                    player.setShiftKeyDown(false);
+                    player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModContent.BASIC_CONTROLLER.get()));
+                    TransmitterPoseService.toggle(player);
+                    RcuScene.hold(player, new ItemStack(ModContent.ADVANCED_CONTROLLER.get()));
+                    check(!use(player, InteractionHand.MAIN_HAND).consumesAction(), "swapped while in use");
+                })
+                .thenIdle((int) TransmitterMotion.ACTIVATE.length(TransmitterTier.BASIC))
+                .thenExecute(() -> TransmitterPoseService.toggle(player))
+                .thenIdle((int) TransmitterMotion.DEACTIVATE.length(TransmitterTier.BASIC))
+                .thenExecute(() -> {
+                    check(use(player, InteractionHand.MAIN_HAND).consumesAction(), "not swapped");
+                    check(Transmitters.wornTier(player) == TransmitterTier.ADVANCED, "the held one is not worn");
+                    check(player.getMainHandItem().is(ModContent.BASIC_CONTROLLER.get()), "the worn one is not in the hand");
+                })
+                .thenIdle(equip)
+                .thenExecute(() -> {
+                    if (!Integrations.curios()) {
+                        return;
+                    }
+                    player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+                    check(use(player, InteractionHand.MAIN_HAND).consumesAction(), "not put on over a chestplate");
+                })
+                .thenIdle(equip)
+                .thenExecute(() -> {
+                    if (!Integrations.curios()) {
+                        return;
+                    }
+                    RcuScene.hold(player, new ItemStack(ModContent.ADVANCED_CONTROLLER.get()));
+                    check(use(player, InteractionHand.MAIN_HAND).consumesAction(), "not swapped in the Curios slot");
+                    check(Transmitters.wornTier(player) == TransmitterTier.ADVANCED, "the held one is not in the slot");
+                    check(player.getMainHandItem().is(ModContent.BASIC_CONTROLLER.get()), "the slot's one is not in the hand");
+                    check(player.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "the chestplate moved");
                 })
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();

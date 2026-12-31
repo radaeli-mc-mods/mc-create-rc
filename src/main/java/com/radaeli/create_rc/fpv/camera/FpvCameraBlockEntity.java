@@ -21,7 +21,8 @@ import java.util.UUID;
  * keeps the server index in agreement with it. The data is synchronised to clients.
  *
  * <p>The field of view is set on the block itself (PRD 9.4) with Create's own value box: with a wrench in hand,
- * the box on any face of the camera ({@link CameraFovBox}) sets it, in steps of {@link FovSteps#STEP}.
+ * the box on the front, back, top or bottom of the camera ({@link CameraFovBox}) sets it, in steps of
+ * {@link FovSteps#STEP}. The box on either arm of its fork sets the angle of its head ({@link CameraAngleBehaviour}).
  */
 public final class FpvCameraBlockEntity extends SmartBlockEntity {
     public static final float DEFAULT_FOV = FovSteps.DEFAULT;
@@ -30,6 +31,7 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
 
     private static final String TAG_ID = "CameraId";
     private static final String TAG_FOV = "Fov";
+    private static final String TAG_ANGLE = "Angle";
     private static final String TAG_LINKED_RCU = "LinkedRcu";
 
     /** {@code null} until the server assigns an identity. */
@@ -40,6 +42,8 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
     private UUID linkedRcu;
     @Nullable
     private ScrollValueBehaviour fovSetting;
+    @Nullable
+    private CameraAngleBehaviour angleSetting;
 
     public FpvCameraBlockEntity(BlockPos pos, BlockState state) {
         super(ModContent.FPV_CAMERA_ENTITY.get(), pos, state);
@@ -63,6 +67,8 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
         // Called from the super constructor, before this class's field initialisers: the default is set here.
         fovSetting.value = FovSteps.DEFAULT;
         behaviours.add(fovSetting);
+        angleSetting = new CameraAngleBehaviour(this);
+        behaviours.add(angleSetting);
     }
 
     @Nullable
@@ -85,6 +91,22 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
             fovSetting.value = this.fov;
         }
         changed();
+    }
+
+    /** The angle of the head as the player sets it ({@link CameraAngle}), in degrees. */
+    public int angle() {
+        return angleSetting == null ? 0 : angleSetting.value;
+    }
+
+    public void setAngle(int angle) {
+        if (angleSetting != null) {
+            angleSetting.setValue(angle);
+        }
+    }
+
+    /** The pitch of the head in the camera's own axes, in degrees. */
+    public int pitch() {
+        return CameraAngle.pitch(getBlockState().getValue(FpvCameraBlock.FACING).getStepY(), angle());
     }
 
     @Nullable
@@ -133,6 +155,9 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
         if (fovSetting != null) {
             fovSetting.value = fov;
         }
+        if (angleSetting != null) {
+            angleSetting.value = CameraAngle.snap(tag.getInt(TAG_ANGLE));
+        }
         linkedRcu = tag.hasUUID(TAG_LINKED_RCU) ? tag.getUUID(TAG_LINKED_RCU) : null;
     }
 
@@ -143,6 +168,7 @@ public final class FpvCameraBlockEntity extends SmartBlockEntity {
             tag.putUUID(TAG_ID, cameraId);
         }
         tag.putFloat(TAG_FOV, fov);
+        tag.putInt(TAG_ANGLE, angle());
         if (linkedRcu != null) {
             tag.putUUID(TAG_LINKED_RCU, linkedRcu);
         }

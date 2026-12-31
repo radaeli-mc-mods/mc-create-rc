@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create: RC — Studio · Label Gun</title>
+<style>
+  :root{
+    --bg:#14171b; --card:#1D2228; --content:#161a1f; --border:#2d343c; --fg:#ECE6D8; --muted:#9aa1a8;
+    --copper:#C87456; --copper-hi:#E3826C; --copper-lo:#6B3422; --red:#FD0000; --brass:#F7CB6C; --cobalt:#5371C6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .between{justify-content:space-between}
+  .muted{color:var(--muted)}
+  .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  .xs{font-size:11.5px}
+  h1{font-size:16px;margin:0;font-weight:650;letter-spacing:-.01em}
+  h2{font-size:14px;margin:0;font-weight:620}
+  h3{font-size:13px;margin:0 0 6px;font-weight:620}
+  p{margin:0}
+  .pill{font-size:11px;padding:2px 8px;border-radius:4px;border:1px solid var(--border);color:var(--muted)}
+  .pill.cu{background:rgba(200,116,86,.15);color:var(--copper-hi);border-color:rgba(200,116,86,.4)}
+  .accent-bar{width:6px;align-self:stretch;border-radius:3px;background:var(--copper)}
+  nav{display:flex;gap:4px;border-bottom:1px solid var(--border);overflow-x:auto}
+  nav button{background:none;border:1px solid transparent;border-bottom:none;color:var(--muted);padding:8px 12px;border-radius:6px 6px 0 0;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+  nav button.on{background:var(--card);border-color:var(--border);color:var(--fg)}
+  .btn{background:var(--content);border:1px solid var(--border);color:var(--fg);padding:4px 10px;border-radius:5px;font:inherit;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:#46505a}
+  .btn.on{border-color:var(--copper);background:rgba(200,116,86,.16);color:var(--copper-hi)}
+  label.chk{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;font-size:12px}
+  input[type=checkbox],input[type=range]{accent-color:var(--copper)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+  @media (max-width:900px){.grid3,.grid2,.main{grid-template-columns:1fr}}
+  .vp{display:block;width:100%;border-radius:6px;border:1px solid var(--border);background:var(--content);image-rendering:pixelated;touch-action:none;cursor:grab}
+  .vp:active{cursor:grabbing}
+  .pix{image-rendering:pixelated}
+  .vcard{cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:border-color .15s}
+  .vcard:hover{border-color:#46505a}
+  .vcard.sel{border-color:var(--copper);box-shadow:0 0 0 1px var(--copper) inset}
+  .vcard .vp{cursor:pointer}
+  .rec{font-size:10.5px;padding:1px 6px;border-radius:3px;background:rgba(253,0,0,.12);color:#ff6b5b;border:1px solid rgba(253,0,0,.3)}
+  .slot{display:inline-block;background:#8B8B8B;border-style:solid;border-color:#373737 #fff #fff #373737}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+  .kv dt{color:var(--muted)}.kv dd{margin:0}
+  ul{margin:4px 0 0;padding-left:18px}li{margin:2px 0}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:500}
+  .sw{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid rgba(255,255,255,.12);vertical-align:middle}
+  .ramp{display:flex;gap:2px}
+  .ramp span{flex:1;height:22px;border-radius:2px;position:relative}
+  .keycap{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 6px;border-radius:4px;border:1px solid var(--border);background:var(--content);font:11px ui-monospace,Consolas,monospace;user-select:none;cursor:pointer}
+  .keycap.on{background:var(--red);border-color:#ff6b5b;color:#fff}
+  .hidden{display:none!important}
+  .note{border-left:3px solid var(--copper);padding:6px 10px;background:var(--content);border-radius:0 6px 6px 0}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:rgba(255,255,255,.06);padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card row between">
+    <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:nowrap">
+      <div class="accent-bar"></div>
+      <div>
+        <div class="row"><h1>Create: RC — Studio · Label Gun</h1><span class="pill mono">1 texel = 1 unidade</span><span class="pill mono">atlas 64×64</span></div>
+        <p class="xs muted" style="margin-top:4px">Três propostas de modelo para a ferramenta que dá nome aos sinais, com os materiais do guia visual. Escolhida em 30/12/2026: a proposta A, que é a do jogo.</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="card row between">
+    <div class="row">
+      <button class="btn" id="fire">Apertar o gatilho</button>
+      <label class="chk"><input type="checkbox" id="st-loaded" checked> Etiqueta na boca</label>
+      <label class="chk"><input type="checkbox" id="st-box"> Caixa 16³</label>
+      <label class="chk"><input type="checkbox" id="st-uv" checked> UV no atlas</label>
+    </div>
+    <div class="row xs"><span class="muted">Ângulo:</span>
+      <button class="btn ang" data-ang="front">3/4 frente</button><button class="btn ang" data-ang="side">Lado</button><button class="btn ang" data-ang="fp">1ª pessoa</button><button class="btn ang" data-ang="top">Topo</button><button class="btn ang" data-ang="back">3/4 trás</button>
+    </div>
+  </div>
+
+  <div class="grid3" id="vcards"></div>
+
+  <div class="main">
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <div class="row between"><h2 id="v-title"></h2><span class="pill mono" id="v-count"></span></div>
+      <canvas id="cv-main" class="vp" height="440"></canvas>
+      <p class="xs muted">Arraste para girar.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card"><h3>Ícone de inventário</h3><div class="row" style="align-items:flex-end;gap:14px" id="slots"></div>
+        <div class="xs muted" style="margin-top:8px" id="v-icon"></div></div>
+      <div class="card"><div class="row between"><h3 style="margin:0">Atlas 64×64</h3><span class="xs mono muted" id="v-atlas"></span></div>
+        <canvas id="cv-atlas" class="pix" width="256" height="256" style="width:100%;max-width:256px;display:block;margin-top:8px;border-radius:4px;background:repeating-conic-gradient(#20252b 0 25%,#191d22 0 50%) 0 0/16px 16px"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><h3>Conceito</h3><div id="v-concept" class="xs"></div></div>
+    <div class="card"><h3>O que se move</h3><div id="v-motion" class="xs"></div></div>
+    <div class="card"><h3>A favor e contra</h3><div id="v-pros" class="xs"></div></div>
+  </div>
+
+  <div class="card" style="display:flex;flex-direction:column;gap:8px">
+    <div class="row between"><h2>Ao lado da família</h2><label class="row xs muted" style="gap:6px">RCU, câmera FPV, controle T1 e a proposta escolhida, em escala de modelo</label></div>
+    <canvas id="cv-family" class="vp" height="300"></canvas>
+  </div>
+
+  <div class="card">
+    <h3>Comparação</h3>
+    <table><thead><tr><th>Critério</th><th>A · Etiquetadora de preço</th><th>B · Rotuladora de disco</th><th>C · Pistola de sinal</th></tr></thead><tbody>
+      <tr><td>Entende-se a função sem ler</td><td>Sim, pelo rolo e pela etiqueta</td><td>Só quem conhece a rotuladora</td><td>Não, lê como arma</td></tr>
+      <tr><td>Silhueta em 16 px</td><td>Forte</td><td>Média</td><td>Média</td></tr>
+      <tr><td>Primeira pessoa</td><td>Boa, com o rolo alto</td><td>A melhor, com o disco à vista</td><td>Boa e compacta</td></tr>
+      <tr><td>Ligação com o resto do RC</td><td>Boca de cobre</td><td>Latão de precisão</td><td>Bobina e dipolo do RCU</td></tr>
+    </tbody></table>
+  </div>
+</div>
+<script>
+const REF = {"rcu":{"el":[{"f":[0,0,0],"t":[16,7,16],"x":{"north":[12,0,16,1.75],"south":[12,0,16,1.75],"east":[12,0,16,1.75],"west":[12,0,16,1.75],"up":[0,0,4,4],"down":[4,0,8,4]}},{"f":[1,7,1],"t":[15,10,15],"x":{"north":[1.5,4,5,4.75],"south":[1.5,4,5,4.75],"east":[1.5,4,5,4.75],"west":[1.5,4,5,4.75]}},{"f":[0,10,0],"t":[16,12,16],"x":{"north":[5,4,9,4.5],"south":[5,4,9,4.5],"east":[5,4,9,4.5],"west":[5,4,9,4.5],"up":[8,0,12,4],"down":[0,0,4,4]}},{"f":[6,12,6],"t":[10,14,10],"x":{"north":[9,4,10,4.5],"south":[9,4,10,4.5],"east":[9,4,10,4.5],"west":[9,4,10,4.5],"up":[0,4,1,5]}},{"f":[2,12,7],"t":[4,16,9],"x":{"north":[1,4,1.5,5],"south":[1,4,1.5,5],"east":[1,4,1.5,5],"west":[1,4,1.5,5],"up":[10,4,10.5,4.5]}},{"f":[12,12,7],"t":[14,16,9],"x":{"north":[1,4,1.5,5],"south":[1,4,1.5,5],"east":[1,4,1.5,5],"west":[1,4,1.5,5],"up":[10,4,10.5,4.5]}}],"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACPklEQVR42u3Yz0sUYRgH8O+EBRaSpCyOurnsJRIkUYsoVvDYrVMUEUR0aw+B0B8SHpZAugSSeMlLIPRTCGndFQmMKBqk/ZHDzLjr7jKbHbbDMubruubMuPkufj+3eXmfeed93nfffWaUJ88mK/Dh54+sn3B0BVXPscmFOIYuX/Q1fktpo4hCvuAp2LIMAEDZLnuKL9s2uoIqShtF17GrmgYAcJ4/MT3hKn74RhSWZaAFknj36i2GRob3t/KLCYTCfULbme5AdVEyOr5tBjCw8ulvogF87R/ApdAuO0CWBOx38k5fZ/c5fhVyAIBTbScAszrpnZw+UibgIF3oyAGRoNiG3O5ngIwTuDeooaOzFQBgGjYAYG42hdTZSN2YUmHT2yEow4S/rHwWGwaBkbvvhabxURWZdKpurHr1uqsxnXtJswPm33wAAETGrrjqF5uIKX7GPYYjTpod8K+Vd9uvqRJwrv+8UIzNzc5jfLS2Quzu6RWKMK8FmPT/Anud9gftyJ8B0iQguZhoSN+m+AmsahpC4b6a8raene8BvhJQU4S4fR3Orvlb+YX4oSZfuakoW98DrEoFL+JRmIaNmcdJhNWAq5t9z+o4eTvq64Fe37kvvMhMfXwA07DRe21SQaPqgO0DLj/XoWV0AEB763F0tp8WAoxcvqEr+ujpLeSt31vXpmFDX7MPpxBKrxeRXnf3scJvaRr735WgVRG/iOlWdYUfvlxSQERERERERERERERERERERERERERERNSk/gASJMOCIKXIYgAAAABJRU5ErkJggg=="},"cam":{"el":[{"f":[0,0,14],"t":[16,16,16],"x":{"north":[0,0,4,4],"south":[4,0,8,4],"east":[8,0,8.5,4],"west":[8,0,8.5,4],"up":[0,6.5,4,7],"down":[0,6.5,4,7]}},{"f":[1,5,4],"t":[3,11,14],"x":{"west":[3,4,5.5,5.5],"east":[5.5,4,8,5.5],"north":[10.25,4,10.75,5.5],"up":[15.5,0,16,2.5],"down":[0,4,0.5,6.5]}},{"f":[13,5,4],"t":[15,11,14],"x":{"west":[3,4,5.5,5.5],"east":[5.5,4,8,5.5],"north":[10.25,4,10.75,5.5],"up":[15.5,0,16,2.5],"down":[0,4,0.5,6.5]}},{"f":[5,5,11],"t":[11,11,14],"x":{"east":[9.5,4,10.25,5.5],"west":[9.5,4,10.25,5.5],"up":[12,4,13.5,4.75],"down":[12,4,13.5,4.75]}},{"f":[13,11,12],"t":[15,15,14],"x":{"north":[11.5,4,12,5],"east":[11.5,4,12,5],"west":[11.5,4,12,5]}},{"f":[13,15,12],"t":[15,16,14],"x":{"north":[1.5,7,2,7.25],"east":[1.5,7,2,7.25],"west":[1.5,7,2,7.25],"up":[11,6.5,11.5,7]}},{"f":[3,3,3],"t":[13,13,11],"x":{"north":[8.5,0,11,2.5],"south":[11,0,13.5,2.5],"east":[13.5,0,15.5,2.5],"west":[13.5,0,15.5,2.5],"up":[0.5,4,3,6],"down":[0.5,4,3,6]}},{"f":[5,11,1],"t":[11,12,3],"x":{"north":[12,6.5,13.5,6.75],"east":[0,7,0.5,7.25],"west":[0,7,0.5,7.25],"up":[4,6.5,5.5,7],"down":[5.5,6.5,7,7]}},{"f":[5,4,1],"t":[11,5,3],"x":{"north":[13.5,6.5,15,6.75],"east":[0.5,7,1,7.25],"west":[0.5,7,1,7.25],"up":[7,6.5,8.5,7],"down":[8.5,6.5,10,7]}},{"f":[4,5,1],"t":[5,11,3],"x":{"north":[11.25,4,11.5,5.5],"east":[10.75,4,11.25,5.5],"west":[10.75,4,11.25,5.5],"up":[11.5,6.5,11.75,7],"down":[11.75,6.5,12,7]}},{"f":[11,5,1],"t":[12,11,3],"x":{"north":[11.25,4,11.5,5.5],"east":[10.75,4,11.25,5.5],"west":[10.75,4,11.25,5.5],"up":[11.5,6.5,11.75,7],"down":[11.75,6.5,12,7]}},{"f":[5,5,2],"t":[11,11,3],"x":{"north":[8,4,9.5,5.5]}},{"f":[6,13,4],"t":[10,14,6],"x":{"north":[15,6.5,16,6.75],"south":[15,6.5,16,6.75],"east":[1,7,1.5,7.25],"west":[1,7,1.5,7.25],"up":[10,6.5,11,7]}}],"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADeklEQVR42u2ZX0hTURzHv5OhlG66YZabGv4rXJg0I0wWvQQRRNCLEfXQe08F0UP0WC8KEVRIYH/IlHwq8CX6Q9GLf8oscTMc3onOyZh3m9N2Z4Q9XO+2e3end+6fa78PXLj33N/5nXO/h3PO73eu6t6j++tIgmJtCVLB6vIKMklltQEAoA74A2BZz7accEEOB01NCPgDovJXvQNotk5E7ABMm5px4XKHyI5lPdhfW4tZhoFeXw52dED0fuTnHI4dro74MbTDYKzasr9ckOPtovxF++IM7SjWlmBxzoWCVCk69vWbuBNR11a2Av4QfzGMO6bMH0q8T9J6cn7UqRLAfLQ1fM+PtHi0zXFsowkFfPy00hTGlAFAUYJ9CgV8WA2sobS2QuSrKB0CAMCMfXpLm5ZWc8yUSSfRYsqhTnWDZXodcokC5Dl5L4B6J3VmNbAWeSiPLdNu15/El3YnCjBjn4bOfDr87ANw4OQRyf4eVLTQSv1JfXHBIKw/JnaWAM96nqtyfgq0tJrzew3I5P6+43aBeOFtsrY5I0C88DZZ27RPAaWrajx+WW1ZrZ+0AHUNjQAATakmo/m/wO2bdwEAe4314XOJqup6PLSUgVlww6grwdTx8wAAi+0j7C4PGir5jd3u8qBCXyrrt61rQNGuomZZD3ysF3UNjYrycbn8X4qQr+v15ZvaCaJbOl4AACbfXYt7WDLLMLBE5TXLoT8AAGbBnbpdQMiV2QU3ajdSyOj8WZqO3ji1CNski0GXSVFjZyutaDqkR+f7faLyv4tOfPlwHQCwp8IQt77w0R6fH4W7dgMAjLqS1AmQaD5um2QxPrwE1ChrbHx4aeNOLMDURFfCHRdG/tyTt6qsxQGDLpPijweA+ZoTmHfJv9ts5OW42PdJlZVAKJFVe8E5v7mBk1/wlLbJsPyor3IhIB2RoJJsrPtBd0Zi9rah2LLudIbCSrOx//Y8IFvZWNYFcMzM5vWJkOpxb09Sf4bOzHyPZIMhb/je4/PL2gv7NwCsBX9H1kOv/J+hN/2fRc/97k5wDgeY195wVKgp4g9inctukV+hLTfrDy+eUn/qsaHRpBS0lCaWAkd/tBKkP1Y4h0MUFJnuvExq6qqsty6tC6Pl9K6EFXo6chW2SRbmK30qEARBEARBEARBEARBEARBEARBEARBEARBEASRq/wDW/ly3u8e4DQAAAAASUVORK5CYII="},"t1":{"el":[{"f":[2,0,4],"t":[14,4,12],"x":{"north":[7,0,10,1],"east":[13,0,15,1],"south":[10,0,13,1],"west":[0,2,2,3],"up":[0,0,3,2],"down":[3,0,6,2]}},{"f":[1,0,5],"t":[2,4,11],"x":{"north":[8,2,8.25,3],"east":[2,2,3.5,3],"south":[8.25,2,8.5,3],"west":[3.5,2,5,3],"up":[6,0,6.25,1.5],"down":[6.25,0,6.5,1.5]}},{"f":[14,0,5],"t":[15,4,11],"x":{"north":[8.5,2,8.75,3],"east":[5,2,6.5,3],"south":[8.75,2,9,3],"west":[6.5,2,8,3],"up":[6.5,0,6.75,1.5],"down":[6.75,0,7,1.5]}},{"f":[3,4,4],"t":[4,6,5],"x":{"north":[12.5,2,12.75,2.5],"east":[13,2,13.25,2.5],"south":[12.75,2,13,2.5],"west":[13.25,2,13.5,2.5],"up":[0.5,3.5,0.75,3.75],"down":[0.75,3.5,1,3.75]},"rots":[{"o":[3.5,4,4.5],"ax":"x","a":22.5}]},{"f":[5,4,4],"t":[6,6,5],"x":{"north":[13.5,2,13.75,2.5],"east":[14,2,14.25,2.5],"south":[13.75,2,14,2.5],"west":[14.25,2,14.5,2.5],"up":[1,3.5,1.25,3.75],"down":[1.25,3.5,1.5,3.75]},"rots":[{"o":[5.5,4,4.5],"ax":"x","a":22.5}]},{"f":[10,4,4],"t":[11,6,5],"x":{"north":[14.5,2,14.75,2.5],"east":[15,2,15.25,2.5],"south":[14.75,2,15,2.5],"west":[15.25,2,15.5,2.5],"up":[1.5,3.5,1.75,3.75],"down":[1.75,3.5,2,3.75]},"rots":[{"o":[10.5,4,4.5],"ax":"x","a":22.5}]},{"f":[12,4,4],"t":[13,6,5],"x":{"north":[15.5,2,15.75,2.5],"east":[0,3,0.25,3.5],"south":[15.75,2,16,2.5],"west":[0.25,3,0.5,3.5],"up":[2,3.5,2.25,3.75],"down":[2.25,3.5,2.5,3.75]},"rots":[{"o":[12.5,4,4.5],"ax":"x","a":22.5}]},{"f":[11,4,6],"t":[12,5,7],"x":{"north":[2.5,3.5,2.75,3.75],"east":[3,3.5,3.25,3.75],"south":[2.75,3.5,3,3.75],"west":[3.25,3.5,3.5,3.75],"up":[3.5,3.5,3.75,3.75],"down":[3.75,3.5,4,3.75]}},{"f":[10,4,7],"t":[11,5,8],"x":{"north":[4,3.5,4.25,3.75],"east":[4.5,3.5,4.75,3.75],"south":[4.25,3.5,4.5,3.75],"west":[4.75,3.5,5,3.75],"up":[5,3.5,5.25,3.75],"down":[5.25,3.5,5.5,3.75]}},{"f":[11,4,8],"t":[12,5,9],"x":{"north":[5.5,3.5,5.75,3.75],"east":[6,3.5,6.25,3.75],"south":[5.75,3.5,6,3.75],"west":[6.25,3.5,6.5,3.75],"up":[6.5,3.5,6.75,3.75],"down":[6.75,3.5,7,3.75]}},{"f":[12,4,7],"t":[13,5,8],"x":{"north":[7,3.5,7.25,3.75],"east":[7.5,3.5,7.75,3.75],"south":[7.25,3.5,7.5,3.75],"west":[7.75,3.5,8,3.75],"up":[8,3.5,8.25,3.75],"down":[8.25,3.5,8.5,3.75]}},{"f":[13,2,2],"t":[15,4,4],"x":{"north":[0,4,0.5,4.5],"east":[0.5,4,1,4.5],"south":[1,4,1.5,4.5],"west":[1.5,4,2,4.5],"up":[2,4,2.5,4.5],"down":[2.5,4,3,4.5]}},{"f":[4,4,7],"t":[5,6,8],"x":{"north":[11.5,2,11.75,2.5],"east":[12,2,12.25,2.5],"south":[11.75,2,12,2.5],"west":[12.25,2,12.5,2.5],"up":[0,3.5,0.25,3.75],"down":[0.25,3.5,0.5,3.75]}},{"f":[3,6,6],"t":[6,7,9],"x":{"north":[12,3,12.75,3.25],"east":[13.5,3,14.25,3.25],"south":[12.75,3,13.5,3.25],"west":[14.25,3,15,3.25],"up":[9,2,9.75,2.75],"down":[9.75,2,10.5,2.75]}},{"f":[3,2.5,2.5],"t":[14,3.5,3.5],"x":{"north":[1,3,3.75,3.25],"east":[8.5,3.5,8.75,3.75],"south":[3.75,3,6.5,3.25],"west":[8.75,3.5,9,3.75],"up":[6.5,3,9.25,3.25],"down":[9.25,3,12,3.25]}},{"f":[2,2.5,2.5],"t":[3,3.5,3.5],"x":{"north":[9,3.5,9.25,3.75],"east":[9.5,3.5,9.75,3.75],"south":[9.25,3.5,9.5,3.75],"west":[9.75,3.5,10,3.75],"up":[10,3.5,10.25,3.75],"down":[10.25,3.5,10.5,3.75]}}],"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAC3klEQVR4nO3WT2hScRwA8K/xW/qMHIqzuWpMnMG6FVFdGwRdGgSt0aFDsEteon+HIHboFBRhhx061IJFROsWNMJV0mmW4SSqgzEbK1fO3vA5fUoH4/f0yXv66/nU12rr+wH9+b6/r8/3fn++T9PDJ1MlqBAyAmj5trgEr+7fgmZMjIxA9HMc9vT5pDZ/bLTh78hywiq4d/YYlk/7z/nPmpQxQt9ib6LAcVYQxTx4dnnhxalRqfPAeAAWEglwOJxSH33ZO63QjqXFJCzM3NGX7B2UGsPyK/1KhI4WvXlKbumNy+RYq7LFFXWbyUJKyOv6rk0sGJpP+2sR5QGdYRYal1dIu3g+Dbkfq7pyO8SCofm0nzkAYmV5s2Z7hefB7nBIJ5aOM+0NQuB6QLUHNUXvNXfyRvmMfkILA6W8ebqMZBbOUh0caTCarAFC8aeq/dcQ+qZc2h9i75iJrS7/gzce6Z/xv4DQ2S4w9gaLqDNvPTHR/wFaz83j6biqisu2mu2GxGvRPJpDt0wimarGPT0uVd6VOb76ucvphEtHNoFrGwfxjwL4BmyQ+i7qOiaaz2XvIGQ3ly+mnlHx+rzuMxdACFxTRSdDEdVxV/9+qV1Op8HGcTAXToLHZ4NEvDyZtNVzTBo9N4VS/UWn+AyAo9OQuKsmTgfp09hlyBWKqvh4ZF5dSyLz1Y8zAHAbWkMaPTdT+QyzT7qpPxAfuvtsTYum6eXN4RLdE1+eZzUvlKV29rTYzB119eB3NSGW+Kr7vFssZmZcuYKU9WP2fbmmWc1myBeLQOQ98Tj0lr3UNjgSXLHD8tM0BKf9MDEWhNK0v0Tb01cPg7LdPXRU9UVndy9EXoehr9dtSNwaLhe5vcM7VP3b9w1AaDIMh85P/VcTs2ZMsxdPlJR7v9/tZCbK+/Lkg9CGmgki37hcNGqf1crihRBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgjBuvALlxi0LVr1+ycAAAAASUVORK5CYII="}};
+// ---------------------------------------------------------------- colors
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const EMISSIVE = new Set(['#FD0000', '#CD0000', '#AE0000', '#5371C6', '#FF6A55'].map(h => { const [r, g, b] = rgb(h); return (r << 16) | (g << 8) | b; }));
+
+function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+// ---------------------------------------------------------------- textures
+class Tex {
+  constructor(w = 64, h = 64) { this.w = w; this.h = h; this.d = new Uint8ClampedArray(w * h * 4); }
+  set(x, y, hex) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const [r, g, b] = rgb(hex); const i = (y * this.w + x) * 4; this.d[i] = r; this.d[i + 1] = g; this.d[i + 2] = b; this.d[i + 3] = 255; }
+  toCanvas(scale = 1) { const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.d), this.w, this.h), 0, 0); if (scale === 1) return c; const c2 = document.createElement('canvas'); c2.width = this.w * scale; c2.height = this.h * scale; const x = c2.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, c2.width, c2.height); return c2; }
+}
+function texFromImage(img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const t = new Tex(img.width, img.height); t.d = x.getImageData(0, 0, img.width, img.height).data; return t; }
+const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+
+// ---------------------------------------------------------------- renderer
+const FACE = {
+  north: { n: [0, 0, -1], s: .8, c: (f, t) => [[t[0], t[1], f[2]], [f[0], t[1], f[2]], [t[0], f[1], f[2]]] },
+  south: { n: [0, 0, 1], s: .8, c: (f, t) => [[f[0], t[1], t[2]], [t[0], t[1], t[2]], [f[0], f[1], t[2]]] },
+  east: { n: [1, 0, 0], s: .6, c: (f, t) => [[t[0], t[1], t[2]], [t[0], t[1], f[2]], [t[0], f[1], t[2]]] },
+  west: { n: [-1, 0, 0], s: .6, c: (f, t) => [[f[0], t[1], f[2]], [f[0], t[1], t[2]], [f[0], f[1], f[2]]] },
+  up: { n: [0, 1, 0], s: 1, c: (f, t) => [[f[0], t[1], f[2]], [t[0], t[1], f[2]], [f[0], t[1], t[2]]] },
+  down: { n: [0, -1, 0], s: .5, c: (f, t) => [[f[0], f[1], t[2]], [t[0], f[1], t[2]], [f[0], f[1], f[2]]] },
+};
+function rotFn(rots) {
+  if (!rots || !rots.length) return null;
+  const pre = rots.map(r => ({ o: r.o, ax: r.ax, c: Math.cos(r.a * Math.PI / 180), s: Math.sin(r.a * Math.PI / 180) }));
+  return (p, isVec) => {
+    let [x, y, z] = p;
+    for (const r of pre) {
+      if (!isVec) { x -= r.o[0]; y -= r.o[1]; z -= r.o[2]; }
+      if (r.ax === 'x') { const y1 = y * r.c - z * r.s, z1 = y * r.s + z * r.c; y = y1; z = z1; }
+      else if (r.ax === 'y') { const x1 = x * r.c + z * r.s, z1 = -x * r.s + z * r.c; x = x1; z = z1; }
+      else { const x1 = x * r.c - y * r.s, y1 = x * r.s + y * r.c; x = x1; y = y1; }
+      if (!isVec) { x += r.o[0]; y += r.o[1]; z += r.o[2]; }
+    }
+    return [x, y, z];
+  };
+}
+function camera(cam, W, H) {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const C = cam.center, s = cam.scale, ox = W / 2 + (cam.ox || 0), oy = H / 2 + (cam.oy || 0);
+  const rot = (x, y, z) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy; return [x1, y * cp - z1 * sp, y * sp + z1 * cp]; };
+  return { rot, proj: p => { const r = rot(p[0] - C[0], p[1] - C[1], p[2] - C[2]); return [ox + r[0] * s, oy - r[1] * s, r[2]]; } };
+}
+// items: [{els:[{f,t,x:{face:uv}, rots, off, clip}], tex:Tex, pos:[x,y,z]}]
+function render(cv, items, cam, opt = {}) {
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const img = ctx.createImageData(W, H), buf = img.data, zb = new Float32Array(W * H).fill(-1e9);
+  if (opt.bg) { const [r, g, b] = rgb(opt.bg); for (let i = 0; i < W * H; i++) { buf[i * 4] = r; buf[i * 4 + 1] = g; buf[i * 4 + 2] = b; buf[i * 4 + 3] = 255; } }
+  const K = camera(cam, W, H);
+  for (const it of items) {
+    const T = it.tex, k = T.w / 16, pos = it.pos || [0, 0, 0];
+    for (const el of it.els) {
+      if (el.hidden) continue;
+      const R = rotFn(el.rots), off = el.off || [0, 0, 0];
+      const xf = p => { const q = R ? R(p) : p; return [q[0] + off[0], q[1] + off[1], q[2] + off[2]]; };
+      for (const fk in el.x) {
+        const uv = el.x[fk]; if (!uv) continue;
+        const F = FACE[fk], nrm = R ? R(F.n, true) : F.n;
+        if (K.rot(nrm[0], nrm[1], nrm[2])[2] <= 1e-6) continue;
+        const cm = F.c(el.f, el.t).map(xf);
+        const cw = cm.map(p => [p[0] + pos[0], p[1] + pos[1], p[2] + pos[2]]);
+        const [O, A, B] = cw.map(K.proj);
+        const ax = A[0] - O[0], ay = A[1] - O[1], bx = B[0] - O[0], by = B[1] - O[1], det = ax * by - ay * bx;
+        if (Math.abs(det) < 1e-6) continue;
+        const Dx = A[0] + B[0] - O[0], Dy = A[1] + B[1] - O[1];
+        const x0 = Math.max(0, Math.floor(Math.min(O[0], A[0], B[0], Dx))), x1 = Math.min(W - 1, Math.ceil(Math.max(O[0], A[0], B[0], Dx)));
+        const y0 = Math.max(0, Math.floor(Math.min(O[1], A[1], B[1], Dy))), y1 = Math.min(H - 1, Math.ceil(Math.max(O[1], A[1], B[1], Dy)));
+        const [u1, v1, u2, v2] = uv;
+        const uLo = Math.floor(Math.min(u1, u2) * k + 1e-6), uHi = Math.ceil(Math.max(u1, u2) * k - 1e-6) - 1;
+        const vLo = Math.floor(Math.min(v1, v2) * k + 1e-6), vHi = Math.ceil(Math.max(v1, v2) * k - 1e-6) - 1;
+        const shade = (opt.flat ? 1 : F.s) * (opt.light || 1);
+        const clip = el.clip, cO = clip ? cm[0][clip.ax] : 0, cA = clip ? cm[1][clip.ax] - cO : 0, cB = clip ? cm[2][clip.ax] - cO : 0;
+        const e = 1e-4;
+        for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+          const dx = px + .5 - O[0], dy = py + .5 - O[1];
+          const s = (dx * by - dy * bx) / det, t = (ax * dy - ay * dx) / det;
+          if (s < -e || s > 1 + e || t < -e || t > 1 + e) continue;
+          const z = O[2] + s * (A[2] - O[2]) + t * (B[2] - O[2]), zi = py * W + px;
+          if (z <= zb[zi]) continue;
+          if (clip) { const c = cO + s * cA + t * cB; if ((clip.min != null && c < clip.min - 1e-6) || (clip.max != null && c > clip.max + 1e-6)) continue; }
+          let tx = Math.floor((u1 + s * (u2 - u1)) * k), ty = Math.floor((v1 + t * (v2 - v1)) * k);
+          tx = tx < uLo ? uLo : tx > uHi ? uHi : tx; ty = ty < vLo ? vLo : ty > vHi ? vHi : ty;
+          const ti = (ty * T.w + tx) * 4; if (T.d[ti + 3] < 128) continue;
+          let r = T.d[ti], g = T.d[ti + 1], b = T.d[ti + 2];
+          if (!EMISSIVE.has((r << 16) | (g << 8) | b)) { r *= shade; g *= shade; b *= shade; }
+          const bi = zi * 4; buf[bi] = r; buf[bi + 1] = g; buf[bi + 2] = b; buf[bi + 3] = 255; zb[zi] = z;
+        }
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (opt.box) {
+    ctx.save(); ctx.strokeStyle = 'rgba(227,130,108,.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    for (const it of items) {
+      const p = it.pos || [0, 0, 0], c = [];
+      for (let i = 0; i < 8; i++) c.push(K.proj([p[0] + (i & 1 ? 16 : 0), p[1] + (i & 2 ? 16 : 0), p[2] + (i & 4 ? 16 : 0)]));
+      for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) { ctx.beginPath(); ctx.moveTo(c[a][0], c[a][1]); ctx.lineTo(c[b][0], c[b][1]); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+// fit: scale and offset so that all element corners fit the canvas
+function fitCam(items, cam, W, H, margin = .86) {
+  const K = camera({ ...cam, scale: 1, ox: 0, oy: 0 }, 0, 0);
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+  for (const it of items) { const p = it.pos || [0, 0, 0]; for (const el of it.els) { if (el.hidden) continue; for (let i = 0; i < 8; i++) { const q = K.proj([p[0] + (i & 1 ? el.t[0] : el.f[0]), p[1] + (i & 2 ? el.t[1] : el.f[1]), p[2] + (i & 4 ? el.t[2] : el.f[2])]); a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } } }
+  const s = Math.min(W / (b - a), H / (d - c)) * margin;
+  return { ...cam, scale: s, ox: -(a + b) / 2 * s, oy: -(c + d) / 2 * s };
+}
+
+// ---------------------------------------------------------------- materiais (rampas do GUIA-VISUAL, seção 2)
+const MATS = {
+  andesite: { base: '#828784', light: '#9AA49D', hi: '#A8B3AB', lo: '#686C68', dark: '#505351' },
+  wood: { base: '#4F3118', light: '#5A3E1E', hi: '#5A3E1E', lo: '#442B15', dark: '#301E0E' },
+  copper: { base: '#B26247', light: '#C87456', hi: '#E3826C', lo: '#9A5038', dark: '#904931' },
+  brass: { base: '#CEA05A', light: '#E4B763', hi: '#FFEB8C', lo: '#BF8E55', dark: '#9E6947' },
+  iron: { base: '#4F4F4F', light: '#595858', hi: '#757171', lo: '#3F3E42', dark: '#2B2B2E' },
+  bone: { base: '#EEE4CE', light: '#F9F2DE', hi: '#F9F2DE', lo: '#D4C2A4', dark: '#949188' },
+};
+/** Sem ruído: tom de base, aresta clara em cima e à esquerda, escura embaixo e um único reflexo curto. */
+function paintRect(T, x, y, w, h, mat, glint) {
+  const M = MATS[mat], small = w <= 3 && h <= 3;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let c = M.base;
+    if (!small) {
+      if (j === 0) c = M.light; else if (j === h - 1) c = M.dark; else if (i === 0) c = M.light; else if (i === w - 1) c = M.lo;
+    }
+    T.set(x + i, y + j, c);
+  }
+  if (glint && !small) for (let i = 1; i < Math.min(w - 1, 4); i++) T.set(x + i, y + (h > 3 ? 1 : 0), M.hi);
+}
+const FACE_SIZE = (f, t) => { const [dx, dy, dz] = [0, 1, 2].map(i => t[i] - f[i]); return { north: [dx, dy], south: [dx, dy], east: [dz, dy], west: [dz, dy], up: [dx, dz], down: [dx, dz] }; };
+function packAtlas(parts) {
+  const rects = [];
+  parts.forEach((p, pi) => { const sz = FACE_SIZE(p.f, p.t); for (const fk of Object.keys(FACE)) { if (p.skip && p.skip.includes(fk)) continue; const [w, h] = sz[fk]; rects.push({ pi, fk, w, h }); } });
+  rects.sort((a, b) => b.h - a.h || b.w - a.w || a.pi - b.pi);
+  let x = 0, y = 0, rowH = 0, used = 0;
+  for (const r of rects) { if (x + r.w > 64) { x = 0; y += rowH; rowH = 0; } r.x = x; r.y = y; x += r.w; rowH = Math.max(rowH, r.h); used += r.w * r.h; }
+  if (y + rowH > 64) throw new Error('atlas');
+  return { rects, used };
+}
+function buildVariant(V, S) {
+  const atlas = V._atlas || (V._atlas = packAtlas(V.parts)), T = new Tex(64, 64);
+  const els = V.parts.map(p => ({ n: p.n, f: p.f, t: p.t, x: {}, rots: [], off: [0, 0, 0] }));
+  for (const r of atlas.rects) {
+    const p = V.parts[r.pi];
+    paintRect(T, r.x, r.y, r.w, r.h, p.m, p.glint && p.glint.includes(r.fk));
+    els[r.pi].x[r.fk] = [r.x / 4, r.y / 4, (r.x + r.w) / 4, (r.y + r.h) / 4];
+    if (p.dec) p.dec({ face: r.fk, w: r.w, h: r.h, px: (i, j, c) => { if (i >= 0 && j >= 0 && i < r.w && j < r.h) T.set(r.x + i, r.y + j, c); } });
+  }
+  V.parts.forEach((p, i) => {
+    const el = els[i];
+    if (p.label) el.hidden = !S.loaded;
+    if (p.label && S.press) el.off = [0, 0, -S.press];
+    if (p.trigger && S.press) el.rots.push({ o: p.trigger, ax: 'x', a: -14 * S.press });
+    if (p.spin && S.press) el.rots.push({ o: p.spin.o, ax: p.spin.ax, a: 45 * S.press });
+  });
+  return { els, tex: T, atlas };
+}
+// ---------------------------------------------------------------- pinturas
+const side = d => d.face === 'west' || d.face === 'east';
+/** As voltas do papel, de lado. */
+const rollSide = d => { if (!side(d)) return; for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) d.px(i, j, Math.min(i, j, d.w - 1 - i, d.h - 1 - j) % 2 ? '#D4C2A4' : '#EEE4CE'); };
+/** A etiqueta impressa: a marca de cobre e a linha escrita. */
+const printed = d => { if (d.face !== 'up') return; d.px(0, 0, '#C87456'); for (let i = 1; i < d.w - 1; i++) d.px(i, d.h - 1, '#949188'); };
+/** Fendas da empunhadura, no tom escuro da própria madeira. */
+const grooves = d => { if (!side(d)) return; for (let j = 2; j < d.h - 1; j += 2) for (let i = 1; i < d.w - 1; i++) d.px(i, j, '#3A2411'); };
+/** Voltas do fio da bobina, um tom abaixo, sem listra clara. */
+const windings = d => { if (d.face === 'north' || d.face === 'south') return; const along = d.face === 'up' || d.face === 'down'; for (let k = 1; k < (along ? d.h : d.w); k += 2) for (let i = 0; i < (along ? d.w : d.h); i++) along ? d.px(i, k, '#904931') : d.px(k, i, '#904931'); };
+/** Marcas em volta do disco de letras. */
+const ticks = d => { if (d.face !== 'up') return; for (let i = 1; i < d.w - 1; i += 2) { d.px(i, 0, '#724731'); d.px(i, d.h - 1, '#724731'); } };
+// ---------------------------------------------------------------- as três propostas (boca para o norte, 1 texel = 1 unidade)
+const VARIANTS = [
+  {
+    id: 'A', name: 'Etiquetadora de preço', tag: 'Rolo de papel em cima', rec: true,
+    concept: `<p>A pistola de etiquetar preço do mercado, nos materiais do Create. O rolo de papel à mostra em cima e a etiqueta saindo pela boca contam a função sem precisar de texto.</p><p style="margin-top:6px">Carcaça de andesito, boca de cobre (é ela que fala com o Redstone Link), eixo do rolo e gatilho de latão, cabo de madeira.</p>`,
+    motion: `<ul><li>O gatilho longo fecha contra o cabo.</li><li>A etiqueta avança pela boca.</li><li>As laterais do rolo giram um pouco.</li></ul>`,
+    icon: `<p>De lado, o círculo creme em cima do corpo distingue a peça de qualquer outra ferramenta do Create, mesmo em 16 px e em cinza.</p>`,
+    pros: `<p><b>A favor:</b> leitura imediata, silhueta única, a que mais explica o que faz.</p><p style="margin-top:6px"><b>Contra:</b> é alta; na mão, o rolo ocupa mais o canto da tela que nas outras.</p>`,
+    parts: [
+      { n: 'body', f: [5, 7, 4], t: [11, 11, 13], m: 'andesite', glint: ['up', 'west', 'east'] },
+      { n: 'snout', f: [6, 6, 2], t: [10, 10, 4], m: 'copper', glint: ['up'] },
+      { n: 'label', f: [6, 7, 0], t: [10, 8, 2], m: 'bone', label: true, dec: printed },
+      { n: 'roll', f: [6, 11, 5], t: [10, 16, 10], m: 'bone', skip: ['down'], dec: rollSide },
+      { n: 'roll_front', f: [6, 12, 4], t: [10, 15, 5], m: 'bone', skip: ['south'] },
+      { n: 'roll_back', f: [6, 12, 10], t: [10, 15, 11], m: 'bone', skip: ['north'] },
+      { n: 'hub_west', f: [5, 12, 6], t: [6, 15, 9], m: 'brass', skip: ['east'], spin: { o: [8, 13.5, 7.5], ax: 'x' } },
+      { n: 'hub_east', f: [10, 12, 6], t: [11, 15, 9], m: 'brass', skip: ['west'], spin: { o: [8, 13.5, 7.5], ax: 'x' } },
+      { n: 'grip', f: [6, 1, 9], t: [10, 7, 13], m: 'wood', skip: ['up'], dec: grooves },
+      { n: 'butt', f: [6, 0, 9], t: [10, 1, 13], m: 'brass', skip: ['up'] },
+      { n: 'trigger', f: [7, 2, 6], t: [9, 7, 7], m: 'brass', skip: ['up'], trigger: [8, 7, 6.5] },
+    ],
+  },
+  {
+    id: 'B', name: 'Rotuladora de disco', tag: 'Disco de letras, fita estreita',
+    concept: `<p>A rotuladora manual de fita em relevo: um disco de letras deitado sobre um corpo fino. O disco de latão faz a peça parecer um instrumento de precisão.</p><p style="margin-top:6px">Corpo de ferro industrial, disco de latão com botão de cobre, fita creme estreita na ponta, cabo de madeira.</p>`,
+    motion: `<ul><li>O disco gira um oitavo de volta a cada aperto.</li><li>A fita avança.</li><li>O gatilho curto recua.</li></ul>`,
+    icon: `<p>De lado, vira um T largo. O disco só aparece como disco visto de cima, então o ícone conta menos.</p>`,
+    pros: `<p><b>A favor:</b> bonita em primeira pessoa, porque o jogador vê o disco de cima. Animação mais rica.</p><p style="margin-top:6px"><b>Contra:</b> referência menos conhecida, e o ícone de lado lembra uma ferramenta genérica.</p>`,
+    parts: [
+      { n: 'body', f: [6, 7, 1], t: [10, 10, 14], m: 'iron', glint: ['west', 'east'] },
+      { n: 'tape', f: [7, 8, 0], t: [9, 9, 1], m: 'bone', label: true, skip: ['south'] },
+      { n: 'cutter', f: [6, 10, 1], t: [10, 11, 3], m: 'copper', skip: ['down'] },
+      { n: 'wheel', f: [4, 10, 3], t: [12, 12, 13], m: 'brass', glint: ['up'], dec: ticks, spin: { o: [8, 11, 8], ax: 'y' } },
+      { n: 'wheel_west', f: [3, 10, 4], t: [4, 12, 12], m: 'brass', skip: ['east'], spin: { o: [8, 11, 8], ax: 'y' } },
+      { n: 'wheel_east', f: [12, 10, 4], t: [13, 12, 12], m: 'brass', skip: ['west'], spin: { o: [8, 11, 8], ax: 'y' } },
+      { n: 'letters', f: [5, 12, 5], t: [11, 13, 11], m: 'bone', skip: ['down'], spin: { o: [8, 11, 8], ax: 'y' } },
+      { n: 'knob', f: [7, 13, 7], t: [9, 15, 9], m: 'copper', skip: ['down'], spin: { o: [8, 11, 8], ax: 'y' } },
+      { n: 'grip', f: [6, 1, 9], t: [10, 7, 13], m: 'wood', skip: ['up'], dec: grooves },
+      { n: 'butt', f: [6, 0, 9], t: [10, 1, 13], m: 'iron', skip: ['up'] },
+      { n: 'trigger', f: [7, 3, 6], t: [9, 7, 7], m: 'brass', skip: ['up'], trigger: [8, 7, 6.5] },
+    ],
+  },
+  {
+    id: 'C', name: 'Pistola de sinal', tag: 'Bobina e dipolo, irmã do RCU',
+    concept: `<p>Uma pistola de rádio: a bobina de cobre do RCU em volta do cano, um dipolo com ponta de latão e um pente de etiquetas atrás. Diz "sinal" antes de dizer "etiqueta".</p><p style="margin-top:6px">Cano de andesito, bobina de cobre, bico de latão, etiquetas creme, cabo de madeira.</p>`,
+    motion: `<ul><li>O gatilho recua.</li><li>Uma etiqueta sai pelo bico.</li><li>O pente poderia descer 1 px a cada uso.</li></ul>`,
+    icon: `<p>De lado, lê como arma. A bobina ajuda, mas as etiquetas ficam pequenas.</p>`,
+    pros: `<p><b>A favor:</b> a mais próxima da família RC, e compacta.</p><p style="margin-top:6px"><b>Contra:</b> pode ser confundida com uma arma, perto do Potato Cannon, e a função depende do tooltip.</p>`,
+    parts: [
+      { n: 'barrel', f: [6, 7, 3], t: [10, 11, 14], m: 'andesite', glint: ['west', 'east'] },
+      { n: 'coil', f: [5, 6, 5], t: [11, 12, 9], m: 'copper', dec: windings },
+      { n: 'muzzle', f: [7, 8, 2], t: [9, 10, 3], m: 'brass', skip: ['south'] },
+      { n: 'tag', f: [7, 8, 0], t: [9, 9, 2], m: 'bone', label: true },
+      { n: 'holder', f: [6, 11, 10], t: [10, 13, 13], m: 'iron', skip: ['down'] },
+      { n: 'tags', f: [7, 13, 11], t: [9, 16, 12], m: 'bone', skip: ['down'] },
+      { n: 'dipole', f: [7, 12, 6], t: [8, 15, 7], m: 'copper', skip: ['down'] },
+      { n: 'dipole_tip', f: [7, 15, 6], t: [8, 16, 7], m: 'brass', skip: ['down'] },
+      { n: 'grip', f: [6, 1, 10], t: [10, 7, 14], m: 'wood', skip: ['up'], dec: grooves },
+      { n: 'butt', f: [6, 0, 10], t: [10, 1, 14], m: 'iron', skip: ['up'] },
+      { n: 'trigger', f: [7, 3, 7], t: [9, 6, 8], m: 'brass', skip: ['up'], trigger: [8, 6, 7.5] },
+    ],
+  },
+];
+// ---------------------------------------------------------------- ícone: a vista de lado, 1 px por unidade, com contorno no tom escuro
+const OUTLINE = { andesite: '#353438', iron: '#2B2B2E', wood: '#301E0E', copper: '#592424', brass: '#592424', bone: '#724731' };
+function sideIcon(V) {
+  const b = buildVariant(V, { loaded: true, press: 0 }), T = new Tex(16, 16), owner = [];
+  const best = (z, y) => { let found = -1, bx = -1; V.parts.forEach((p, i) => { if (p.t[0] > bx && z >= p.f[2] && z < p.t[2] && y >= p.f[1] && y < p.t[1] && b.els[i].x.east) { found = i; bx = p.t[0]; } }); return found; };
+  for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) {
+    const i = best(z, y);
+    if (i < 0) continue;
+    const p = V.parts[i], uv = b.els[i].x.east, u = uv[0] * 4 + (p.t[2] - 1 - z), v = uv[1] * 4 + (p.t[1] - 1 - y), k = (v * 64 + u) * 4;
+    // A boca para a esquerda, como o Create desenha as ferramentas dele.
+    const at = [z, 15 - y]; owner.push([...at, p.m]); T.set(at[0], at[1], '#' + [0, 1, 2].map(i => b.tex.d[k + i].toString(16).padStart(2, '0')).join('').toUpperCase());
+  }
+  // O contorno toma o pixel de borda do próprio desenho, que já vai de ponta a ponta do ícone.
+  const solid = new Set(owner.map(([x, y]) => x + ',' + y));
+  for (const [x, y, m] of owner) { const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => !solid.has((x + i) + ',' + (y + j))).length; const p = V.parts[best(x, 15 - y)]; if (edge && Math.min(p.t[1] - p.f[1], p.t[2] - p.f[2]) > 2) T.set(x, y, OUTLINE[m]); }
+  return T;
+}
+
+// ---------------------------------------------------------------- página
+const $ = id => document.getElementById(id), CENTER = [8, 8, 7.5];
+const S = { loaded: true, press: 0 };
+const ANG = { front: [-.7, .4], side: [-1.5707, 0], fp: [.35, .55], top: [0, 1.5707], back: [Math.PI - .75, .45] };
+const cam = { yaw: 0, pitch: 0, center: CENTER, scale: 22 };
+let sel = 0, box = false, uv = true, REFS = null;
+function sizeCanvas(cv) { const w = Math.max(200, Math.round(cv.clientWidth)); if (cv.width !== w) cv.width = w; }
+const items = i => { const b = buildVariant(VARIANTS[i], S); return [{ els: b.els, tex: b.tex }]; };
+// O norte é a boca: visto de frente, a câmera fica do lado norte.
+const view = c => ({ ...c, yaw: c.yaw + Math.PI });
+function draw() {
+  VARIANTS.forEach((V, i) => { const cv = $('mini-' + i); sizeCanvas(cv); const it = items(i); render(cv, it, fitCam(it, view(cam), cv.width, cv.height, .84), { bg: '#161a1f', box }); });
+  const cv = $('cv-main'); sizeCanvas(cv); render(cv, items(sel), view(cam), { bg: '#161a1f', box });
+}
+function drawSide() {
+  const b = buildVariant(VARIANTS[sel], S), x = $('cv-atlas').getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 256, 256); x.drawImage(b.tex.toCanvas(), 0, 0, 256, 256);
+  if (uv) { x.strokeStyle = 'rgba(227,130,108,.55)'; for (const r of b.atlas.rects) x.strokeRect(r.x * 4 + .5, r.y * 4 + .5, r.w * 4 - 1, r.h * 4 - 1); }
+  $('v-atlas').textContent = `${b.atlas.used} / 4096 px`;
+  const icon = sideIcon(VARIANTS[sel]);
+  [1, 2, 3, 6].forEach(g => { const c = $('slot-' + g), y = c.getContext('2d'); y.clearRect(0, 0, 16, 16); y.drawImage(icon.toCanvas(), 0, 0); });
+}
+function drawText() {
+  const V = VARIANTS[sel];
+  $('v-title').innerHTML = `${V.id} · ${V.name}` + (V.rec ? ' <span class="rec">escolhida</span>' : ''); $('v-count').textContent = `${V.parts.length} cubos`;
+  $('v-concept').innerHTML = V.concept; $('v-motion').innerHTML = V.motion; $('v-pros').innerHTML = V.pros; $('v-icon').innerHTML = V.icon;
+  document.querySelectorAll('.vcard').forEach((c, i) => c.classList.toggle('sel', i === sel));
+}
+function drawFamily() {
+  if (!REFS) return;
+  const cv = $('cv-family'); sizeCanvas(cv);
+  const it = [['rcu', 0], ['cam', 22], ['t1', 44]].map(([k, x]) => ({ els: REF[k].el, tex: REFS[k], pos: [x, 0, 0] })); const g = items(sel)[0]; g.pos = [66, 0, 0]; it.push(g);
+  render(cv, it, fitCam(it, { yaw: Math.PI - .5, pitch: .4, center: [0, 0, 0] }, cv.width, cv.height, .9), { bg: '#161a1f' });
+}
+const all = () => { draw(); drawSide(); drawText(); drawFamily(); };
+let t0 = 0;
+function fire() { t0 = performance.now(); requestAnimationFrame(step); }
+function step(t) { const k = Math.min(1, Math.max(0, t - t0) / 420); S.press = Math.sin(k * Math.PI); if (k >= 1) S.press = 0; draw(); if (k < 1) requestAnimationFrame(step); }
+function setAng(k) { [cam.yaw, cam.pitch] = ANG[k]; document.querySelectorAll('.ang').forEach(b => b.classList.toggle('on', b.dataset.ang === k)); draw(); }
+$('vcards').innerHTML = VARIANTS.map((V, i) => `<div class="card vcard" data-i="${i}"><div class="row between"><div><h2>${V.id} · ${V.name}</h2><p class="xs muted">${V.tag}</p></div>${V.rec ? '<span class="rec">escolhida</span>' : ''}</div><canvas id="mini-${i}" class="vp" height="220"></canvas></div>`).join('');
+$('slots').innerHTML = [1, 2, 3, 6].map(g => `<div style="text-align:center"><span class="slot" style="padding:${Math.min(g, 3)}px;border-width:${Math.min(g, 3)}px"><canvas id="slot-${g}" class="pix" width="16" height="16" style="display:block;width:${16 * g}px;height:${16 * g}px"></canvas></span><div class="xs muted mono">${g}×</div></div>`).join('');
+document.querySelectorAll('.vcard').forEach(c => c.onclick = () => { sel = +c.dataset.i; all(); });
+document.querySelectorAll('.ang').forEach(b => b.onclick = () => setAng(b.dataset.ang));
+$('fire').onclick = fire; $('st-loaded').onchange = e => { S.loaded = e.target.checked; draw(); }; $('st-box').onchange = e => { box = e.target.checked; draw(); }; $('st-uv').onchange = e => { uv = e.target.checked; drawSide(); };
+{ const cv = $('cv-main'); let d = null; cv.onpointerdown = e => { d = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (!d) return; cam.yaw += (e.clientX - d[0]) * .012; cam.pitch = Math.max(-1.55, Math.min(1.5707, cam.pitch + (e.clientY - d[1]) * .012)); d = [e.clientX, e.clientY]; draw(); }; cv.onpointerup = () => d = null; }
+addEventListener('resize', all);
+(async () => { setAng('front'); all(); REFS = {}; for (const k in REF) REFS[k] = texFromImage(await loadImg(REF[k].tex)); drawFamily(); })();
+</script>
+</body>
+</html>

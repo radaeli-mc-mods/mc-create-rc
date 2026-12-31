@@ -10,6 +10,8 @@ import com.radaeli.create_rc.fpv.goggles.GogglesPoseService;
 import com.radaeli.create_rc.fpv.net.FpvNetworking;
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.integration.ftbchunks.FtbChunksClaims;
+import com.radaeli.create_rc.labels.LabelService;
+import com.radaeli.create_rc.labels.LinkLabelBehaviour;
 import com.radaeli.create_rc.loading.LoadingCommands;
 import com.radaeli.create_rc.loading.LoadingConfig;
 import com.radaeli.create_rc.loading.LoadingService;
@@ -54,6 +56,8 @@ public final class CreateRcMod {
         modBus.addListener(FpvNetworking::register);
         modBus.addListener(RcuAccessNetworking::register);
         modBus.addListener(TransmitterNetworking::register);
+        modBus.addListener(LabelService::register);
+        NeoForge.EVENT_BUS.addListener(LinkLabelBehaviour::onBehaviours);
         NeoForge.EVENT_BUS.addListener(RcuRegistry::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(RcuAccessService::onServerTickPost);
         // Before the sessions are checked, so that a camera moved this tick is already where it went.
@@ -76,6 +80,7 @@ public final class CreateRcMod {
         NeoForge.EVENT_BUS.addListener(TransmitterImport::onRightClickBlock);
         // Ahead of Create's LinkHandler, which would retune the link to the held transmitter.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, TransmitterLearn::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, LabelService::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(PairingHandler::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(CameraLinkHandler::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(SessionRegistry::onPlayerLoggedOut);

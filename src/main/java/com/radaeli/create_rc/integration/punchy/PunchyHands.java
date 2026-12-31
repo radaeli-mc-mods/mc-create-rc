@@ -130,11 +130,15 @@ public final class PunchyHands {
         return right == (player.getMainArm() == HumanoidArm.RIGHT) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
     }
 
-    /** Whether the transmitter or the goggles this hand had in the last pass just left it, to be worn. */
+    /** Whether the hand is putting the transmitter or the goggles on, or the one it had in the last pass just left it, to be worn. */
     private static boolean putOn(boolean mainHand) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return false;
+        }
+        boolean right = mainHand == (player.getMainArm() == HumanoidArm.RIGHT);
+        if (TransmitterArms.equipsFrom(right) || GogglesArms.takesFrom(player, right)) {
+            return true;
         }
         Item held = (mainHand == (player.getMainArm() == HumanoidArm.RIGHT) ? RIGHT : LEFT).held;
         return (held instanceof TransmitterItem || held instanceof FpvGogglesItem)

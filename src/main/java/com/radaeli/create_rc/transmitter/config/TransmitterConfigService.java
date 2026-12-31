@@ -1,5 +1,8 @@
 package com.radaeli.create_rc.transmitter.config;
 
+import com.radaeli.create_rc.labels.SignalSurvey;
+import com.radaeli.create_rc.pairing.PairableItems;
+import com.radaeli.create_rc.rcu.RcuRegistry;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterSignals;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
@@ -14,6 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -149,6 +153,20 @@ public final class TransmitterConfigService {
             TransmitterDiscovery.run(player, payload.session(), stack);
             return true;
         });
+    }
+
+    /** Answers with the signals of the bound vehicle and of the links near the player. */
+    public static void sendSignals(ServerPlayer player, ConfigPayloads.RequestSignals payload) {
+        ItemStack stack = stackOf(player, payload.session());
+        if (stack.isEmpty()) {
+            return;
+        }
+        List<ConfigPayloads.SignalEntry> signals = SignalSurvey
+                .around(player, RcuRegistry.resolve(player.server, PairableItems.boundRcu(stack))).stream()
+                .limit(ConfigPayloads.Signals.MAX)
+                .map(entry -> new ConfigPayloads.SignalEntry(entry.signal(), entry.label(), entry.blocks(), entry.links(), entry.aboard()))
+                .toList();
+        PacketDistributor.sendToPlayer(player, new ConfigPayloads.Signals(payload.session(), signals));
     }
 
     /** Imports the controller in the player's inventory slot the payload names; the original is not touched. */

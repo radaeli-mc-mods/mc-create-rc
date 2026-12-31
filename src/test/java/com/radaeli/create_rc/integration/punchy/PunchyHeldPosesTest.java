@@ -3,6 +3,7 @@ package com.radaeli.create_rc.integration.punchy;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.radaeli.create_rc.fpv.goggles.GogglesHold;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
 import com.radaeli.create_rc.transmitter.TransmitterTier;
 import org.joml.Matrix4f;
@@ -36,22 +37,7 @@ final class PunchyHeldPosesTest {
         JsonObject items = json("/assets/punchy/compat/create_rc.json").getAsJsonObject("itemSpecific");
         for (TransmitterTier tier : TransmitterTier.values()) {
             String id = tier.name().toLowerCase(Locale.ROOT) + "_controller";
-            JsonObject item = items.getAsJsonObject("create_rc:" + id);
-            JsonObject pose = item.getAsJsonObject("transforms").getAsJsonObject("right");
-            // The arm's own offY points down, and the item goes with the arm.
-            float lift = item.has("armTransforms")
-                    ? -value(item.getAsJsonObject("armTransforms").getAsJsonObject("right"), "offY") : 0F;
-            JsonObject display = json("/assets/create_rc/models/item/" + id + "/full.json").getAsJsonObject("display")
-                    .getAsJsonObject("firstperson_righthand");
-            Matrix4f model = new Matrix4f().translation(0F, lift, 0F).mul(ITEM).translate(0F, -0.11F, 0.13F);
-            turn(model, value(pose, "rotX"), value(pose, "rotY"), value(pose, "rotZ"))
-                    .translate(0F, 0.11F, -0.13F)
-                    .translate(value(pose, "offX"), value(pose, "offY"), value(pose, "offZ"));
-            JsonArray moved = display.getAsJsonArray("translation");
-            JsonArray turned = display.getAsJsonArray("rotation");
-            model.translate(at(moved, 0) / 16F, at(moved, 1) / 16F, at(moved, 2) / 16F);
-            turn(model, at(turned, 0), at(turned, 1), at(turned, 2)).scale(at(display.getAsJsonArray("scale"), 0))
-                    .translate(-0.5F, -0.5F, -0.5F);
+            Matrix4f model = held(items.getAsJsonObject("create_rc:" + id), id + "/full");
 
             TransmitterRig.Placement start = TransmitterRig.viewInPunchyHand(tier.shape(), true);
             for (float[] point : new float[][]{{0F, 0F, 0F}, {16F, 6F, 12F}, {8F, 5F, 1F}}) {
@@ -60,6 +46,36 @@ final class PunchyHeldPosesTest {
                 assertEquals(0F, held.distance(new Vector3f(drawn)), 0.004F, id);
             }
         }
+    }
+
+    @Test
+    void theHeldGogglesAreWherePuttingThemOnBegins() throws IOException {
+        Matrix4f model = held(json("/assets/punchy/compat/create_rc.json").getAsJsonObject("itemSpecific")
+                .getAsJsonObject("create_rc:fpv_goggles"), "fpv_goggles_worn_full");
+        Matrix4f start = GogglesHold.viewInPunchyHand(true);
+        for (float[] point : new float[][]{{0F, 0F, 0F}, {16F, 6F, 12F}, {8F, 9F, 12.5F}}) {
+            Vector3f held = model.transformPosition(new Vector3f(point).div(16F));
+            assertEquals(0F, held.distance(start.transformPosition(new Vector3f(point))), 0.004F);
+        }
+    }
+
+    /** From an item model's cube to the camera, in Punchy!'s right hand. */
+    private static Matrix4f held(JsonObject item, String modelFile) throws IOException {
+        JsonObject pose = item.getAsJsonObject("transforms").getAsJsonObject("right");
+        // The arm's own offY points down, and the item goes with the arm.
+        float lift = item.has("armTransforms")
+                ? -value(item.getAsJsonObject("armTransforms").getAsJsonObject("right"), "offY") : 0F;
+        JsonObject display = json("/assets/create_rc/models/item/" + modelFile + ".json").getAsJsonObject("display")
+                .getAsJsonObject("firstperson_righthand");
+        Matrix4f model = new Matrix4f().translation(0F, lift, 0F).mul(ITEM).translate(0F, -0.11F, 0.13F);
+        turn(model, value(pose, "rotX"), value(pose, "rotY"), value(pose, "rotZ"))
+                .translate(0F, 0.11F, -0.13F)
+                .translate(value(pose, "offX"), value(pose, "offY"), value(pose, "offZ"));
+        JsonArray moved = display.getAsJsonArray("translation");
+        JsonArray turned = display.getAsJsonArray("rotation");
+        model.translate(at(moved, 0) / 16F, at(moved, 1) / 16F, at(moved, 2) / 16F);
+        return turn(model, at(turned, 0), at(turned, 1), at(turned, 2)).scale(at(display.getAsJsonArray("scale"), 0))
+                .translate(-0.5F, -0.5F, -0.5F);
     }
 
     @Test

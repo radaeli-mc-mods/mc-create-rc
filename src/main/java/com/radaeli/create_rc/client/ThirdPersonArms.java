@@ -2,6 +2,8 @@ package com.radaeli.create_rc.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.radaeli.create_rc.fpv.goggles.FpvGoggles;
+import com.radaeli.create_rc.fpv.goggles.GogglesHold;
 import com.radaeli.create_rc.integration.Integrations;
 import com.radaeli.create_rc.transmitter.TransmitterItem;
 import com.radaeli.create_rc.transmitter.TransmitterRig;
@@ -28,14 +30,16 @@ public final class ThirdPersonArms {
     }
 
     /**
-     * Turns a transmitter about the hand that holds it so that it hangs as {@code TransmitterRig.heldLean} says.
+     * Turns a transmitter or the goggles about the hand that holds it so that it hangs as {@code TransmitterRig.heldLean} says.
      * {@code poseStack} is where vanilla draws the held item, which has the arm's x axis the other way round and
      * its y axis towards the front of the hand.
      */
     public static void hang(EntityModel<?> model, ItemStack stack, HumanoidArm side, PoseStack poseStack) {
-        if (MOVES && stack.getItem() instanceof TransmitterItem item && model instanceof HumanoidModel<?> humanoid) {
+        float hangs = stack.getItem() instanceof TransmitterItem item ? item.tier().shape().palm()
+                : FpvGoggles.isGoggles(stack) ? GogglesHold.PALM : -1F;
+        if (MOVES && hangs >= 0F && model instanceof HumanoidModel<?> humanoid) {
             ModelPart arm = side == HumanoidArm.RIGHT ? humanoid.rightArm : humanoid.leftArm;
-            float palm = item.tier().shape().palm() / 16F;
+            float palm = hangs / 16F;
             poseStack.translate(0F, -palm, 0F);
             poseStack.mulPose(Axis.XP.rotationDegrees(TransmitterRig.heldTurn(arm.xRot)));
             poseStack.translate(0F, palm, 0F);
