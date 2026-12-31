@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.assets;
 
+import com.radaeli.create_rc.fpv.camera.CameraAngle;
 import com.radaeli.create_rc.fpv.camera.CameraOutline;
 import com.radaeli.create_rc.rcu.RcuOutline;
 import com.radaeli.create_rc.transmitter.TransmitterShape;
@@ -377,6 +378,68 @@ final class AssetsTest {
                 }
             }
         }
+    }
+
+    /** At no angle does a face of the head lie on a face of the base that looks the same way: the two would flicker. */
+    @Test
+    void theCamerasHeadSharesNoPlaneWithItsBase() {
+        for (int angle = -CameraAngle.MAX; angle <= CameraAngle.MAX; angle += CameraAngle.STEP) {
+            for (int[] head : CameraOutline.head()) {
+                for (int[] base : CameraOutline.base()) {
+                    String pair = java.util.Arrays.toString(head) + " on " + java.util.Arrays.toString(base) + " at " + angle;
+                    // The head turns about x, so its sides stay square to the base's at every angle.
+                    if (head[0] == base[0] || head[3] == base[3]) {
+                        assertFalse(sidesOverlap(head, base, angle), pair);
+                    }
+                    // Its other faces are only square to the base's at a quarter turn.
+                    if (angle % 90 == 0 && Math.min(head[3], base[3]) > Math.max(head[0], base[0])) {
+                        double[] turned = turnedSide(head, angle);
+                        double[] still = turnedSide(base, 0);
+                        for (int axis = 0; axis < 2; axis++) {
+                            int other = 1 - axis;
+                            boolean overlap = Math.min(turned[other + 2], still[other + 2])
+                                    - Math.max(turned[other], still[other]) > 1e-6;
+                            boolean shared = Math.abs(turned[axis] - still[axis]) < 1e-6
+                                    || Math.abs(turned[axis + 2] - still[axis + 2]) < 1e-6;
+                            assertFalse(overlap && shared, pair);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether the side of {@code head}, turned about x, and the side of {@code base} cover a common area. */
+    private static boolean sidesOverlap(int[] head, int[] base, int angle) {
+        // Two rectangles are apart when they are apart along an axis of one of them.
+        double[] headInBase = turnedSide(head, angle);
+        double[] baseInHead = turnedSide(base, -angle);
+        double[] still = turnedSide(base, 0);
+        double[] own = turnedSide(head, 0);
+        for (int axis = 0; axis < 2; axis++) {
+            if (Math.min(headInBase[axis + 2], still[axis + 2]) - Math.max(headInBase[axis], still[axis]) <= 1e-6
+                    || Math.min(baseInHead[axis + 2], own[axis + 2]) - Math.max(baseInHead[axis], own[axis]) <= 1e-6) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** {y1, z1, y2, z2} around a box's side turned about the block's centre, from that centre. */
+    private static double[] turnedSide(int[] box, int angle) {
+        double cos = Math.cos(Math.toRadians(angle));
+        double sin = Math.sin(Math.toRadians(angle));
+        double[] side = {99, 99, -99, -99};
+        for (int corner = 0; corner < 4; corner++) {
+            double y = box[1 + (corner & 1) * 3] - 8;
+            double z = box[2 + (corner >> 1) * 3] - 8;
+            double[] at = {y * cos - z * sin, y * sin + z * cos};
+            for (int axis = 0; axis < 2; axis++) {
+                side[axis] = Math.min(side[axis], at[axis]);
+                side[axis + 2] = Math.max(side[axis + 2], at[axis]);
+            }
+        }
+        return side;
     }
 
     /** The value boxes lie on a part of the camera, instead of floating in front of it. */
