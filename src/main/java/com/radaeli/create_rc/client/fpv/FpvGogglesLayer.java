@@ -47,8 +47,8 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
     /** The lenses, a part of their own: lit while over the eyes. */
     private static final ModelResourceLocation LENS = model("fpv_goggles_worn_lens");
     private static final ModelResourceLocation LENS_LIVE = model("fpv_goggles_worn_lens_live");
-    /** Scale of the goggles worn over a helmet, about the centre of the head. */
-    private static final float OVER_HELMET_SCALE = 1.1F;
+    /** Scale of the goggles worn over a helmet, about the centre of the head: at 1.1 they lie on the helmet's outer layer. */
+    private static final float OVER_HELMET_SCALE = 1.12F;
 
     public FpvGogglesLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
@@ -122,10 +122,10 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         poseStack.pushPose();
         if (putOn != null) {
             // Swung about its ends on the goggles (GogglesPutOn.strapPoint).
-            poseStack.translate(0.0F, GogglesPutOn.STRAP_Y / 16.0F, GogglesPutOn.STRAP_Z / 16.0F);
+            poseStack.translate(0.5F, GogglesPutOn.STRAP_Y / 16.0F, GogglesPutOn.STRAP_Z / 16.0F);
             poseStack.mulPose(Axis.XP.rotationDegrees(-GogglesPutOn.strapDegrees(putOn.open())));
-            poseStack.scale(1.0F, 1.0F, GogglesPutOn.stretch(putOn.open()));
-            poseStack.translate(0.0F, -GogglesPutOn.STRAP_Y / 16.0F, -GogglesPutOn.STRAP_Z / 16.0F);
+            poseStack.scale(GogglesPutOn.WIDER, 1.0F, GogglesPutOn.stretch(putOn.open()));
+            poseStack.translate(-0.5F, -GogglesPutOn.STRAP_Y / 16.0F, -GogglesPutOn.STRAP_Z / 16.0F);
         }
         draw(poseStack, consumer, manager.getModel(bound ? STRAP_BOUND : STRAP), packedLight);
         poseStack.popPose();

@@ -26,6 +26,7 @@ All notable player-facing changes to Create: RC are listed here, following [Keep
 
 - Fixed the goggles flashing on the head for an instant before the animation for putting them on started.
 - Fixed the Ender Antenna being impossible to craft in survival: it asked for Pearlescent Levitite, which cannot be collected. It now takes Eyes of Ender and a Levitite Blend Bucket.
+- Fixed flickering surfaces on the goggles' strap while you put them on, and on the Basic Controller's switches with the stick pushed forward.
 
 ## [0.2.1] - 2026-12-30
 

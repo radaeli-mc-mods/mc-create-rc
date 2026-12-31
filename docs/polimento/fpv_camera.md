@@ -88,4 +88,4 @@ O desenho não mudou. O `.bbmodel` foi separado em dois grupos: `body` (placa, g
 - **Folga.** Em toda a volta de −90° a 90° a cabeça fica atrás do plano da placa; `AssetsTest` cobra.
 - **Contorno.** Cubo a cubo quando a cabeça está reta; uma caixa só em volta dela quando está inclinada.
 - **Visto no jogo.** Em pé no chão a 0°, 45° e 90°, no teto a 90° e na parede a 45° e −90°, de frente e de costas, com as caixas de valor. Falta com shaders.
-- **Bobina.** Tem 4 px de altura, e não mais 6. Com 6, em ±90° a face de trás da cabeça caía no mesmo plano dela e as duas piscavam. Com 4, ela fica 1 px para dentro. `AssetsTest` cobra que nenhuma face da cabeça divida plano com a base, de 5 em 5 graus.
+- **Bobina.** Tem 4 px de altura, e não mais 6. Com 6, em ±90° a face de trás da cabeça caía no mesmo plano dela e as duas piscavam. Com 4, ela fica 1 px para dentro. `AssetsTest` cobra que nenhuma face da cabeça divida plano com a base, de 5 em 5 graus. A ponta da bobina ganhou uma face: com a cabeça entre 15° e 45°, dava para ver dentro dela por uma fresta.
