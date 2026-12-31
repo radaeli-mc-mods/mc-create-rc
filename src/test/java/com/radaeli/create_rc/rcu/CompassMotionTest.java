@@ -47,4 +47,13 @@ class CompassMotionTest {
         }
         assertEquals(170, compass.follow(170, 1_000_000), 1e-6, "steady after a long pause");
     }
+
+    /** On a floor the marks follow north; on a wall that north goes through, they point up. */
+    @Test
+    void onAWallTheMarksPointUpWhenNorthGoesThroughIt() {
+        assertEquals(0, CompassMotion.towardsNorth(0, -1, 0, 0), 1e-9);
+        assertEquals(-90, CompassMotion.towardsNorth(1, 0, 0, 0), 1e-9);
+        // A wall facing north: its RCU's top is north, and up is somewhere on the ring.
+        assertEquals(-180, CompassMotion.towardsNorth(0, 0.01, 0, 1), 1e-9);
+    }
 }

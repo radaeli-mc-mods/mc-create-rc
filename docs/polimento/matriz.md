@@ -18,6 +18,8 @@ Diagnóstico de 23/12/2026, no commit `ed1622d`. Todas as peças foram promovida
 | Label Gun | [Relatório](label_gun.md) | Peça nova, de 30/12/2026 | — | — | Opção A do [estúdio](../studio/label-gun.html), no jogo |
 | Ícones | [Relatório](icones.md) | Refazer, menos o do GPS | 64% a 73% de pixels escuros nos controles | 5 | Promovidos |
 
+**Retextura de 31/12/2026:** todas as peças foram repintadas com os materiais do Create como régua. O que mudou em cada uma está em [retextura_materiais.md](retextura_materiais.md).
+
 ## Como o diagnóstico foi feito
 
 1. **Pranchas offline** com os mesmos JSON e texturas do jogo: [`review_sheets.py`](../../blockbench/tools/review_sheets.py) e [`review_context.py`](../../blockbench/tools/review_context.py).

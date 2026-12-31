@@ -3,6 +3,7 @@ package com.radaeli.create_rc.client.fpv;
 import com.mojang.blaze3d.platform.Window;
 import com.radaeli.create_rc.fpv.StreamCoverage;
 import com.radaeli.create_rc.fpv.FailureBudget;
+import com.radaeli.create_rc.fpv.camera.CameraAngle;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
@@ -884,11 +885,12 @@ public final class RemoteView {
         FpvPayloads.CameraView camera = current.camera;
         Quaterniond local = CameraPose.viewRotation(FpvCameraBlock.mount(camera.facing(), camera.heading()), camera.pitch());
         Vector3d lens = CameraPose.lensPosition(camera.pos().getX(), camera.pos().getY(), camera.pos().getZ(), local);
+        Quaterniond image = CameraPose.imageRotation(local, CameraAngle.invertsImage(camera.facing().getStepY(), camera.pitch()));
         Vector3d world;
         Quaternionf rotation;
         if (camera.sublevel() == null) {
             world = lens;
-            rotation = CameraPose.worldRotation(new Quaterniond(), local);
+            rotation = CameraPose.worldRotation(new Quaterniond(), image);
         } else {
             SubLevelContainer container = SubLevelContainer.getContainer(current.level);
             SubLevel subLevel = container == null ? null : container.getSubLevel(camera.sublevel());
@@ -898,7 +900,7 @@ public final class RemoteView {
             Pose3dc renderPose = client.renderPose(partialTick);
             world = CameraPose.worldPosition(lens, renderPose.position(), renderPose.orientation(),
                     renderPose.rotationPoint(), renderPose.scale());
-            rotation = CameraPose.worldRotation(renderPose.orientation(), local);
+            rotation = CameraPose.worldRotation(renderPose.orientation(), image);
         }
         int chunkX = net.minecraft.util.Mth.floor(world.x) >> 4;
         int chunkZ = net.minecraft.util.Mth.floor(world.z) >> 4;

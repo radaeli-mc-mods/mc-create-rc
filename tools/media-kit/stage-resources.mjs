@@ -113,7 +113,7 @@ export async function stage() {
     ender_antenna: unit("rcu_antenna_t4", "rcu_antenna_t4_led", "rcu_antenna_t4_hoop", "rcu_antenna_t4_crystal"),
     // On its base (facing up), the head at its 90 degree angle: turned back by as much, it looks ahead.
     fpv_camera: [...standing(part("block/fpv_camera_observing")), ...part("block/fpv_camera_head_observing")],
-    fpv_goggles: ["strap_bound", "optic_bound", "lens_live"].flatMap((name) => part(`item/fpv_goggles_worn_${name}`)),
+    fpv_goggles: ["strap_bound", "optic", "lens_live"].flatMap((name) => part(`item/fpv_goggles_worn_${name}`)),
     label_gun: part("item/label_gun_held"),
   };
   for (const name of ["copper_antenna", "brass_antenna", "dish_antenna", "ender_antenna", "gps_module"])

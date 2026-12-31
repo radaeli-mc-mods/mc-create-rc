@@ -2,6 +2,7 @@ package com.radaeli.create_rc.fpv.camera;
 
 import com.mojang.serialization.MapCodec;
 import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.create_rc.registry.WrenchRemovable;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntityTicker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -39,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>{@link #OBSERVING} lights the front tally LED while at least one active FPV session is viewing this camera.
  */
-public final class FpvCameraBlock extends BaseEntityBlock {
+public final class FpvCameraBlock extends BaseEntityBlock implements WrenchRemovable {
     public static final MapCodec<FpvCameraBlock> CODEC = simpleCodec(FpvCameraBlock::new);
     public static final DirectionProperty FACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
     public static final BooleanProperty OBSERVING = BooleanProperty.create("observing");

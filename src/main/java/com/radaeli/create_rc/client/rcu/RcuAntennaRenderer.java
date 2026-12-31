@@ -3,7 +3,6 @@ package com.radaeli.create_rc.client.rcu;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.radaeli.create_rc.fpv.gps.GpsReadout;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.rcu.AntennaMotion;
 import com.radaeli.create_rc.rcu.CompassMotion;
@@ -13,7 +12,6 @@ import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.registry.ModContent;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -32,9 +30,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
+import org.joml.Quaternionf;
 import org.joml.Vector3d;
 
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
@@ -45,12 +48,15 @@ import java.util.WeakHashMap;
  * already fitted shows it at rest.
  *
  * <p>The LED stays lit while the RCU is powered (someone pilots it). The moving parts follow {@link AntennaMotion}: the
- * dish points at the nearest player, looked up once a second, and the ender antenna's crystal floats inside a turning
- * hoop.
+ * dish points at whoever pilots through the RCU, looked up once a second, and goes back to rest when nobody does; the
+ * ender antenna's crystal floats inside a turning hoop.
  *
  * <p>It also draws the RCU's two dipoles, which sink into the crown while an antenna is installed
  * ({@link DipoleMotion}), and the two marks of the GPS, whose ring around the socket is part of the block model: they
  * swing to world north and south ({@link CompassMotion}), through the rotation of the sublevel the RCU rides on.
+ *
+ * <p>Everything is modelled on an RCU standing on a floor and turned with the block when it hangs on a wall or from a
+ * ceiling ({@link RemoteControlUnitBlock#turn}).
  */
 public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteControlUnitBlockEntity> {
     /** Ticks for the old antenna to lift out, for the new one to drop in, and for the LED's three blinks. */
@@ -77,6 +83,7 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         final AntennaMotion.Aim aim = new AntennaMotion.Aim();
         final AntennaMotion.Rotor hoop = new AntennaMotion.Rotor();
         boolean moved;
+        UUID pilot;
         final CompassMotion compass = new CompassMotion();
         boolean gps;
 
@@ -137,11 +144,16 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         float age = (float) (now - fitting.changedAt);
         boolean powered = state.hasProperty(RemoteControlUnitBlock.POWERED) && state.getValue(RemoteControlUnitBlock.POWERED);
         Parts parts = parts(unit, fitting, tier, age, powered, now, partialTick);
+        poseStack.pushPose();
+        poseStack.translate(0.5F, 0.5F, 0.5F);
+        poseStack.mulPose(new Quaternionf(RemoteControlUnitBlock.turn(state.getValue(RemoteControlUnitBlock.FACING))));
+        poseStack.translate(-0.5F, -0.5F, -0.5F);
         drawChange(poseStack, buffer, fitting.previous, tier, age, powered, now, light, parts);
         drawDipoles(poseStack, buffer, DipoleMotion.extension(retracted, (float) (now - fitting.retractedAt)), light);
         if (gps) {
             drawNeedle(poseStack, buffer, (float) needle(unit, fitting, now, partialTick), light);
         }
+        poseStack.popPose();
         fitting.gps = gps;
     }
 
@@ -151,9 +163,16 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         float seated = seated(fitting.previous, age);
         boolean first = !fitting.moved;
         fitting.moved = true;
+        UUID pilot = unit.pilot();
+        if (!Objects.equals(pilot, fitting.pilot)) {
+            fitting.pilot = pilot;
+            fitting.aim.hurry();
+        }
         if (tier == 3 && seated >= 0F && fitting.aim.due(now, unit.getBlockPos().hashCode())) {
-            Vec3 player = nearestPlayer(unit, partialTick);
-            if (player != null) {
+            Vector3d player = pilot == null ? null : wayTo(pilot, unit, partialTick);
+            if (pilot == null) {
+                fitting.aim.turnTo(0, 0, now);
+            } else if (player != null) {
                 double away = Math.hypot(player.x, player.z);
                 // Right above or below there is no direction to turn to, only a way to lean.
                 double yaw = away < 0.3 ? fitting.aim.yaw(now) : AntennaMotion.yaw(player.x, player.z);
@@ -173,25 +192,27 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
     }
 
     /**
-     * From the dish to the eyes of the nearest player, in the RCU's own axes: on a sublevel, as seen through its
-     * position and rotation. Null when this client knows of no player here.
+     * From the dish to the eyes of {@code pilot}, in the axes of an RCU standing on a floor: on a sublevel, as seen
+     * through its position and rotation, and then through the way the block is mounted. Null while this client does not
+     * see the player, too far from here: the dish then stays where it points.
      */
-    private static Vec3 nearestPlayer(RemoteControlUnitBlockEntity unit, float partialTick) {
-        Vec3 dish = Vec3.atLowerCornerOf(unit.getBlockPos()).add(0.5, DISH_PIVOT / 16.0, 0.5);
-        SubLevel subLevel = Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos());
-        ClientSubLevel riding = subLevel instanceof ClientSubLevel client && client.isFinalized() ? client : null;
-        Vec3 nearest = null;
-        for (Player player : unit.getLevel().players()) {
-            if (player.isSpectator()) {
-                continue;
-            }
-            Vec3 eyes = player.getEyePosition(partialTick);
-            Vec3 way = (riding == null ? eyes : riding.renderPose(partialTick).transformPositionInverse(eyes)).subtract(dish);
-            if (nearest == null || way.lengthSqr() < nearest.lengthSqr()) {
-                nearest = way;
-            }
+    @Nullable
+    private static Vector3d wayTo(UUID pilot, RemoteControlUnitBlockEntity unit, float partialTick) {
+        Player player = unit.getLevel().getPlayerByUUID(pilot);
+        if (player == null) {
+            return null;
         }
-        return nearest;
+        Vec3 eyes = player.getEyePosition(partialTick);
+        if (Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos()) instanceof ClientSubLevel riding && riding.isFinalized()) {
+            eyes = riding.renderPose(partialTick).transformPositionInverse(eyes);
+        }
+        Vec3 middle = Vec3.atCenterOf(unit.getBlockPos());
+        Vector3d way = new Vector3d(eyes.x - middle.x, eyes.y - middle.y, eyes.z - middle.z);
+        return mount(unit).transformInverse(way).sub(0, DISH_PIVOT / 16.0 - 0.5, 0);
+    }
+
+    private static Quaterniond mount(RemoteControlUnitBlockEntity unit) {
+        return RemoteControlUnitBlock.turn(unit.getBlockState().getValue(RemoteControlUnitBlock.FACING));
     }
 
     /** Ticks since the antenna clicked into its socket, {@code age} ticks after the change; negative before that. */
@@ -200,17 +221,20 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
     }
 
     /**
-     * The marks' turn this frame: towards world north as seen from the RCU, which on a sublevel means through the
-     * sublevel's rotation.
+     * The marks' turn this frame: towards world north as seen from the RCU, which means through the way it is mounted
+     * and, on a sublevel, the sublevel's rotation.
      */
     private static double needle(RemoteControlUnitBlockEntity unit, Fitting fitting, double now, float partialTick) {
         Vector3d north = new Vector3d(0, 0, -1);
-        SubLevel subLevel = Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos());
-        if (subLevel instanceof ClientSubLevel client && client.isFinalized()) {
-            client.renderPose(partialTick).orientation().transformInverse(north);
+        Vector3d up = new Vector3d(0, 1, 0);
+        if (Sable.HELPER.getContaining(unit.getLevel(), unit.getBlockPos()) instanceof ClientSubLevel riding && riding.isFinalized()) {
+            riding.renderPose(partialTick).orientation().transformInverse(north);
+            riding.renderPose(partialTick).orientation().transformInverse(up);
         }
-        // Turning the marks by -bearing about +Y lays it along the bearing of local north.
-        double target = -GpsReadout.bearing(north.x, north.z);
+        Quaterniond mount = mount(unit);
+        mount.transformInverse(north);
+        mount.transformInverse(up);
+        double target = CompassMotion.towardsNorth(north.x, north.z, up.x, up.z);
         if (!fitting.gps) {
             fitting.compass.fit(target, now);
         }
@@ -341,7 +365,8 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
 
     @Override
     public AABB getRenderBoundingBox(RemoteControlUnitBlockEntity unit) {
-        // The antennas reach almost a block above the RCU, and drop in from higher still.
-        return new AABB(unit.getBlockPos()).expandTowards(0, 1.4, 0);
+        // The antennas reach almost a block beyond the RCU's top, and drop in from farther still.
+        return new AABB(unit.getBlockPos()).expandTowards(Vec3.atLowerCornerOf(
+                unit.getBlockState().getValue(RemoteControlUnitBlock.FACING).getNormal()).scale(1.4));
     }
 }

@@ -46,7 +46,7 @@ Medidas e imagens offline, com uma cabeça só de referência: segunda camada da
 
 - **Pose.** `GogglesRig.Fit.SLIDING`: em repouso o visor fica 3 px acima dos olhos, inclinado 18° para trás. No caminho ele se afasta até 1 px da testa. A mão segue o mesmo cálculo. Os tempos da animação e a cortina em primeira pessoa são os mesmos.
 - **Lentes.** São uma parte própria. Acendem em azul quando o visor trava sobre os olhos e são desenhadas com brilho total, então aparecem à noite.
-- **Vínculo.** Luz no aro, no rádio e na bateria.
+- **Vínculo.** Luz no aro, no rádio e na bateria. Desde 31/12/2026, só no rádio, na lateral.
 - **Medidas.** 15 cubos, contra 9: a armação virou cinco peças para a lente poder acender sozinha. 68% de tons quentes, contra 12%. Densidade 1:1, nenhuma face coplanar.
 
 Visto no jogo, ao lado dos atuais: em repouso de frente, de três quartos, de lado, de costas e a quatro blocos, com e sem vínculo; abaixados de dia e de noite; e a descida quadro a quadro em outro jogador. As poses foram tocadas direto no cliente, sem sessão. [Comparação](../../runs/visual-review/jogo/fpv_goggles/comparacao.png), arquivo local.

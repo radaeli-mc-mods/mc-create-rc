@@ -89,7 +89,7 @@
         {
           "title": "Dish Antenna",
           "image": "../assets/renders/dish_antenna.png",
-          "description": "Turns to look at you, and reaches even farther.",
+          "description": "Follows its pilot, and reaches even farther.",
           "backdrop": "../assets/renders/dish_antenna_item.png"
         },
         {

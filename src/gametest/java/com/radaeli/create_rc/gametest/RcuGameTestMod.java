@@ -39,6 +39,7 @@ public final class RcuGameTestMod {
             event.register(TransmitterLearnTests.class);
             event.register(LabelTests.class);
             event.register(RecipeTests.class);
+            event.register(BlockTests.class);
         });
     }
 }

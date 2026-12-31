@@ -4,7 +4,8 @@
     python blockbench/tools/icons.py --export   also the textures, their item models and the Curios slot's icon
 
 Each icon shows the same parts as its model, in the same places, from the front (controllers, from above; the T3 closed,
-as it is carried). Being bound
+as it is carried), in the tones of materials.py: brass and copper go from a lit left to a dark right with one glint,
+the alloy has its streaks and the casing its boards. Being bound
 raises the antennas of a controller, so the state reads in the silhouette and not only in the two texels of light.
 A controller, or the goggles, is a sprite in the GUI and its full model everywhere else (neoforge:separate_transforms).
 """
@@ -14,9 +15,10 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]; ASSETS = ROOT / 'src/main/resources/assets/create_rc'
 C = dict(O='#353438', M='#592424', D='#301E0E',                                               # outlines: iron, brass or copper, wood
-         b='#686C68', c='#828784', d='#828784', e='#A8B3AB', y='#4F4F4F', z='#757171',         # andesite, iron
-         j='#3A2411', i='#4F3118', k='#5A3E1E', h='#70522E', l='#A8714C',                      # wood, the handle's leather
-         p='#D67B5B', o='#B26247', n='#904931', u='#F7CB6C', t='#CEA05A', s='#9E6947',         # copper, brass
+         b='#686C68', c='#8F9691', d='#828784', e='#A8B3AB', y='#4F4F4F', z='#757171',         # andesite, iron
+         j='#3D2914', i='#553A1F', k='#614B2E', h='#70522E', q='#82613A',                      # wood
+         W='#E3826C', p='#D67B5B', f='#C26B4C', o='#A75A40', n='#904931',                      # copper
+         Y='#FFEB8C', u='#F7CB6C', v='#E4B763', t='#CEA05A', a='#BF8E55', s='#9E6947', m='#724731',  # brass
          H='#EEE4CE', B='#C8B794', x='#949188', Z='#9AA49D',                                   # bone, zinc
          K='#8CF4E2', E='#2CCDB1', Q='#349988', P='#258474', g='#105E51',                     # ender
          V='#171B23', G='#5371C6', R='#580101', L='#FD0000', r='#CD0000', w='#555555')
@@ -26,51 +28,54 @@ E0 = '.' * 16
 
 def t1(on):
     led = 'LL' if on else 'RR'
-    mast = ['............OOO.', '............OuO.', *['............OpO.'] * 4, '..OOOOOOOOOOOnO.'] if on else [*[E0] * 5, '...OOOOOOOOOOO..', '..OupppppppppnO.']
-    lid = ['edddd' + led + 'ddd', 'epppdddBdd', 'epHpddBdBd', 'epppdddBdd', 'eddddddddd']
-    return [*mast, '.OOeeeeeeeeeeOO.', *['.Op' + r + 'oO.' for r in lid], '.OnbkkkkkkkkbnO.', '.OOOOOOOOOOOOOO.', E0]
+    mast = ['............OOO.', '............OuO.', '............OWO.', '............OpO.', '............OfO.', '............OoO.', '..OOOOOOOOOOOnO.'] if on else [*[E0] * 5, '...OOOOOOOOOOO..', '..OuofpWpffoonO.']
+    lid = ['ecddd' + led + 'dcd', 'epppcddBcd', 'epHpcdBdBd', 'epppcddBcd', 'ebbbdcdbdb']
+    return [*mast, '.OOeeeeeeeeeeOO.', *['.O' + a + r + b + 'O.' for a, b, r in zip('WWpff', 'ffoon', lid)], '.Onbihqhikqhbn' + 'O.', '.OOOOOOOOOOOOOO.', E0]
 
 
 def lid(on, sleeves, mid='dddd'):
     led = 'LL' if on else 'RR'; a, b = sleeves
-    return ['OO' + a[0] + 'eeeeeeee' + b[0] + 'OO', 'Ou' + a[1] + 'ddd' + led + 'ddd' + b[1] + 'tO', *['Ou' + r + 'tO' for r in ('epppddddpppd', 'epHpddddpHpd', 'epppddddpppd', 'edBddddddBdd', 'eBdB' + mid + 'BdBd', 'edBddddddBdd')]]
+    return ['OO' + a[0] + 'eeeeeeee' + b[0] + 'OO', 'OY' + a[1] + 'dcd' + led + 'dcd' + b[1] + 'tO',
+            *['O' + l + r + e + 'O' for l, e, r in zip('uuvvta', 'taaass', ('epppcddcpppd', 'epHpcddcpHpd', 'epppcddcpppd', 'edBbcddcdBbd', 'eBdB' + mid + 'BdBd', 'edBbcddcdBbd'))]]
 
 
 def t2(on):
-    top = ['............OOO.', '............OpO.', *['............OuO.'] * 2, '..OOO....OOOOuO.'] if on else [*[E0] * 3, '............OOO.', '..OOO....OOOOpO.']
-    return [*top, '.OzzzOOOOzzzOuO.', *lid(on, (('ee', 'ed'), ('pp', 'oo'))), 'OsbkkkkkkkkkkbsO', 'OOOOOOOOOOOOOOOO']
+    top = ['............OOO.', '............OpO.', '............OYO.', '............OtO.', '..OOO....OOOOuO.'] if on else [*[E0] * 3, '............OOO.', '..OOO....OOOOpO.']
+    return [*top, '.OzzzOOOOzzzOuO.', *lid(on, (('ee', 'ed'), ('pp', 'oo'))), 'OsbhqihqkihqhbmO', 'OOOOOOOOOOOOOOOO']
 
 
 def t3(on):
     """The closed case, its handle up; bound, the antennas are out and the pearl is lit."""
     a = ['OOO', 'OEO', 'OZO', 'OZO', 'OeO'] if on else ['...'] * 3 + ['OOO', 'OQO']
-    top = ['.' * 10, '.' * 10, '..DDDDDD..', '.DulllltD.', '.DtDDDDsD.']
+    top = ['.' * 10, '.' * 10, '..DDDDDD..', '.DuvtaatD.', '.DaDDDDsD.']
     p = ('KKEE', 'KEEQ', 'EEQP') if on else ('EQQP', 'QQPP', 'QPPg')
-    return [*[l + m + l for l, m in zip(a, top)], 'D' * 16, 'DuuthhhhhhhhuttD', 'DuskkkkkkkkkkstD', 'DtkkkkuuttkkkkiD', f'Dkkkku{p[0]}tkkkiD', f'Diiiiu{p[1]}siiijD', f'Dkkkkt{p[2]}skkkiD',
-            'DkkkkktssskkkkiD', 'DtkkkkkkkkkkkssD', 'DtssiiiutiiissjD', 'D' * 16]
+    return [*[l + m + l for l, m in zip(a, top)], 'D' * 16, 'DYuvhqqhhqhhvtaD', 'DushhhhkhhqhhsaD', 'DvhhqhYuvthhqhkD', f'Diiiiv{p[0]}tiiijD', f'Dhqhht{p[1]}ahhqhD', f'Dkhhka{p[2]}shkhkD',
+            'DiiiiiassmiiiijD', 'DthkhhkhqhhkhmsD', 'DtaskkkYtkkkssmD', 'D' * 16]
 
 
 def goggles(on):
-    led, l = ('LL', 'L') if on else ('RR', 'R'); a, b, c = ('GGGG', 'GGVV', 'GVVV') if on else ('GGVV', 'GVVV', 'VVVV')
-    return [E0, E0, '.............MMM', '..MMMMMMMMM..MuM', '.MkkkkkkkkkM.MpM', 'MkkMMMMMMMkkMMpM', 'MjM.......MjMMpM', 'MMMMMMMMMMMMMMoM', f'Mpppppppppp{led}MoM',
-            f'Mp{a}pp{a}oMoM', f'Mp{b}oo{b}oM{l}M', f'Mo{c}oo{c}nMnM', 'MnnnnMMMMnnnnMMM', 'MMMMMM..MMMMMM..', E0, E0]
+    l = 'L' if on else 'R'; a, b, c = ('GGGG', 'GGVV', 'GVVV') if on else ('GGVV', 'GVVV', 'VVVV')
+    return [E0, E0, '.............MMM', '..MMMMMMMMM..MuM', '.MhhhhhhhkkM.MWM', 'MhkMMMMMMMkkMMpM', 'MiM.......MiMMfM', 'MMMMMMMMMMMMMMoM', 'MpWWWWpppfffoMoM',
+            f'Mp{a}pf{a}oMoM', f'Mf{b}fo{b}oM{l}M', f'Mo{c}oo{c}nMnM', 'MoonnMMMMonnnMMM', 'MMMMMM..MMMMMM..', E0, E0]
 
 
 SLOT = [E0, E0, E0, '..wwwwwwwww...w.', '.w.........w..w.', 'w...........w.w.', 'w...........w.w.', 'wwwwwwwwwwwww.w.', 'w...........w.w.', 'w.wwww.wwww.www.', 'w.w..w.w..w.www.', 'w.wwww.wwww.www.',
         'w....www....w...', 'wwwwww.wwwwww...', E0, E0]
-COPPER = [E0, '......MMMM......', '......MutM......', *['......MpoM......'] * 3, *['.....MMpoMM.....', '....MpppoonM....'] * 3, '.....MMonMM.....', *COLLAR, E0]
-BRASS = ['....MMMMMMMM....', '....MuuuttsM....', '....MMMcyMMM....', '......McyM......', '...MMMMcyMMMM...', '...MuuuutttsM...', '...MMMMcyMMMM...', '......McyM......',
-         '..MMMMMcyMMMMM..', '..MuuuuuttttsM..', '..MMMMMutMMMMM..', '......MutM......', '......MtsM......', *COLLAR, E0]
-INCOMPLETE = [E0, E0, E0, '......MMMM......', '......MpoM......', '......MpoM......', '......McyM......', '......McyM......', *BRASS[8:]]
-DISH = ['....MMMMMMMM....', '...MuuuuuttsM...', *['..Mu' + f + 'sM..' for f in ('HHHHHHHB', 'HBBBBBBB', 'HBxxxxBB', 'HBxKExBB', 'HBxEPxBB', 'HBxxxxBB', 'BBBBBBBB')],
-        '...MttttttssM...', '....MMMutMMM....', '......MtsM......', '......OzyO......', *COLLAR, E0]
-ENDER = ['....MMMMMMMM....', '...MuuuuuttsM...', *['..Mu' + f + 'sM..' for f in ('MM.KE.MM', 'M..EP..M', 'M.KEEP.M', 'M.EEPg.M', 'M.PPgg.M', 'M..Eg..M', 'MM.Pg.MM')],
-          '...MttttttssM...', '....MMMutMMM....', '......MutM......', '......MtsM......', *COLLAR, E0]
-GPS_COLOURS = {'0': '#2B2B2B', '1': '#F7CB6C', '2': '#BF8E55', '3': '#9E6947', '4': '#724731', '5': '#D4C2A4', '6': '#F9F2DE', '7': '#9A5038', '8': '#FD0000', '9': '#686C68'}
-GPS = ['......0000......', '.....012230.....', '.....004400.....', '....00111100....', '...0111111120...', '..011567766620..', '..015666668630..', '.01166666866330.', '.01666644666530.', '.01666544665630.', '.01166966656330.', '..015966656630..', '..026666566330..', '...0233333330...', '....00333300....', '......0000......']
+COPPER = [E0, '......MMMM......', '......MYtM......', '......MonM......', '......MWfM......', '......MpoM......', *['.....MMonMM.....', '....MpWpfonM....'] * 3, '.....MMonMM.....', *COLLAR, E0]
+BRASS = ['....MMMMMMMM....', '....MavYutsM....', '....MMMdbMMM....', '......McbM......', '...MMMMdbMMMM...', '...MavuYvtasM...', '...MMMMdbMMMM...', '......McbM......',
+         '..MMMMMdbMMMMM..', '..MavuuYvttasM..', '..MMMMMYtMMMMM..', '......MasM......', '......MvaM......', *COLLAR, E0]
+INCOMPLETE = [E0, E0, E0, '......MMMM......', '......MWfM......', '......MpoM......', '......MdbM......', '......McbM......', *BRASS[8:]]
+LEFT, RIGHT = 'Yuuvvta', 'taaassm'     # a brass hoop's two uprights, from the top
+def hoop(rows): return ['..M' + l + f + r + 'M..' for l, f, r in zip(LEFT, rows, RIGHT)]
+DISH = ['....MMMMMMMM....', '...MavYuutasM...', *hoop(('HHHHHHHB', 'HBBBBBBB', 'HBxxxxBB', 'HBxKExBB', 'HBxEPxBB', 'HBxxxxBB', 'BBBBBBBB')),
+        '...MattvtassM...', '....MMMYtMMM....', '......MasM......', '......OzyO......', *COLLAR, E0]
+ENDER = ['....MMMMMMMM....', '...MavYuutasM...', *hoop(('MM.KE.MM', 'M..EP..M', 'M.KEEP.M', 'M.EEPg.M', 'M.PPgg.M', 'M..Eg..M', 'MM.Pg.MM')),
+          '...MattvtassM...', '....MMMYtMMM....', '......MasM......', '......MvsM......', *COLLAR, E0]
+GPS_COLOURS = {'0': '#592424', '1': '#E4B763', '2': '#BF8E55', '3': '#9E6947', '4': '#724731', '5': '#D4C2A4', '6': '#F9F2DE', '7': '#9A5038', '8': '#FD0000', '9': '#686C68'}
+GPS = ['......0000......', '.....012230.....', '.....004400.....', '....00vYuv00....', '...0vuYu1v120...', '..011567766620..', '..015666668630..', '.01166666866330.', '.01666644666530.', '.01666544665630.', '.01166966656330.', '..015966656630..', '..026666566330..', '...0233333330...', '....00333300....', '......0000......']
 C.update(GPS_COLOURS)
-GUN = [E0, '.....OOOOOO.....', '....OHHHHHBO....', '....HHuuusBB....', '....HBupnsHB....', '....HBussnHB....', '....OBBBBBBO....', '....OOOOOOOO....', '....OeeeeeeeeO..', '.OOOOeddddddcO..', 'HHHMpcccccccbO..',
-       'BBBMoOOuOOiiiD..', '...MMM.tMDhkjD..', '.......tM.DkijD.', '.......sM.DhkjD.', '........M.DDDDD.']
+GUN = [E0, E0, E0, '....OOOOOOOOOO..', '....OeeeeeeeeO..', '.OOOOecdccdcdO..', '.MWpfdccdcddbO..', 'HHHMWdddddddbO..',
+       'BBBMoOOuOOiiiD..', '...MMM.uMDqhiD..', '.......tM.DkijD.', '.......sM.DhkiD.', '........M.DkijD.', '..........DDDDD.', E0, E0]
 ICONS = {'basic_controller_icon': t1(0), 'basic_controller_icon_bound': t1(1), 'intermediate_controller_icon': t2(0), 'intermediate_controller_icon_bound': t2(1),
          'advanced_controller_icon': t3(0), 'advanced_controller_icon_bound': t3(1), 'fpv_goggles_icon': goggles(0), 'fpv_goggles_icon_bound': goggles(1),
          'copper_antenna': COPPER, 'incomplete_brass_antenna': INCOMPLETE, 'brass_antenna': BRASS, 'dish_antenna': DISH, 'ender_antenna': ENDER, 'gps_module': GPS,

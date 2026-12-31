@@ -2,6 +2,7 @@ package com.radaeli.create_rc.assets;
 
 import com.radaeli.create_rc.fpv.camera.CameraAngle;
 import com.radaeli.create_rc.fpv.camera.CameraOutline;
+import com.radaeli.create_rc.rcu.RcuMount;
 import com.radaeli.create_rc.rcu.RcuOutline;
 import com.radaeli.create_rc.transmitter.TransmitterShape;
 import com.radaeli.create_rc.transmitter.TransmitterMotion;
@@ -44,8 +45,8 @@ final class AssetsTest {
         }
         for (String part : List.of("strap", "optic")) {
             assertModel1to1("models/item/fpv_goggles_worn_" + part + ".json", 64);
-            assertModel1to1("models/item/fpv_goggles_worn_" + part + "_bound.json", 64);
         }
+        assertModel1to1("models/item/fpv_goggles_worn_strap_bound.json", 64);
     }
 
     @Test
@@ -62,10 +63,7 @@ final class AssetsTest {
         assertOnlySwapsTexture("models/block/remote_control_unit.json", "models/block/remote_control_unit_powered.json");
         assertOnlySwapsTexture("models/block/fpv_camera.json", "models/block/fpv_camera_observing.json");
         assertOnlySwapsTexture("models/block/fpv_camera_head.json", "models/block/fpv_camera_head_observing.json");
-        for (String part : List.of("strap", "optic")) {
-            assertOnlySwapsTexture("models/item/fpv_goggles_worn_" + part + ".json",
-                    "models/item/fpv_goggles_worn_" + part + "_bound.json");
-        }
+        assertOnlySwapsTexture("models/item/fpv_goggles_worn_strap.json", "models/item/fpv_goggles_worn_strap_bound.json");
     }
 
     @Test
@@ -329,6 +327,30 @@ final class AssetsTest {
         assertEquals(union(body, dipoles, boxes("rcu_gps")), boxes(RcuOutline.selection(0, true)));
     }
 
+    /** The block state turns every part of the RCU's model as {@link RcuMount} turns the outline and the antenna. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theRcusBlockStateTurnsLikeItsMount() throws IOException {
+        Map<String, int[]> facings = Map.of("up", new int[]{0, 1, 0}, "down", new int[]{0, -1, 0}, "north", new int[]{0, 0, -1},
+                "south", new int[]{0, 0, 1}, "west", new int[]{-1, 0, 0}, "east", new int[]{1, 0, 0});
+        List<Object> parts = (List<Object>) asObject(readJson(ASSETS.resolve("blockstates/remote_control_unit.json"))).get("multipart");
+        assertEquals(3 * facings.size(), parts.size(), "off, piloted and the GPS, each way");
+        for (Object part : parts) {
+            Map<String, Object> apply = asObject(asObject(part).get("apply"));
+            int[] facing = facings.get((String) asObject(asObject(part).get("when")).get("facing"));
+            // As Minecraft's BlockModelRotation builds it.
+            var state = new org.joml.Quaterniond().rotateYXZ(-Math.toRadians(turn(apply, "y")), -Math.toRadians(turn(apply, "x")), 0);
+            var mount = RcuMount.turn(facing[0], facing[1], facing[2]);
+            for (var axis : List.of(new org.joml.Vector3d(1, 0, 0), new org.joml.Vector3d(0, 1, 0))) {
+                assertEquals(0, state.transform(axis, new org.joml.Vector3d()).distance(mount.transform(axis, new org.joml.Vector3d())), 1e-9);
+            }
+        }
+    }
+
+    private static double turn(Map<String, Object> apply, String axis) {
+        return apply.get(axis) instanceof Number degrees ? degrees.doubleValue() : 0;
+    }
+
     @SafeVarargs
     private static java.util.Set<List<Double>> union(java.util.Set<List<Double>>... parts) {
         return java.util.stream.Stream.of(parts).flatMap(java.util.Set::stream).collect(java.util.stream.Collectors.toSet());
@@ -528,7 +550,7 @@ final class AssetsTest {
         return boxes(boxes.stream().map(b -> java.util.Arrays.stream(b).asDoubleStream().toArray()).toList());
     }
 
-    /** The goggles: the parts FpvGogglesLayer draws, the lenses lit only by the live texture. */
+    /** The goggles: the parts FpvGogglesLayer draws, the link light on the strap's radio alone, the lenses lit only by the live texture. */
     @Test
     @SuppressWarnings("unchecked")
     void gogglesAreOneToOneAndFlickerFree() throws IOException {
@@ -536,7 +558,7 @@ final class AssetsTest {
         List<Object> all = new ArrayList<>();
         for (String part : List.of("strap", "optic", "lens")) {
             assertModel1to1(id + part + ".json", 64);
-            assertOnlySwapsTexture(id + part + ".json", id + part + (part.equals("lens") ? "_live" : "_bound") + ".json");
+            if (!part.equals("optic")) assertOnlySwapsTexture(id + part + ".json", id + part + (part.equals("lens") ? "_live" : "_bound") + ".json");
             all.addAll((List<Object>) asObject(readJson(ASSETS.resolve(id + part + ".json"))).get("elements"));
         }
         assertTrue(all.size() <= 15, "cube budget (GUIA-VISUAL)");

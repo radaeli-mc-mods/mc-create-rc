@@ -2,6 +2,29 @@
 
 All notable player-facing changes to Create: RC are listed here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Added placing the RCU on walls and ceilings. Its antennas, its GPS ring and its outline follow the side it is on.
+- Added picking up the RCU and the FPV camera with Create's wrench: sneak and right-click, as with Create's own blocks.
+
+### Changed
+
+- Changed the Dish Antenna to follow only the player whose controller is connected to the RCU. It returns to its resting position when they disconnect.
+- Changed the textures of every block, antenna, transmitter and item to sit closer to Create: the grey parts recall Andesite Alloy, the wood Andesite Casing, the yellow parts are a warmer brass, and the copper has the bands of Create's pipes and tanks.
+- Changed the item icons to the same tones.
+- Changed the Label Gun to a simpler model, without the paper roll on top.
+
+### Removed
+
+- Removed the small antenna of the FPV camera, which stayed still when the camera turned.
+- Removed the link light on the front of the FPV goggles, and the one on their battery. The one on the side stays.
+
+### Fixed
+
+- Fixed the image of an FPV camera on a floor or ceiling being upside down when the camera was turned back.
+
 ## [0.2.2] - 2026-12-31
 
 ### Added

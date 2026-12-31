@@ -569,7 +569,7 @@
   "item.create_rc.brass_antenna.tooltip.summary": "Uma antena telescópica de _RCU_ para _voos longos_ em FPV.",
   "item.create_rc.brass_antenna.tooltip.condition1": "Quando no slot de antena de um RCU",
   "item.create_rc.brass_antenna.tooltip.behaviour1": "Define até onde você voa com os _Óculos FPV_. Perto do limite a imagem se enche de _chiado_; além dele o link cai até você voltar ao alcance.",
-  "item.create_rc.dish_antenna.tooltip.summary": "Uma parabólica de _RCU_ para _voos muito longos_ em FPV. Gira para seguir o jogador mais próximo.",
+  "item.create_rc.dish_antenna.tooltip.summary": "Uma parabólica de _RCU_ para _voos muito longos_ em FPV. Gira para seguir quem está _pilotando_.",
   "item.create_rc.dish_antenna.tooltip.condition1": "Quando no slot de antena de um RCU",
   "item.create_rc.dish_antenna.tooltip.behaviour1": "Define até onde você voa com os _Óculos FPV_. Perto do limite a imagem se enche de _chiado_; além dele o link cai até você voltar ao alcance.",
   "item.create_rc.ender_antenna.tooltip.summary": "Uma antena de _RCU_ que leva o link de FPV pelo _End_, e a distância deixa de importar.",

@@ -5,12 +5,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -34,6 +38,8 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private static final String TAG_UPGRADES = "Upgrades";
     private static final String TAG_REDSTONE_OUTPUT = "RedstoneOutput";
     private static final String TAG_NAME = "UnitName";
+    /** Only in what clients are sent, never saved. */
+    private static final String TAG_PILOT = "Pilot";
 
     /** {@code null} until the server assigns an identity. */
     private UUID rcuId;
@@ -44,6 +50,9 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     private boolean redstoneOutput;
     /** The name the owner gave it, or empty. It goes with the block: breaking the RCU loses it. */
     private String unitName = "";
+    /** Who is piloting through this RCU now, for clients to see: the dish antenna follows them. */
+    @Nullable
+    private UUID pilot;
     private final RcuUpgradeContainer upgrades = new RcuUpgradeContainer(this::upgradesChanged);
 
     public RemoteControlUnitBlockEntity(BlockPos pos, BlockState state) {
@@ -108,6 +117,31 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** The connected pilot, or null; with more than one, whoever connected first. Known to clients. */
+    @Nullable
+    public UUID pilot() {
+        return pilot;
+    }
+
+    /** Set from the live sessions by {@link com.radaeli.create_rc.pilot.PilotOutput}, which also tells the clients. */
+    public void setPilot(@Nullable UUID pilot) {
+        this.pilot = pilot;
+    }
+
+    /** Clients are told who pilots and nothing else: the rest of what the block keeps is the owner's business. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        // Always present, since a client does not read an empty tag.
+        tag.putString(TAG_PILOT, pilot == null ? "" : pilot.toString());
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
     /** The upgrade slots. Changing them through the container updates the block state and the index. */
     public RcuUpgradeContainer upgrades() {
         return upgrades;
@@ -164,6 +198,7 @@ public final class RemoteControlUnitBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        pilot = tag.getString(TAG_PILOT).isEmpty() ? null : UUID.fromString(tag.getString(TAG_PILOT));
         rcuId = tag.hasUUID(TAG_ID) ? tag.getUUID(TAG_ID) : null;
         owner = tag.hasUUID(TAG_OWNER) ? tag.getUUID(TAG_OWNER) : null;
         if (tag.contains(TAG_ACCESS_MODE)) {

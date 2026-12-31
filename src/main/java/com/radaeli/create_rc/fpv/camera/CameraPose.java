@@ -18,7 +18,8 @@ import org.joml.Vector3dc;
  * <p>A camera is mounted by its base ({@link #mount}) and its head turns up and down in the fork that holds it
  * ({@link #viewRotation}). The up vector of a horizontal camera is world +Y. One facing straight up or down also has a
  * heading, the way it looks once its head is turned level: the image stays upright on the way there, so a camera facing
- * down has its heading at the top of the image, and one facing up has it at the bottom.
+ * down has its heading at the top of the image, and one facing up has it at the bottom. Turned the other way the head is
+ * upside down, and only the picture is rolled back ({@link #imageRotation}).
  */
 public final class CameraPose {
     /** How far in front of the block face the lens sits, in blocks, so the block itself is never in view. */
@@ -43,6 +44,14 @@ public final class CameraPose {
     /** The view rotation of a mounted camera whose head is pitched by {@code pitch} degrees ({@link CameraAngle#pitch}). */
     public static Quaterniond viewRotation(Quaterniondc mount, double pitch) {
         return new Quaterniond(mount).rotateX(Math.toRadians(pitch));
+    }
+
+    /**
+     * The rotation of the picture taken by a head at {@code view}: the head's own, or, where it hangs upside down
+     * ({@link CameraAngle#invertsImage}), rolled half a turn about the way it looks, so that the image is never inverted.
+     */
+    public static Quaterniond imageRotation(Quaterniondc view, boolean inverted) {
+        return inverted ? new Quaterniond(view).rotateZ(Math.PI) : new Quaterniond(view);
     }
 
     /** The lens position in the holder's local (plot or world) coordinates. The pins are at the block's centre. */

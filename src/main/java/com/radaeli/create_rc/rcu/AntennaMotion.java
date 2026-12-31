@@ -3,7 +3,7 @@ package com.radaeli.create_rc.rcu;
 /**
  * How the moving antennas of the RCU move. Pure; angles in degrees, times in game ticks.
  *
- * <p>The dish points at a player like a small servo: once a second it takes a new direction ({@link #slot}), then
+ * <p>The dish points at whoever pilots through the RCU, and at rest straight ahead and level, like a small servo: once a second it takes a new direction ({@link #slot}), then
  * sweeps there in one eased move that starts and ends at rest, runs a touch past and settles back. It only takes
  * another direction once it has stopped, so nothing is looked up while it moves. The ender antenna's hoop is a
  * {@link Rotor}: it gathers speed instead of starting at it, and turns faster while someone pilots. Its crystal grows
@@ -72,6 +72,11 @@ public final class AntennaMotion {
             }
             slot = current;
             return true;
+        }
+
+        /** Takes a direction as soon as the dish is still, without waiting for the second to end. */
+        public void hurry() {
+            slot = Long.MIN_VALUE;
         }
 
         public boolean moving(double now) {

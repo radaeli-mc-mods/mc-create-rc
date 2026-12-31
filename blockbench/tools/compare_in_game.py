@@ -2,10 +2,12 @@
 
     python blockbench/tools/compare_in_game.py basic_controller   a controller in hand, worn and in use
     python blockbench/tools/compare_in_game.py remote_control_unit   the RCU with each upgrade
-    python blockbench/tools/compare_in_game.py rcu_antennas   the antennas, the dish aiming and the hoop turning
+    python blockbench/tools/compare_in_game.py rcu_antennas   the antennas, the dish at rest and aiming at the pilot, the hoop turning
+    python blockbench/tools/compare_in_game.py rcu_mounts     the RCU on floor, walls and ceiling with each antenna, and a T1 connecting
     python blockbench/tools/compare_in_game.py rcu_gps        the heading ring, alone, under each antenna and on a vehicle
     python blockbench/tools/compare_in_game.py rcu_selection  the RCU's outline with each upgrade
     python blockbench/tools/compare_in_game.py fpv_camera     the camera, its two states, six directions and outline
+    python blockbench/tools/compare_in_game.py fpv_angles     what cameras turned forward and back show in FPV: the sky is always up
     python blockbench/tools/compare_in_game.py fpv_goggles    the goggles on the head: at rest, coming down and over the eyes
     python blockbench/tools/compare_in_game.py fpv_goggles_hand   the goggles in each hand, on their way to the head and put on by a real use
     python blockbench/tools/compare_in_game.py fpv_goggles_helmets   the goggles in their Curios slot, over Minecraft's helmets
