@@ -9,6 +9,7 @@ import com.radaeli.create_rc.fpv.stream.RemoteGear;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
 import com.radaeli.create_rc.pairing.PairableItems;
 import com.radaeli.create_rc.registry.ModContent;
+import com.simibubi.create.content.equipment.goggles.GogglesItem;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -19,6 +20,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -44,6 +46,9 @@ public final class FpvClient {
         modBus.addListener(FpvClient::onRegisterReloadListeners);
         modBus.addListener(FpvGogglesLayer::registerModels);
         modBus.addListener(FpvGogglesLayer::addLayers);
+        modBus.addListener(FpvCameraRenderer::registerModels);
+        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
+                event -> event.registerBlockEntityRenderer(ModContent.FPV_CAMERA_ENTITY.get(), FpvCameraRenderer::new));
         modBus.addListener(ReachHud::register);
         modBus.addListener(FpvHud::register);
         NeoForge.EVENT_BUS.addListener(FpvClient::onClientTick);
@@ -56,6 +61,8 @@ public final class FpvClient {
     /** The create_rc:bound item property: the goggles' and the transmitters' sprites light up once bound to an RCU. */
     private static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            // Worn, they show what Create's own goggles do; not over the view of a camera, which looks elsewhere.
+            GogglesItem.addIsWearingPredicate(player -> !FpvHud.hasSession() && !FpvGoggles.worn(player).isEmpty());
             ResourceLocation bound = ResourceLocation.fromNamespaceAndPath(CreateRcMod.MOD_ID, "bound");
             for (var item : java.util.List.of(ModContent.FPV_GOGGLES.get(), ModContent.BASIC_CONTROLLER.get(),
                     ModContent.INTERMEDIATE_CONTROLLER.get(), ModContent.ADVANCED_CONTROLLER.get())) {

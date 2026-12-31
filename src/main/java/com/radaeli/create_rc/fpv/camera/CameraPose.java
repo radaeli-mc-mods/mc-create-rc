@@ -15,9 +15,10 @@ import org.joml.Vector3dc;
  * {@code q} orients the view so that {@code q * (0, 0, -1)} is the look direction. The block's facing is given
  * as a unit vector (the {@code Direction}'s normal) so that this class stays free of game types.
  *
- * <p>The up vector of the view is world +Y for horizontal facings. A camera facing straight up has north
- * (-Z) at the top of its image, and one facing straight down has south (+Z) at the top, so that turning a
- * horizontal camera to look up or down keeps the image continuous.
+ * <p>A camera is mounted by its base ({@link #mount}) and its head turns up and down in the fork that holds it
+ * ({@link #viewRotation}). The up vector of a horizontal camera is world +Y. One facing straight up or down also has a
+ * heading, the way it looks once its head is turned level: the image stays upright on the way there, so a camera facing
+ * down has its heading at the top of the image, and one facing up has it at the bottom.
  */
 public final class CameraPose {
     /** How far in front of the block face the lens sits, in blocks, so the block itself is never in view. */
@@ -26,18 +27,27 @@ public final class CameraPose {
     private CameraPose() {
     }
 
-    /** The lens position in the holder's local (plot or world) coordinates. */
-    public static Vector3d lensPosition(int blockX, int blockY, int blockZ, int facingX, int facingY, int facingZ) {
-        double reach = 0.5 + LENS_OFFSET;
-        return new Vector3d(blockX + 0.5 + facingX * reach, blockY + 0.5 + facingY * reach, blockZ + 0.5 + facingZ * reach);
-    }
-
-    /** The view rotation for a block facing along the given axis-aligned unit vector. */
-    public static Quaterniond localRotation(int facingX, int facingY, int facingZ) {
+    /**
+     * The rotation from a camera looking north to one mounted along {@code facing}, as the block state turns the model.
+     *
+     * @param headingX the heading's east step, of use only to a camera facing up or down
+     * @param headingZ the heading's south step
+     */
+    public static Quaterniond mount(int facingX, int facingY, int facingZ, int headingX, int headingZ) {
         Vector3d forward = new Vector3d(facingX, facingY, facingZ);
-        Vector3d up = facingY > 0 ? new Vector3d(0, 0, -1) : facingY < 0 ? new Vector3d(0, 0, 1) : new Vector3d(0, 1, 0);
+        Vector3d up = facingY == 0 ? new Vector3d(0, 1, 0) : new Vector3d(-facingY * headingX, 0, -facingY * headingZ);
         // lookAlong builds the rotation that takes the direction to -Z (a view matrix); its inverse orients the view.
         return new Quaterniond().lookAlong(forward, up).conjugate();
+    }
+
+    /** The view rotation of a mounted camera whose head is pitched by {@code pitch} degrees ({@link CameraAngle#pitch}). */
+    public static Quaterniond viewRotation(Quaterniondc mount, double pitch) {
+        return new Quaterniond(mount).rotateX(Math.toRadians(pitch));
+    }
+
+    /** The lens position in the holder's local (plot or world) coordinates. The pins are at the block's centre. */
+    public static Vector3d lensPosition(int blockX, int blockY, int blockZ, Quaterniondc view) {
+        return view.transform(new Vector3d(0, 0, -(0.5 + LENS_OFFSET))).add(blockX + 0.5, blockY + 0.5, blockZ + 0.5);
     }
 
     /** World position of the lens, given the holder's pose: {@code orientation * ((local - pivot) * scale) + position}. */

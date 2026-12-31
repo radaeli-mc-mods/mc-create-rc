@@ -46,6 +46,9 @@ final class ConfigEditor {
     /** The slot whose signal waits for the other one to be picked. */
     @Nullable
     private String swapping;
+    /** The slot a signal is being picked for, from the request until the list closes. */
+    @Nullable
+    private String picking;
     /** Slots the last search filled and the player has not touched since. */
     private final Set<String> fresh = new HashSet<>();
     /** The bindings when the search was asked for, until the next change. */
@@ -179,6 +182,22 @@ final class ConfigEditor {
         if (!ItemStack.isSameItemSameComponents(pair.second(), second)) {
             change(new ConfigPayloads.SetFrequency(session, slot.ref(), 1, second), slot.ref());
         }
+    }
+
+    /** Asks for the signals around; the screen lists them when they arrive ({@link #picking}). */
+    void pickSignal(ControlLayout.Slot slot) {
+        capturing = null;
+        swapping = null;
+        picking = slot.ref();
+        send(new ConfigPayloads.RequestSignals(session));
+    }
+
+    /** The slot the asked signals are for, once: a late answer opens nothing. */
+    @Nullable
+    ControlLayout.Slot takePicking() {
+        String ref = picking;
+        picking = null;
+        return ref == null ? null : layout.slot(ref).orElse(null);
     }
 
     void clearSignal(ControlLayout.Slot slot) {

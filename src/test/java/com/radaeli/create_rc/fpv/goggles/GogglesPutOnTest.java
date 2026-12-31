@@ -11,14 +11,22 @@ final class GogglesPutOnTest {
 
     @Test
     void itStartsInTheHandAndEndsAtRest() {
-        assertEquals(new GogglesPutOn.Pose(1F, 1F, 0F, 0F, 0F), GogglesPutOn.sample(0F));
-        assertEquals(new GogglesPutOn.Pose(0F, 0F, 0F, 0F, 0F), GogglesPutOn.sample(GogglesPutOn.LENGTH));
+        assertEquals(new GogglesPutOn.Pose(1F, 1F, 0F, 0F, 0F, 0F), GogglesPutOn.sample(0F));
+        assertEquals(new GogglesPutOn.Pose(0F, 0F, 0F, 0F, 0F, 0F), GogglesPutOn.sample(GogglesPutOn.LENGTH));
         assertArrayEquals(new float[]{0F, 0F}, GogglesPutOn.offset(0F), EPSILON);
         assertArrayEquals(new float[]{10F, 13F}, GogglesPutOn.strapPoint(0F, 10F, 13F), EPSILON);
         for (GogglesMotion motion : new GogglesMotion[]{GogglesMotion.PUT_ON_RIGHT, GogglesMotion.PUT_ON_LEFT}) {
             assertEquals(GogglesMotion.Frame.UP, motion.sample(10F));
             assertTrue(motion.animated() && !motion.endsDown());
         }
+    }
+
+    @Test
+    void theyAreUprightAndOpenBeforeTheyReachTheHead() {
+        GogglesPutOn.Pose pose = GogglesPutOn.sample(9F);
+        assertEquals(0F, pose.held(), EPSILON);
+        assertEquals(1F, pose.open(), EPSILON);
+        assertTrue(pose.carry() > 0.05F);
     }
 
     @Test
@@ -71,7 +79,7 @@ final class GogglesPutOnTest {
     @Test
     void theStrapHandStaysAboveItsShoulder() {
         for (float t = GogglesPutOn.LANDED_TICK - 3F; t <= GogglesPutOn.LENGTH; t += 0.5F) {
-            assertTrue(GogglesPutOn.strapInHead(GogglesPutOn.sample(t), false)[1] < GogglesRig.SHOULDER_Y - 1F, "t=" + t);
+            assertTrue(4F - GogglesPutOn.strapHeldAt(GogglesPutOn.sample(t).open(), false)[1] < GogglesRig.SHOULDER_Y - 1F, "t=" + t);
         }
     }
 
@@ -84,8 +92,7 @@ final class GogglesPutOnTest {
     }
 
     private static float[] onScreen(float carry, float aspect) {
-        float[] grip = GogglesPutOn.holdInHead(new GogglesPutOn.Pose(carry, 1F, 1F, 0F, 0F), true);
-        float[] offset = GogglesPutOn.viewOffset(carry);
-        return GogglesRig.screenOf(new float[]{grip[0], grip[1] - offset[0], grip[2] + offset[1]}, aspect);
+        GogglesPutOn.Pose pose = new GogglesPutOn.Pose(0F, carry, 1F, 1F, 0F, 0F);
+        return GogglesRig.screenOfView(GogglesHold.gripAt(GogglesHold.viewOnHead(pose), pose, true), aspect);
     }
 }

@@ -50,7 +50,7 @@ for n, (t, off, on) in enumerate(pairs):
         im.paste(render(qs, '3/4', 200), (n * 200, r * 224 + 24)); d.text((n * 200 + 6, r * 224 + 4), f'{t} {s}', (225, 225, 225), F)
 im.save(IMG / 'estados.png', optimize=True)
 # icons
-ours = ['basic_controller_icon', 'basic_controller_icon_bound', 'intermediate_controller_icon', 'advanced_controller_icon', 'fpv_goggles', 'fpv_goggles_bound', 'copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna', 'gps_module']
+ours = ['basic_controller_icon', 'basic_controller_icon_bound', 'intermediate_controller_icon', 'advanced_controller_icon', 'fpv_goggles_icon', 'fpv_goggles_icon_bound', 'copper_antenna', 'brass_antenna', 'dish_antenna', 'ender_antenna', 'gps_module']
 theirs = ['create:item/goggles', 'create:item/electron_tube', 'create:item/precision_mechanism', 'create:item/wrench', 'create:item/transmitter', 'create:item/brass_hand', 'minecraft:item/compass_00', 'create:item/crafting_blueprint']
 def icons(names, pre=''):
     im = Image.new('RGB', (150 * len(names), 190), BG); d = ImageDraw.Draw(im)

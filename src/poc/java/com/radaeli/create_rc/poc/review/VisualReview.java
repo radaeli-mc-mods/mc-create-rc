@@ -51,11 +51,17 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.Entity;
 
 import com.radaeli.create_rc.client.fpv.GogglesPoses;
+import net.minecraft.world.InteractionHand;
+import com.radaeli.create_rc.client.labels.LabelScreen;
+import com.radaeli.create_rc.client.transmitter.TransmitterPoses;
 import com.radaeli.create_rc.client.fpv.HudEditorScreen;
 import com.radaeli.create_rc.client.rcu.RcuScreen;
 import com.radaeli.create_rc.client.transmitter.config.TransmitterConfigScreen;
 import com.radaeli.create_rc.fpv.FpvService;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.fpv.goggles.GogglesMotion;
+import com.radaeli.create_rc.labels.LabelPayloads;
+import com.radaeli.create_rc.labels.LinkLabelBehaviour;
 import com.radaeli.create_rc.pairing.RcuBinding;
 import com.radaeli.create_rc.rcu.AccessMode;
 import com.radaeli.create_rc.permissions.RcuAccessPayloads;
@@ -83,6 +89,8 @@ import com.radaeli.ruilib.ui.Tabs;
 import com.radaeli.ruilib.ui.UiComponent;
 import com.radaeli.ruilib.ui.UiLayoutAudit;
 import com.radaeli.ruilib.ui.UiView;
+import com.simibubi.create.content.redstone.link.LinkBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
 import org.joml.Vector3d;
 
@@ -181,12 +189,16 @@ public final class VisualReview {
             fpvHud();
         } else if (PIECE.equals("tooltips")) {
             tooltips();
+        } else if (PIECE.equals("label_gun")) {
+            labelGun();
         } else if (PIECE.equals("icons")) {
             icons();
         } else if (PIECE.equals("screens")) {
             screens();
         } else if (PIECE.equals("transmitter_controls")) {
             controls();
+        } else if (PIECE.equals("fpv_goggles_hand")) {
+            gogglesHeld();
         } else if (PIECE.equals("transmitter_hand")) {
             handHeld();
         } else if (PIECE.equals("transmitter_keypad")) {
@@ -213,7 +225,7 @@ public final class VisualReview {
         List<String> ids = List.of("basic_controller", "intermediate_controller", "advanced_controller", "fpv_goggles",
                 "copper_antenna", "incomplete_brass_antenna", "brass_antenna", "dish_antenna", "ender_antenna");
         List<String> others = List.of("create_rc:gps_module", "create:linked_controller", "create:goggles",
-                "create:electron_tube", "create:precision_mechanism");
+                "create_rc:label_gun", "create:potato_cannon");
         server(p -> {
             p.setGameMode(GameType.SURVIVAL);
             look(p, 7.5, Y + 1.62, -5.5, 7.5, Y + 1.62, -15);
@@ -335,14 +347,23 @@ public final class VisualReview {
         pause(10);
         server(p -> {
             install(p.serverLevel(), 0, "ender_antenna");
+            links(p.serverLevel());
             ((RemoteControlUnitBlockEntity) p.serverLevel().getBlockEntity(unit)).setOwner(p.getUUID());
         });
-        pause(10);
         pause(80);
+        server(p -> tuneLinks(p.serverLevel()));
+        pause(10);
         for (String language : LANGUAGES) {
             for (int[] window : WINDOWS) {
                 String name = prepare(language, window);
                 rcuScreen(name, unit);
+                for (String label : List.of("", "WWWWWWWWWWWWWWWWWWWWWWWW")) {
+                    client(() -> LabelScreen.open(new LabelPayloads.Offer(unit, FrequencyPair.of(new ItemStack(Items.REDSTONE),
+                            label.isEmpty() ? ItemStack.EMPTY : new ItemStack(Items.LIGHT_BLUE_STAINED_GLASS_PANE)), label)));
+                    pause(3);
+                    audited(name + (label.isEmpty() ? "-etiqueta" : "-etiqueta-longa"));
+                }
+                client(() -> Minecraft.getInstance().setScreen(null));
                 for (TransmitterTier tier : TransmitterTier.values()) {
                     transmitterScreens(name + "-t" + (tier.ordinal() + 1), tier);
                 }
@@ -494,6 +515,7 @@ public final class VisualReview {
             swapsOverATab(name, layout, set, tier == TransmitterTier.ADVANCED ? 2 : 1);
             quickFills(name, layout);
         }
+        picks(name, layout);
         config(TransmitterConfigScreen::openCopy);
         pause(6);
         audited(name + "-copiar");
@@ -510,6 +532,146 @@ public final class VisualReview {
         audited(name + "-vincular");
         client(() -> Minecraft.getInstance().setScreen(null));
         pause(2);
+    }
+
+    private static final String[] LABELS = {"Landing gear", "Afterburner", "", "WWWWWWWWWWWWWWWWWWWWWWWW", "", "Cargo doors", "", "Brakes"};
+
+    /** Links around the player, some of them with a label, for the list of signals to pick from; tuned a moment later. */
+    private static void links(ServerLevel l) {
+        for (int i = 0; i < LABELS.length; i++) {
+            l.setBlock(new BlockPos(-3 + i, Y - 1, 3), (i % 4 == 2 ? Blocks.OAK_PLANKS : Blocks.POLISHED_DEEPSLATE).defaultBlockState(), Block.UPDATE_ALL);
+            l.setBlock(new BlockPos(-3 + i, Y, 3), state("create:redstone_link", "facing=up"), Block.UPDATE_ALL);
+        }
+    }
+
+    private static void tuneLinks(ServerLevel l) {
+        for (int i = 0; i < LABELS.length; i++) {
+            BlockPos pos = new BlockPos(-3 + i, Y, 3);
+            LinkBehaviour link = BlockEntityBehaviour.get(l, pos, LinkBehaviour.TYPE);
+            link.setFrequency(true, new ItemStack(i % 2 == 0 ? Items.REDSTONE : Items.LIGHT_BLUE_STAINED_GLASS_PANE));
+            link.setFrequency(false, new ItemStack(BuiltInRegistries.ITEM.byId(30 + 7 * i)));
+            BlockEntityBehaviour.get(l, pos, LinkLabelBehaviour.TYPE).setLabel(LABELS[i]);
+        }
+    }
+
+    /** "Pick signal" asked of the server for the first control. */
+    private static void picks(String name, ControlLayout layout) {
+        ControlLayout.Slot slot = layout.slots().get(0);
+        config(screen -> {
+            Object editor = field(TransmitterConfigScreen.class, "editor", screen);
+            reflect(editor.getClass(), "pickSignal", editor, slot);
+        });
+        pause(8);
+        audited(name + "-escolher");
+        client(() -> ((UiView) Minecraft.getInstance().screen).closeModal());
+        pause(3);
+    }
+
+    /** The Label Gun in the hand, its dialog opened by a real use, and what goggles show about a labelled link. */
+    private static void labelGun() {
+        BlockPos link = new BlockPos(7, Y + 1, -8);
+        server(p -> {
+            p.setGameMode(GameType.CREATIVE);
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            p.getInventory().setItem(p.getInventory().selected, item("create_rc:label_gun"));
+            ServerLevel l = p.serverLevel();
+            l.setBlock(link.below(), Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+            l.setBlock(link, state("create:redstone_link", "facing=up"), 3);
+            look(p, 7.5, Y + 1.62, -5.5, 7.5, Y + 1.62, -15);
+        });
+        camera(CameraType.FIRST_PERSON);
+        pause(40);
+        server(p -> {
+            // Once the link has read its own data, which would clear a signal set before.
+            LinkBehaviour behaviour = BlockEntityBehaviour.get(p.serverLevel(), link, LinkBehaviour.TYPE);
+            behaviour.setFrequency(true, new ItemStack(Items.REDSTONE));
+            behaviour.setFrequency(false, new ItemStack(Items.ENDER_PEARL));
+        });
+        shot("mao");
+        camera(CameraType.THIRD_PERSON_FRONT);
+        pause(10);
+        shot("mao-frente");
+        camera(CameraType.THIRD_PERSON_BACK);
+        pause(5);
+        shot("mao-costas");
+        server(p -> {
+            p.getInventory().offhand.set(0, item("create_rc:label_gun"));
+            look(p, 7.5, Y + 1.62, -5.5, 7.5, Y + 1.1, -7.5);
+        });
+        camera(CameraType.FIRST_PERSON);
+        pause(10);
+        shot("duas-maos");
+        server(p -> p.getInventory().offhand.set(0, ItemStack.EMPTY));
+        pause(5);
+        client(() -> KeyMapping.click(InputConstants.Type.MOUSE.getOrCreate(1)));
+        pause(10);
+        audited("dialogo-vazio");
+        client(() -> "Hangar doors".chars().forEach(c -> Minecraft.getInstance().screen.charTyped((char) c, 0)));
+        pause(3);
+        audited("dialogo-escrito");
+        client(() -> Minecraft.getInstance().screen.keyPressed(InputConstants.KEY_RETURN, 0, 0));
+        pause(10);
+        client(() -> {
+            if (Minecraft.getInstance().screen != null) {
+                System.out.println("REVIEW AUDIT Enter did not close the label's dialog");
+            }
+        });
+        server(p -> {
+            String label = LinkLabelBehaviour.labelOf(p.serverLevel().getBlockEntity(link));
+            if (!label.equals("Hangar doors")) {
+                System.out.println("REVIEW AUDIT the label written is: " + label);
+            }
+            p.setItemSlot(EquipmentSlot.HEAD, item("create_rc:fpv_goggles"));
+        });
+        pause(30);
+        shot("oculos-fpv");
+        server(p -> p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY));
+        pause(20);
+        shot("sem-oculos");
+        server(p -> p.getInventory().setItem(p.getInventory().selected, item("create_rc:basic_controller")));
+        pause(30);
+        client(() -> KeyMapping.click(InputConstants.Type.MOUSE.getOrCreate(1)));
+        pause(10);
+        audited("vincular");
+        client(() -> Minecraft.getInstance().setScreen(null));
+        gunFromAllSides();
+    }
+
+    /** The Label Gun by itself: turned around at four times its size, in an item frame, on the ground and in a hand seen from the side. */
+    private static void gunFromAllSides() {
+        server(p -> {
+            ServerLevel l = p.serverLevel();
+            p.getInventory().setItem(p.getInventory().selected, ItemStack.EMPTY);
+            p.getAbilities().flying = true;
+            p.onUpdateAbilities();
+            String[] turns = {"0f,0f,0f,1f", "0f,0.3827f,0f,0.9239f", "0f,0.7071f,0f,0.7071f", "0f,1f,0f,0f", "0f,-0.7071f,0f,0.7071f", "0.7071f,0f,0f,0.7071f"};
+            for (int i = 0; i < turns.length; i++) {
+                l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l).withSuppressedOutput(),
+                        "summon minecraft:item_display " + (20 + 3.2 * (i % 3)) + " " + (Y + 4.9 - 2.9 * (i / 3)) + " -20.0 {item:{id:\"create_rc:label_gun\",count:1},"
+                                + "brightness:{sky:15,block:15},transformation:{left_rotation:[" + turns[i] + "],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[3f,3f,3f]}}");
+            }
+            BlockPos wall = new BlockPos(1, Y + 1, -7);
+            l.setBlock(wall, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+            ItemFrame frame = new ItemFrame(l, wall.north(), Direction.NORTH);
+            frame.setItem(item("create_rc:label_gun"), false);
+            l.addFreshEntity(frame);
+            var dropped = new net.minecraft.world.entity.item.ItemEntity(l, 0.3, Y + 0.1, -7.6, item("create_rc:label_gun"), 0, 0, 0);
+            dropped.setNeverPickUp();
+            l.addFreshEntity(dropped);
+            var stand = new net.minecraft.world.entity.decoration.ArmorStand(l, -1.2, Y, -7.4);
+            stand.setYRot(90);
+            stand.setShowArms(true);
+            stand.setRightArmPose(new net.minecraft.core.Rotations(-18, 0, 0));
+            stand.setItemSlot(EquipmentSlot.MAINHAND, item("create_rc:label_gun"));
+            l.addFreshEntity(stand);
+            look(p, 23.2, Y + 3.4, -13.5, 23.2, Y + 3.4, -20);
+        });
+        pause(20);
+        shot("todos-os-lados");
+        server(p -> look(p, 0.1, Y + 1.7, -9.9, 0.1, Y + 0.9, -7));
+        pause(20);
+        shot("moldura-chao-e-perfil");
     }
 
     /** Drags the first button's signal, by its name, onto the second one, and back; the worn transmitter must follow. */
@@ -631,8 +793,8 @@ public final class VisualReview {
 
     private static Object reflect(Class<?> type, String method, Object on, Object... args) {
         try {
-            Class<?>[] types = new Class<?>[args.length];
-            java.util.Arrays.fill(types, double.class);
+            Class<?>[] types = java.util.Arrays.stream(args)
+                    .map(arg -> arg instanceof Double ? double.class : arg.getClass()).toArray(Class<?>[]::new);
             var found = type.getDeclaredMethod(method, types);
             found.setAccessible(true);
             return found.invoke(on, args);
@@ -836,6 +998,108 @@ public final class VisualReview {
             }
         }
         client(() -> Minecraft.getInstance().level.removeEntity(-82, Entity.RemovalReason.DISCARDED));
+    }
+
+    /**
+     * The goggles in another player's hands and on their way from there to the head, the same in first person, and put on
+     * and swapped by a real use, which must start the animation in the same tick.
+     */
+    private static void gogglesHeld() {
+        UUID id = new UUID(3, 10);
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        server(VisualReview::spectate);
+        client(() -> {
+            RemotePlayer other = new RemotePlayer(Minecraft.getInstance().level, new GameProfile(id, "review"));
+            other.setId(-83);
+            other.moveTo(7.5, Y, -8, 180, 0);
+            other.setYHeadRot(180);
+            other.setYBodyRot(180);
+            other.setOldPosAndRot();
+            Minecraft.getInstance().level.addEntity(other);
+        });
+        for (boolean right : new boolean[]{true, false}) {
+            double side = right ? 1 : -1;
+            double hand = 7.5 + side * .37;
+            String name = right ? "direita" : "esquerda";
+            client(() -> {
+                RemotePlayer other = (RemotePlayer) Minecraft.getInstance().level.getEntity(-83);
+                other.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                other.setItemSlot(right ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND, item("create_rc:fpv_goggles"));
+            });
+            server(p -> look(p, hand + side * 1.5, Y + .75, -8.1, hand, Y + .6, -8.1));
+            pause(12);
+            shot(name + "-lado");
+            server(p -> look(p, hand, Y + .8, -9.7, hand, Y + .6, -8.1));
+            pause(6);
+            shot(name + "-frente");
+            server(p -> look(p, hand + side * 1.2, Y + 1.3, -9.8, 7.5, Y + 1, -8.1));
+            pause(6);
+            shot(name + "-34");
+            client(() -> {
+                RemotePlayer other = (RemotePlayer) Minecraft.getInstance().level.getEntity(-83);
+                other.setItemSlot(EquipmentSlot.HEAD, item("create_rc:fpv_goggles"));
+                other.setItemSlot(right ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            });
+            server(p -> look(p, 7.5 + side * 1.6, Y + 1.4, -9.8, 7.5, Y + 1.15, -8.1));
+            pause(6);
+            for (int tick : new int[]{0, 2, 4, 5, 6, 8, 10, 12, 16, 22, 28}) {
+                client(() -> GogglesPoses.applyAt(id, right ? GogglesMotion.PUT_ON_RIGHT : GogglesMotion.PUT_ON_LEFT, tick));
+                pause(1);
+                shot(name + "-vestindo-" + (char) ('a' + tick / 2) + tick, 1);
+            }
+            pause(40);
+        }
+        client(() -> Minecraft.getInstance().level.removeEntity(-83, Entity.RemovalReason.DISCARDED));
+
+        client(() -> Minecraft.getInstance().options.hideGui = false);
+        server(p -> {
+            p.setGameMode(GameType.SURVIVAL);
+            look(p, 7.5, Y + 1.62, .5, 7.5, Y + 1.62, -9);
+            p.getInventory().setItem(p.getInventory().selected, item("create_rc:fpv_goggles"));
+        });
+        camera(CameraType.FIRST_PERSON);
+        pause(25);
+        shot("primeira-direita");
+        server(p -> {
+            p.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            p.setItemSlot(EquipmentSlot.OFFHAND, item("create_rc:fpv_goggles"));
+        });
+        pause(25);
+        shot("primeira-esquerda");
+        server(p -> {
+            p.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            p.setItemSlot(EquipmentSlot.HEAD, item("create_rc:fpv_goggles"));
+        });
+        pause(20);
+        for (int tick : new int[]{0, 2, 4, 6, 8, 10, 12, 18}) {
+            client(() -> GogglesPoses.applyAt(Minecraft.getInstance().player.getUUID(), GogglesMotion.PUT_ON_RIGHT, tick));
+            pause(1);
+            shot("primeira-vestindo-" + (char) ('a' + tick / 2) + tick, 1);
+        }
+        pause(45);
+        for (String piece : List.of("fpv_goggles", "basic_controller", "intermediate_controller")) {
+            server(p -> {
+                if (piece.equals("fpv_goggles")) {
+                    p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                }
+                p.getInventory().setItem(p.getInventory().selected, item("create_rc:" + piece));
+            });
+            camera(CameraType.THIRD_PERSON_FRONT);
+            pause(20);
+            client(() -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                boolean moving = piece.equals("fpv_goggles") ? GogglesPoses.putOn(mc.player.getUUID()) != null
+                        : TransmitterPoses.handsBusy(mc.player.getUUID());
+                System.out.println((moving ? "REVIEW USE animates at once: " : "REVIEW AUDIT worn before its animation: ") + piece);
+            });
+            pause(1);
+            for (int i = 0; i < 4; i++) {
+                shot("uso-" + piece + "-" + i, 1);
+            }
+            pause(60);
+            shot("uso-" + piece + "-fim");
+        }
     }
 
     /** Tells the game the pointer is at (x, y) of the open menu, without moving the computer's own. */
@@ -1203,6 +1467,21 @@ public final class VisualReview {
         });
         view("contorno", x - .6, Y + 1.8, -1.2, x + .5, Y + .5, .4);
         view("caixa-fov", x + .9, Y + 1.63, 2.6, x + .5, Y + .5, 1);
+        // The angle: standing on the floor and hung from the ceiling, turned forward, and on a wall, turned up.
+        server(p -> {
+            String[] mounts = {"facing=up,heading=north", "facing=up,heading=north", "facing=up,heading=north",
+                    "facing=down,heading=north", "facing=north", "facing=north"};
+            int[] angles = {0, 45, 90, 90, 45, -90};
+            for (int i = 0; i < mounts.length; i++) {
+                put(p.serverLevel(), 2 * i - 2, -4, state(camera, mounts[i].split(",")));
+                ((FpvCameraBlockEntity) p.serverLevel().getBlockEntity(new BlockPos(2 * i - 2, Y, -4))).setAngle(angles[i]);
+            }
+        });
+        view("angulos", 3.5, Y + 2.6, -9.5, 3.5, Y + .4, -3.5);
+        view("angulos-costas", 3.5, Y + 2.6, 1.6, 3.5, Y + .4, -3.5);
+        view("caixa-angulo", 3.7, Y + .9, -3.2, 2.5, Y + .5, -3.5);
+        view("caixa-angulo-parede", 8.1, Y + .9, -3.4, 6.9, Y + .5, -3.5);
+        view("caixa-fov-inclinada", 2.5, Y + 1.5, -5.5, 2.5, Y + .6, -3.7);
         // The box on each other face, on cameras standing alone.
         server(p -> {
             for (int i = 0; i < 3; i++) {
@@ -1286,7 +1565,7 @@ public final class VisualReview {
     private static void tooltips() {
         List<String> ids = List.of("remote_control_unit", "fpv_camera", "fpv_goggles", "basic_controller",
                 "intermediate_controller", "advanced_controller", "copper_antenna", "brass_antenna", "dish_antenna",
-                "ender_antenna", "gps_module");
+                "ender_antenna", "gps_module", "label_gun");
         pause(20);
         for (String language : List.of("en_us", "pt_br")) {
             prepare(language, new int[]{1440, 810});
@@ -1593,6 +1872,14 @@ public final class VisualReview {
         mc.createWorldOpenFlows().createFreshLevel("review", settings, new WorldOptions(1L, false, false),
                 r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
                         .createWorldDimensions(), mc.screen);
+    }
+
+    /** Punchy! Moves opens its guide on the first look in third person, which pauses the game and covers the shots. */
+    @SubscribeEvent
+    static void noGuides(net.neoforged.neoforge.client.event.ScreenEvent.Opening event) {
+        if (event.getNewScreen() != null && event.getNewScreen().getClass().getName().startsWith("punchy")) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

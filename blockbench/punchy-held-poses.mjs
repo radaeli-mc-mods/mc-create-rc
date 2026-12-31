@@ -11,7 +11,7 @@
 //
 // The items are drawn with their firstperson display (assets/create_rc/punchy_rules/held.json asks for it). Keep the
 // transmitter's pose in step with TransmitterRig.viewInPunchyHand, where the equip animation starts;
-// PunchyHeldPosesTest checks it.
+// PunchyHeldPosesTest checks it, and the goggles' with GogglesHold.viewInPunchyHand.
 // node blockbench/punchy-held-poses.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -79,6 +79,22 @@ function transmitterView({grip, pitch, yaw}) {
     return mul(T(...HAND.map((v, i) => v - held[i])), turned, S(16));
 }
 
+/* The goggles: GogglesHold.viewInPunchyHand, turned as in vanilla's hand, the frame in the palm. */
+const GOGGLES = {grip: [13.5, 8, 2.5], lift: 0.2, shown: readDisplay('item/fpv_goggles_worn_full.json')};
+function gogglesView({grip, shown}) {
+    const turned = mul(Rx(shown.rotation[0]), Ry(shown.rotation[1]), Rz(shown.rotation[2]), S(shown.scale[0]));
+    const held = at(turned, grip.map(v => v / 16));
+    return mul(T(...HAND.map((v, i) => v + (i === 1 ? GOGGLES.lift : 0) - held[i])), turned);
+}
+
+/* The Label Gun: turned as in vanilla's hand, its grip in the palm. */
+const GUN = {grip: [8, 4, 11], shown: readDisplay('item/label_gun_held.json')};
+function gunView({grip, shown}) {
+    const turned = mul(Rx(shown.rotation[0]), Ry(shown.rotation[1]), Rz(shown.rotation[2]), S(shown.scale[0]));
+    const held = at(turned, grip.map(v => v / 16));
+    return mul(T(...HAND.map((v, i) => v - held[i])), turned);
+}
+
 /* The blocks: upright on the hand, turned a little towards the middle of the screen. */
 const BLOCK_DISPLAY = {rotation: [0, 45, 0], translation: [0, 0, 0], scale: [0.4]};   // minecraft:block/block
 const blockView = (centre, yaw) => mul(T(...centre), Rx(8), Ry(yaw), S(0.4), T(-0.5, -0.5, -0.5));
@@ -93,6 +109,10 @@ for (const [tier, held] of Object.entries(HELD)) {
     items[`create_rc:${tier}_controller`] = {kind: 'INGREDIENT', transforms: pose,
         ...(held.lift ? {armKind: 'INGREDIENT', armTransforms: raised(held.lift)} : {})};
 }
+// The arm is raised with them, so the pose is solved as if neither was.
+items['create_rc:fpv_goggles'] = {kind: 'INGREDIENT', transforms: solve(display(GOGGLES.shown), mul(T(0, -GOGGLES.lift, 0), gogglesView(GOGGLES))),
+    armKind: 'INGREDIENT', armTransforms: raised(GOGGLES.lift)};
+items['create_rc:label_gun'] = {kind: 'INGREDIENT', transforms: solve(display(GUN.shown), gunView(GUN))};
 for (const block of ['remote_control_unit', 'fpv_camera']) {
     items[`create_rc:${block}`] = {kind: 'BLOCK', transforms: solve(display(BLOCK_DISPLAY), blockView([0.55, -0.4, -1.04], 28))};
 }

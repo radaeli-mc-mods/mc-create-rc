@@ -90,6 +90,73 @@
         }
       }
     },
+    "create_rc:fpv_goggles": {
+      "kind": "INGREDIENT",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": -0.234,
+          "offY": -0.216,
+          "offZ": 0.333,
+          "rotX": -9.481,
+          "rotY": -6.378,
+          "rotZ": 8.628
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0.234,
+          "offY": -0.216,
+          "offZ": 0.333,
+          "rotX": -9.481,
+          "rotY": 6.378,
+          "rotZ": -8.628
+        }
+      },
+      "armKind": "INGREDIENT",
+      "armTransforms": {
+        "right": {
+          "scale": 1,
+          "offX": 0,
+          "offY": -0.2,
+          "offZ": 0,
+          "rotX": 0,
+          "rotY": 0,
+          "rotZ": 0
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0,
+          "offY": -0.2,
+          "offZ": 0,
+          "rotX": 0,
+          "rotY": 0,
+          "rotZ": 0
+        }
+      }
+    },
+    "create_rc:label_gun": {
+      "kind": "INGREDIENT",
+      "transforms": {
+        "right": {
+          "scale": 1,
+          "offX": -0.087,
+          "offY": -0.098,
+          "offZ": 0.073,
+          "rotX": -9.481,
+          "rotY": -6.378,
+          "rotZ": 8.628
+        },
+        "left": {
+          "scale": 1,
+          "offX": 0.087,
+          "offY": -0.098,
+          "offZ": 0.073,
+          "rotX": -9.481,
+          "rotY": 6.378,
+          "rotZ": -8.628
+        }
+      }
+    },
     "create_rc:remote_control_unit": {
       "kind": "BLOCK",
       "transforms": {

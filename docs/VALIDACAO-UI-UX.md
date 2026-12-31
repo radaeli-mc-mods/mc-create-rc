@@ -33,7 +33,7 @@
 - Arrastar pela alça, pelo nome ou pelo par leva a frequência inteira. Soltar num comando ocupado troca os dois; parar sobre uma aba durante o arraste abre a aba.
 - "Buscar links" marca com "novo" o que acabou de entrar.
 - Sensibilidade, zona morta e espera são sliders, com um teste ao vivo do analógico no centro.
-- "Limpar sinal" e "Tirar tecla" são ações separadas. Uma tecla que sai de outro comando avisa de qual.
+- "Tirar sinal" e "Tirar tecla" são ações separadas. Uma tecla que sai de outro comando avisa de qual.
 - "Copiar de…" lista os controles que você carrega e mostra o que ficou de fora.
 
 **Textos.** Os dois idiomas foram reescritos juntos. O id do RCU só aparece na tooltip com F3+H.

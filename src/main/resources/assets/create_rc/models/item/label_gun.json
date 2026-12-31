@@ -1,0 +1,12 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "create_rc:item/label_gun_held"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "create_rc:item/label_gun_icon"
+    }
+  }
+}

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.Window;
 import com.radaeli.create_rc.fpv.StreamCoverage;
 import com.radaeli.create_rc.fpv.FailureBudget;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
+import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
 import com.radaeli.create_rc.fpv.net.FpvPayloads;
 import com.radaeli.create_rc.fpv.stream.RemoteGear;
@@ -37,7 +38,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.Packet;
@@ -882,10 +882,8 @@ public final class RemoteView {
     @Nullable
     private static Pose pose(Active current, float partialTick) {
         FpvPayloads.CameraView camera = current.camera;
-        Direction facing = camera.facing();
-        Vector3d lens = CameraPose.lensPosition(camera.pos().getX(), camera.pos().getY(), camera.pos().getZ(),
-                facing.getStepX(), facing.getStepY(), facing.getStepZ());
-        Quaterniond local = CameraPose.localRotation(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        Quaterniond local = CameraPose.viewRotation(FpvCameraBlock.mount(camera.facing(), camera.heading()), camera.pitch());
+        Vector3d lens = CameraPose.lensPosition(camera.pos().getX(), camera.pos().getY(), camera.pos().getZ(), local);
         Vector3d world;
         Quaternionf rotation;
         if (camera.sublevel() == null) {

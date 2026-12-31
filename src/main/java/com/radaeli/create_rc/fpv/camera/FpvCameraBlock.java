@@ -25,15 +25,17 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The FPV camera. {@link #FACING} is the direction the lens looks, and the lens is placed where the player
- * looks, so a player facing north gets a camera looking north. The identity, field of view and static link
- * live on {@link FpvCameraBlockEntity}; the server index is {@link CameraRegistry}.
+ * The FPV camera. {@link #FACING} is the direction away from its base, where the lens looks until its head is turned
+ * in the fork. The lens is placed where the player looks, so a player facing north gets a camera looking north, and
+ * sneaking turns it around. The identity, field of view, head angle and static link live on {@link FpvCameraBlockEntity}; the server index is {@link CameraRegistry}.
  *
  * <p>{@link #OBSERVING} lights the front tally LED while at least one active FPV session is viewing this camera.
  */
@@ -42,14 +44,26 @@ public final class FpvCameraBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
     public static final BooleanProperty OBSERVING = BooleanProperty.create("observing");
 
-    private final Map<Direction, VoxelShape> selection;
-    private final Map<Direction, VoxelShape> collision;
+    /**
+     * Where a camera facing up or down looks once its head is turned level. The default is what a camera had before
+     * there was a heading; a horizontal camera always has the default.
+     */
+    public static final DirectionProperty HEADING = DirectionProperty.create("heading", Direction.Plane.HORIZONTAL);
+
+    /** By where the camera is mounted and its head's pitch, made when first asked for. */
+    private record Aim(Direction facing, Direction heading, int pitch) {
+    }
+
+    private final Map<Aim, VoxelShape> selection = new ConcurrentHashMap<>();
+    private final Map<Direction, VoxelShape> collision = new EnumMap<>(Direction.class);
 
     public FpvCameraBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        selection = shapes(CameraOutline.selection());
-        collision = shapes(CameraOutline.collision());
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OBSERVING, false));
+        for (Direction facing : Direction.values()) {
+            collision.put(facing, shape(CameraOutline.collision(mount(facing, Direction.SOUTH))));
+        }
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HEADING, Direction.SOUTH)
+                .setValue(OBSERVING, false));
     }
 
     @Override
@@ -59,12 +73,16 @@ public final class FpvCameraBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, OBSERVING);
+        builder.add(FACING, HEADING, OBSERVING);
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return selection.get(state.getValue(FACING));
+        int pitch = level.getBlockEntity(pos) instanceof FpvCameraBlockEntity camera ? camera.pitch() : 0;
+        return selection.computeIfAbsent(new Aim(state.getValue(FACING), state.getValue(HEADING), pitch), aim -> {
+            Quaterniond mount = mount(aim.facing(), aim.heading());
+            return shape(CameraOutline.selection(mount, CameraPose.viewRotation(mount, aim.pitch()), aim.pitch() % 90 == 0));
+        });
     }
 
     @Override
@@ -72,43 +90,45 @@ public final class FpvCameraBlock extends BaseEntityBlock {
         return collision.get(state.getValue(FACING));
     }
 
-    private static Map<Direction, VoxelShape> shapes(List<int[]> boxes) {
-        Map<Direction, VoxelShape> map = new EnumMap<>(Direction.class);
-        for (Direction dir : Direction.values()) {
-            VoxelShape shape = Shapes.empty();
-            for (int[] box : boxes) {
-                shape = Shapes.or(shape, rotateBox(dir, box[0], box[1], box[2], box[3], box[4], box[5]));
-            }
-            map.put(dir, shape);
+    private static VoxelShape shape(List<double[]> boxes) {
+        VoxelShape shape = Shapes.empty();
+        for (double[] box : boxes) {
+            shape = Shapes.or(shape, Block.box(box[0], box[1], box[2], box[3], box[4], box[5]));
         }
-        return map;
+        return shape;
     }
 
-    private static VoxelShape rotateBox(Direction dir, int x1, int y1, int z1, int x2, int y2, int z2) {
-        return switch (dir) {
-            case NORTH -> Block.box(x1, y1, z1, x2, y2, z2);
-            case EAST -> Block.box(16 - z2, y1, x1, 16 - z1, y2, x2);
-            case SOUTH -> Block.box(16 - x2, y1, 16 - z2, 16 - x1, y2, 16 - z1);
-            case WEST -> Block.box(z1, y1, 16 - x2, z2, y2, 16 - x1);
-            case UP -> Block.box(x1, 16 - z2, y1, x2, 16 - z1, y2);
-            case DOWN -> Block.box(x1, z1, 16 - y2, x2, z2, 16 - y1);
-        };
+    /** How the block state turns a camera that looks north. */
+    public static Quaterniond mount(Direction facing, Direction heading) {
+        return CameraPose.mount(facing.getStepX(), facing.getStepY(), facing.getStepZ(), heading.getStepX(), heading.getStepZ());
     }
 
+    static Quaterniond mount(BlockState state) {
+        return mount(state.getValue(FACING), state.getValue(HEADING));
+    }
+
+    /** The lens looks where the player does, or, sneaking, back at them: the base goes on the block clicked. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getNearestLookingDirection());
+        Direction look = context.getNearestLookingDirection();
+        Direction facing = context.isSecondaryUseActive() ? look.getOpposite() : look;
+        BlockState state = defaultBlockState().setValue(FACING, facing);
+        return facing.getAxis().isVertical() ? state.setValue(HEADING, context.getHorizontalDirection()) : state;
     }
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        BlockState turned = state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        return state.getValue(FACING).getAxis().isVertical()
+                ? turned.setValue(HEADING, rotation.rotate(state.getValue(HEADING))) : turned;
     }
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        return state.getValue(FACING).getAxis().isVertical()
+                ? state.setValue(HEADING, mirror.mirror(state.getValue(HEADING)))
+                : state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override

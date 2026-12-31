@@ -1,5 +1,6 @@
 package com.radaeli.create_rc.client.transmitter;
 
+import com.radaeli.create_rc.client.ui.PairView;
 import com.radaeli.create_rc.client.ui.RcTheme;
 import com.radaeli.create_rc.client.ui.TitlePlate;
 import com.radaeli.create_rc.transmitter.TransmitterSchematic;
@@ -11,12 +12,10 @@ import com.radaeli.create_rc.transmitter.control.ControlLayout;
 import com.radaeli.create_rc.transmitter.control.KeyLabels;
 import com.radaeli.create_rc.transmitter.control.KeyRef;
 import com.radaeli.create_rc.transmitter.net.ConfigPayloads;
-import com.radaeli.ruilib.compat.create.RedstoneLinkFrequencySlots;
 import com.radaeli.ruilib.ui.Alignment;
 import com.radaeli.ruilib.ui.Bounds;
 import com.radaeli.ruilib.ui.Column;
 import com.radaeli.ruilib.ui.Insets;
-import com.radaeli.ruilib.ui.ItemRenderer;
 import com.radaeli.ruilib.ui.Label;
 import com.radaeli.ruilib.ui.Panel;
 import com.radaeli.ruilib.ui.Row;
@@ -35,7 +34,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -174,50 +172,6 @@ public final class TransmitterLearnScreen extends UiScreen {
             UiPaint.rect(context, b, RcTheme.CARD);
             UiPaint.rect(context, new Bounds(b.x(), b.bottom() - 1, b.width(), 1), RcTheme.EDGE);
             super.render(context);
-        }
-    }
-
-    /** The link's pair, red then blue, like Create's frequency slots. */
-    private static final class PairView extends UiComponent {
-        private static final int SLOT = RedstoneLinkFrequencySlots.DEFAULT_SLOT_SIZE;
-        private final FrequencyPair pair;
-
-        PairView(FrequencyPair pair) {
-            this.pair = pair;
-        }
-
-        @Override
-        protected UiSize measureIntrinsic(Font font, UiTheme theme, int maxWidth, int maxHeight) {
-            return new UiSize(SLOT * 2 + 2, SLOT).constrain(maxWidth, maxHeight);
-        }
-
-        @Override
-        public void render(UiContext context) {
-            for (int part = 0; part < 2; part++) {
-                Bounds slot = slot(part);
-                UiPaint.rect(context, slot, RcTheme.WELL);
-                UiPaint.rect(context, new Bounds(slot.x() + 1, slot.y() + 1, slot.width() - 2, slot.height() - 2),
-                        (part == 0 ? RedstoneLinkFrequencySlots.DEFAULT_FIRST_COLOR
-                                : RedstoneLinkFrequencySlots.DEFAULT_SECOND_COLOR).argb());
-                ItemStack stack = pair.part(part);
-                if (!stack.isEmpty()) {
-                    ItemRenderer.render(context, stack, slot.centerX() - 8, slot.centerY() - 8);
-                }
-            }
-        }
-
-        private Bounds slot(int part) {
-            return new Bounds(bounds().x() + part * (SLOT + 2), bounds().y(), SLOT, SLOT);
-        }
-
-        @Override
-        public ItemStack itemTooltipAt(double mouseX, double mouseY) {
-            for (int part = 0; part < 2; part++) {
-                if (slot(part).contains(mouseX, mouseY)) {
-                    return pair.part(part);
-                }
-            }
-            return ItemStack.EMPTY;
         }
     }
 

@@ -42,11 +42,13 @@ final class StickTab extends ConfigTab {
     private static final int ROW = 14;
     private static final int SLIDER_X = 68;
     private static final int LINE = 9;
+    private static final int BUTTONS_Y = 85;
 
     private final AxisGroup group;
     private final AbsoluteLayout board = new AbsoluteLayout();
     private final AbsoluteLayout side = new AbsoluteLayout();
     private final List<DirectionCell> cells = new ArrayList<>();
+    private final Button pickSignal;
     private final Button clearSignal;
     private final Button clearKey;
     /** The settings as the side shows them, ahead of the server while an answer is on its way. */
@@ -65,6 +67,11 @@ final class StickTab extends ConfigTab {
         } else {
             triggers();
         }
+        pickSignal = new Button(Component.translatable("gui.create_rc.transmitter.pick"), () -> {
+            if (selectedCell() != null) {
+                editor.pickSignal(selectedCell().slot);
+            }
+        });
         clearSignal = new Button(Component.translatable("gui.create_rc.transmitter.clear_signal"), () -> {
             if (selectedCell() != null) {
                 editor.clearSignal(selectedCell().slot);
@@ -75,8 +82,6 @@ final class StickTab extends ConfigTab {
                 editor.setKey(selectedCell().slot, KeyRef.NONE);
             }
         });
-        board.addAt(clearSignal, new Bounds(0, 85, 72, ROW));
-        board.addAt(clearKey, new Bounds(74, 85, 72, ROW));
         add(board);
         add(side);
         buildSide();
@@ -136,6 +141,7 @@ final class StickTab extends ConfigTab {
     void refresh() {
         cells.forEach(SignalCell::refresh);
         SignalCell cell = selectedCell();
+        pickSignal.setEnabled(cell != null && editor.swapping() == null);
         clearSignal.setEnabled(cell != null && !editor.pair(cell.slot).isEmpty());
         clearKey.setEnabled(cell != null && !editor.key(cell.slot).isNone());
         boolean differs = false;
@@ -303,8 +309,27 @@ final class StickTab extends ConfigTab {
         return Component.translatable("gui.create_rc.transmitter." + key);
     }
 
+    /**
+     * What can be done to the picked direction, under the cross. A window too low for two rows has no button to clear the
+     * key, which its box does with Delete.
+     */
+    private void placeButtons(Font font, int height) {
+        boolean two = height >= BUTTONS_Y + 2 * ROW + 2;
+        // Side by side, each language gives the longer of the two texts its room.
+        int clear = font.width(text("clear_signal")) + 4;
+        for (Button button : List.of(pickSignal, clearSignal, clearKey)) {
+            board.remove(button);
+        }
+        board.addAt(pickSignal, new Bounds(0, BUTTONS_Y, two ? 146 : 144 - clear, ROW));
+        board.addAt(clearSignal, two ? new Bounds(0, BUTTONS_Y + ROW + 2, 72, ROW) : new Bounds(146 - clear, BUTTONS_Y, clear, ROW));
+        if (two) {
+            board.addAt(clearKey, new Bounds(74, BUTTONS_Y + ROW + 2, 72, ROW));
+        }
+    }
+
     @Override
     protected void layoutChildren(Font font, UiTheme theme) {
+        placeButtons(font, left().height());
         board.layout(font, theme, left());
         side.layout(font, theme, side());
     }

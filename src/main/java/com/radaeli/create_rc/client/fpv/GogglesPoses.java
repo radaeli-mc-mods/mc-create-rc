@@ -184,6 +184,14 @@ public final class GogglesPoses {
         return false;
     }
 
+    /**
+     * The local player put the goggles on from the hand. They are on the head at once on this client, so the motion
+     * starts with them; waiting for the server would show them at rest on the head first.
+     */
+    public static void puttingOn(UUID player, boolean rightHand) {
+        apply(player, rightHand ? GogglesMotion.PUT_ON_RIGHT : GogglesMotion.PUT_ON_LEFT);
+    }
+
     /* From the server. */
 
     public static void apply(UUID id, GogglesMotion motion) {
@@ -224,6 +232,9 @@ public final class GogglesPoses {
                 }
             }
             case PUT_ON_RIGHT, PUT_ON_LEFT -> {
+                if (entry != null && entry == own() && entry.motion == motion && entry.moving(now)) {
+                    return; // the echo of what was started here
+                }
                 // The goggles may still be on their way here: the equipment is told at the end of the tick.
                 if (player != null && (entry == null || !entry.motion.endsDown())) {
                     ENTRIES.put(id, new Entry(motion, now));
@@ -309,6 +320,7 @@ public final class GogglesPoses {
 
     static void clear() {
         ENTRIES.clear();
+        GogglesArms.clear();
         engageWhenDown = false;
     }
 

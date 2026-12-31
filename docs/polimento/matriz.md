@@ -15,6 +15,7 @@ Diagnóstico de 23/12/2026, no commit `ed1622d`. Todas as peças foram promovida
 | FPV Goggles e slot | [Relatório](fpv_goggles.md) | Remodelagem | Lê como orelhas, 87% neutro | 3 | Opção C, promovida |
 | RC Transmitter T2 | [Relatório](intermediate_controller.md) | Retextura | Latão sem brilho | 4 | Promovido, com os ajustes pedidos |
 | RC Transmitter T3 | [Relatório](advanced_controller.md) | Remodelagem parcial | Teclado fechado vira dentes, 53 cubos | 4 | Maleta, opção B da segunda rodada |
+| Label Gun | [Relatório](label_gun.md) | Peça nova, de 30/12/2026 | — | — | Opção A do [estúdio](../studio/label-gun.html), no jogo |
 | Ícones | [Relatório](icones.md) | Refazer, menos o do GPS | 64% a 73% de pixels escuros nos controles | 5 | Promovidos |
 
 ## Como o diagnóstico foi feito

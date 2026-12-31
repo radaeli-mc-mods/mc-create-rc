@@ -288,6 +288,11 @@ public final class TransmitterPoses {
         return true;
     }
 
+    /** The local player put a transmitter on from the hand; the server's echo is not replayed. */
+    public static void puttingOn(UUID player, boolean rightHand) {
+        apply(player, TransmitterMotion.EQUIP, rightHand);
+    }
+
     /* From the server. */
 
     static void apply(UUID id, TransmitterMotion motion, boolean rightHand) {
@@ -341,7 +346,8 @@ public final class TransmitterPoses {
             Entry entry = next.getValue();
             Player player = level == null ? null : level.getPlayerByUUID(next.getKey());
             TransmitterTier worn = player == null ? null : Transmitters.wornTier(player);
-            if (worn != null && entry.soundsPlayed == 0 && entry.ticks(now) < 1F) {
+            if (worn != null && entry.soundsPlayed == 0
+                    && entry.ticks(now) < (entry.motion == TransmitterMotion.EQUIP ? 5F : 1F)) {
                 entry.tier = worn;
             }
             TransmitterMotion.Cue[] cues = entry.motion.cues(entry.tier);

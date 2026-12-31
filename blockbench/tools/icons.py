@@ -6,7 +6,7 @@
 Each icon shows the same parts as its model, in the same places, from the front (controllers, from above; the T3 closed,
 as it is carried). Being bound
 raises the antennas of a controller, so the state reads in the silhouette and not only in the two texels of light.
-A controller is a sprite in the GUI and its full model everywhere else (neoforge:separate_transforms).
+A controller, or the goggles, is a sprite in the GUI and its full model everywhere else (neoforge:separate_transforms).
 """
 import json, sys
 from pathlib import Path
@@ -69,9 +69,12 @@ ENDER = ['....MMMMMMMM....', '...MuuuuuttsM...', *['..Mu' + f + 'sM..' for f in 
 GPS_COLOURS = {'0': '#2B2B2B', '1': '#F7CB6C', '2': '#BF8E55', '3': '#9E6947', '4': '#724731', '5': '#D4C2A4', '6': '#F9F2DE', '7': '#9A5038', '8': '#FD0000', '9': '#686C68'}
 GPS = ['......0000......', '.....012230.....', '.....004400.....', '....00111100....', '...0111111120...', '..011567766620..', '..015666668630..', '.01166666866330.', '.01666644666530.', '.01666544665630.', '.01166966656330.', '..015966656630..', '..026666566330..', '...0233333330...', '....00333300....', '......0000......']
 C.update(GPS_COLOURS)
+GUN = [E0, '.....OOOOOO.....', '....OHHHHHBO....', '....HHuuusBB....', '....HBupnsHB....', '....HBussnHB....', '....OBBBBBBO....', '....OOOOOOOO....', '....OeeeeeeeeO..', '.OOOOeddddddcO..', 'HHHMpcccccccbO..',
+       'BBBMoOOuOOiiiD..', '...MMM.tMDhkjD..', '.......tM.DkijD.', '.......sM.DhkjD.', '........M.DDDDD.']
 ICONS = {'basic_controller_icon': t1(0), 'basic_controller_icon_bound': t1(1), 'intermediate_controller_icon': t2(0), 'intermediate_controller_icon_bound': t2(1),
-         'advanced_controller_icon': t3(0), 'advanced_controller_icon_bound': t3(1), 'fpv_goggles': goggles(0), 'fpv_goggles_bound': goggles(1),
-         'copper_antenna': COPPER, 'incomplete_brass_antenna': INCOMPLETE, 'brass_antenna': BRASS, 'dish_antenna': DISH, 'ender_antenna': ENDER, 'gps_module': GPS}
+         'advanced_controller_icon': t3(0), 'advanced_controller_icon_bound': t3(1), 'fpv_goggles_icon': goggles(0), 'fpv_goggles_icon_bound': goggles(1),
+         'copper_antenna': COPPER, 'incomplete_brass_antenna': INCOMPLETE, 'brass_antenna': BRASS, 'dish_antenna': DISH, 'ender_antenna': ENDER, 'gps_module': GPS,
+         'label_gun_icon': GUN}
 
 
 def sprite(rows):
@@ -110,13 +113,16 @@ if __name__ == '__main__':
     if '--export' in sys.argv:
         for n, im in ims.items():
             flat = dict(parent='minecraft:item/generated', textures=dict(layer0=f'create_rc:item/{n}'))
-            if n == 'fpv_goggles': flat['overrides'] = [dict(predicate={'create_rc:bound': 1}, model='create_rc:item/fpv_goggles_bound')]
             write(f'textures/item/{n}.png', im); write(f'models/item/{n}.json', flat)
-        for t in ('basic', 'intermediate', 'advanced'):
+        held = {f'{t}_controller': dict.fromkeys(('', '_bound'), f'{t}_controller/full') for t in ('basic', 'intermediate', 'advanced')}
+        held['fpv_goggles'] = {s: 'fpv_goggles_worn_full' + s for s in ('', '_bound')}
+        for t, full in held.items():
             for s in ('', '_bound'):
                 # gui_light is the root model's: without it the flat sprite is lit from the side, and comes out dark.
-                look = dict(loader='neoforge:separate_transforms', gui_light='front', base=dict(parent=f'create_rc:item/{t}_controller/full'),
-                            perspectives=dict(gui=dict(parent=f'create_rc:item/{t}_controller_icon{s}')))
-                if not s: look['overrides'] = [dict(predicate={'create_rc:bound': 1}, model=f'create_rc:item/{t}_controller_bound')]
-                write(f'models/item/{t}_controller{s}.json', look)
+                look = dict(loader='neoforge:separate_transforms', gui_light='front', base=dict(parent=f'create_rc:item/{full[s]}'),
+                            perspectives=dict(gui=dict(parent=f'create_rc:item/{t}_icon{s}')))
+                if not s: look['overrides'] = [dict(predicate={'create_rc:bound': 1}, model=f'create_rc:item/{t}_bound')]
+                write(f'models/item/{t}{s}.json', look)
+        write('models/item/label_gun.json', dict(loader='neoforge:separate_transforms', gui_light='front', base=dict(parent='create_rc:item/label_gun_held'),
+                                                 perspectives=dict(gui=dict(parent='create_rc:item/label_gun_icon'))))
         write('textures/slot/fpv_goggles.png', sprite(SLOT))

@@ -38,7 +38,8 @@ public final class FirstPersonArms {
         /** Whether it draws the player's {@code right} or left arm at our pose in the current frame. */
         boolean draws(boolean right);
 
-        /** Whether it shows the hands' items in its own hands, placed as {@code TransmitterRig.viewInPunchyHand} says. */
+        /** Whether it shows the hands' items in its own hands, placed as {@code TransmitterRig.viewInPunchyHand} and
+         * {@code GogglesHold.viewInPunchyHand} say. */
         boolean holdsItems();
     }
 

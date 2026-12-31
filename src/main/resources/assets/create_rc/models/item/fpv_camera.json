@@ -1,5 +1,5 @@
 {
-  "parent": "create_rc:block/fpv_camera",
+  "parent": "create_rc:block/fpv_camera_full",
   "display": {
     "gui": {
       "rotation": [

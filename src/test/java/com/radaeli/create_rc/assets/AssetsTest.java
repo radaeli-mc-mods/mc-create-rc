@@ -37,8 +37,10 @@ final class AssetsTest {
     void blockAndWornModelsHaveStrictOneToOneTexelDensity() throws IOException {
         assertModel1to1("models/block/remote_control_unit.json", 64);
         assertModel1to1("models/block/remote_control_unit_powered.json", 64);
-        assertModel1to1("models/block/fpv_camera.json", 64);
-        assertModel1to1("models/block/fpv_camera_observing.json", 64);
+        for (String part : List.of("fpv_camera", "fpv_camera_head")) {
+            assertModel1to1("models/block/" + part + ".json", 64);
+            assertModel1to1("models/block/" + part + "_observing.json", 64);
+        }
         for (String part : List.of("strap", "optic")) {
             assertModel1to1("models/item/fpv_goggles_worn_" + part + ".json", 64);
             assertModel1to1("models/item/fpv_goggles_worn_" + part + "_bound.json", 64);
@@ -46,9 +48,19 @@ final class AssetsTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void theLabelGunKeepsTheGuidesRules() throws IOException {
+        assertModel1to1("models/item/label_gun_held.json", 64);
+        List<Object> cubes = (List<Object>) asObject(readJson(ASSETS.resolve("models/item/label_gun_held.json"))).get("elements");
+        assertTrue(cubes.size() <= 15, "cube budget (GUIA-VISUAL)");
+        assertNoSharedPlanes(cubes);
+    }
+
+    @Test
     void poweredAndObservingVariantsOnlySwapTextures() throws IOException {
         assertOnlySwapsTexture("models/block/remote_control_unit.json", "models/block/remote_control_unit_powered.json");
         assertOnlySwapsTexture("models/block/fpv_camera.json", "models/block/fpv_camera_observing.json");
+        assertOnlySwapsTexture("models/block/fpv_camera_head.json", "models/block/fpv_camera_head_observing.json");
         for (String part : List.of("strap", "optic")) {
             assertOnlySwapsTexture("models/item/fpv_goggles_worn_" + part + ".json",
                     "models/item/fpv_goggles_worn_" + part + "_bound.json");
@@ -81,8 +93,8 @@ final class AssetsTest {
 
     @Test
     void itemGogglesGuiIconsAndModIconHaveExpectedDimensions() throws IOException {
-        assertPngSize("textures/item/fpv_goggles.png", 16, 16);
-        assertPngSize("textures/item/fpv_goggles_bound.png", 16, 16);
+        assertPngSize("textures/item/fpv_goggles_icon.png", 16, 16);
+        assertPngSize("textures/item/fpv_goggles_icon_bound.png", 16, 16);
         assertPngSize("textures/gui/rc_icons.png", 64, 16);
         assertPngSize("icon.png", 512, 512);
     }
@@ -331,44 +343,67 @@ final class AssetsTest {
         return elements.stream().map(e -> bounds(List.of(e), (String) asObject(e).get("name"))).collect(java.util.stream.Collectors.toSet());
     }
 
-    /** The camera keeps the lens clear, the FOV box's plate flat and the outline on the mesh. */
+    /** The camera keeps the lens clear, the FOV box's plate flat and the outline on the mesh, base and head. */
     @Test
     @SuppressWarnings("unchecked")
     void cameraKeepsTheContracts() throws IOException {
-        String id = "models/block/fpv_camera";
-        assertModel1to1(id + ".json", 64);
-        assertOnlySwapsTexture(id + ".json", id + "_observing.json");
-        List<Object> all = (List<Object>) asObject(readJson(ASSETS.resolve(id + ".json"))).get("elements");
+        List<Object> all = new java.util.ArrayList<>();
+        for (String part : List.of("fpv_camera", "fpv_camera_head")) {
+            all.addAll((List<Object>) asObject(readJson(ASSETS.resolve("models/block/" + part + ".json"))).get("elements"));
+        }
         assertTrue(all.size() <= 15, "cube budget (GUIA-VISUAL)");
         assertNoSharedPlanes(all);
         assertEquals(List.of(0.0, 0.0, 14.0, 16.0, 16.0, 16.0), bounds(all, "bulkhead"));
         for (Object cube : all) {
             assertTrue(at(asObject(cube), "from", 2) >= 0, "nothing in front of the view");
         }
-        assertEquals(boxes("fpv_camera"), cameraBoxes(CameraOutline.selection()));
+        assertEquals(boxes("fpv_camera"), cameraBoxes(CameraOutline.base()));
+        assertEquals(boxes("fpv_camera_head"), cameraBoxes(CameraOutline.head()));
+        List<Object> item = (List<Object>) asObject(readJson(ASSETS.resolve("models/block/fpv_camera_full.json"))).get("elements");
+        assertEquals(all.size(), item.size(), "the item is the base and the head");
     }
 
-    /** The field of view's box lies on a part of the camera on every face, instead of floating in front of it. */
+    /** The head, which turns about the block's centre, never meets the base it is mounted on. */
     @Test
-    void theCamerasFieldOfViewBoxTouchesTheModelOnEveryFace() {
-        assertEquals(6, CameraOutline.fovSpots().size());
-        for (CameraOutline.FovSpot spot : CameraOutline.fovSpots()) {
-            double[] at = {spot.x(), spot.y(), spot.z()};
-            int axis = switch (spot.side()) {
-                case "WEST", "EAST" -> 0;
-                case "DOWN", "UP" -> 1;
-                default -> 2;
-            };
-            boolean positive = List.of("EAST", "UP", "SOUTH").contains(spot.side());
-            assertTrue(CameraOutline.selection().stream().anyMatch(box -> {
-                boolean on = box[axis + (positive ? 3 : 0)] == at[axis];
-                for (int other = 0; other < 3; other++) {
-                    // The number's plate is about four pixels wide.
-                    on &= other == axis || box[other] <= at[other] - 2 && box[other + 3] >= at[other] + 2;
+    void theCamerasHeadTurnsClearOfItsBase() {
+        for (int angle = -90; angle <= 90; angle += 5) {
+            double cos = Math.cos(Math.toRadians(angle));
+            double sin = Math.sin(Math.toRadians(angle));
+            for (int[] box : CameraOutline.head()) {
+                for (int corner = 0; corner < 4; corner++) {
+                    double y = box[1 + (corner & 1) * 3] - 8;
+                    double z = box[2 + (corner >> 1) * 3] - 8;
+                    assertTrue(y * sin + z * cos + 8 <= 14 + 1e-9, java.util.Arrays.toString(box) + " at " + angle);
                 }
-                return on;
-            }), spot + " is not on a surface of the camera");
+            }
         }
+    }
+
+    /** The value boxes lie on a part of the camera, instead of floating in front of it. */
+    @Test
+    void theCamerasValueBoxesTouchTheModel() {
+        assertOnSurface(CameraOutline.fovBack(), CameraOutline.base());
+        CameraOutline.fovHead().forEach(spot -> assertOnSurface(spot, CameraOutline.head()));
+        CameraOutline.angleSpots().forEach(spot -> assertOnSurface(spot, CameraOutline.base()));
+        assertEquals(List.of("WEST", "EAST"), CameraOutline.angleSpots().stream().map(CameraOutline.Spot::side).toList());
+    }
+
+    private static void assertOnSurface(CameraOutline.Spot spot, List<int[]> boxes) {
+        double[] at = {spot.x(), spot.y(), spot.z()};
+        int axis = switch (spot.side()) {
+            case "WEST", "EAST" -> 0;
+            case "DOWN", "UP" -> 1;
+            default -> 2;
+        };
+        boolean positive = List.of("EAST", "UP", "SOUTH").contains(spot.side());
+        assertTrue(boxes.stream().anyMatch(box -> {
+            boolean on = box[axis + (positive ? 3 : 0)] == at[axis];
+            for (int other = 0; other < 3; other++) {
+                // The number's plate is about four pixels wide.
+                on &= other == axis || box[other] <= at[other] - 2 && box[other + 3] >= at[other] + 2;
+            }
+            return on;
+        }), spot + " is not on a surface of the camera");
     }
 
     private static java.util.Set<List<Double>> cameraBoxes(List<int[]> boxes) {
@@ -388,6 +423,8 @@ final class AssetsTest {
         }
         assertTrue(all.size() <= 15, "cube budget (GUIA-VISUAL)");
         assertNoSharedPlanes(all);
+        assertEquals(all, asObject(readJson(ASSETS.resolve(id + "full.json"))).get("elements"), "the held model is the worn one");
+        assertOnlySwapsTexture(id + "full.json", id + "full_bound.json");
         assertEquals(List.of(4.0, 7.0, 2.0, 7.0, 9.0, 3.0), bounds(all, "lens_west"));
         assertEquals(List.of(9.0, 7.0, 2.0, 12.0, 9.0, 3.0), bounds(all, "lens_east"));
     }
@@ -439,11 +476,18 @@ final class AssetsTest {
     @Test
     void iconsAreSpritesAndShowTheirState() throws IOException {
         for (String id : List.of("copper_antenna", "incomplete_brass_antenna", "brass_antenna", "dish_antenna", "ender_antenna",
-                "gps_module", "fpv_goggles", "fpv_goggles_bound")) {
+                "gps_module", "fpv_goggles_icon", "fpv_goggles_icon_bound")) {
             assertSprite(id);
         }
         assertEquals(List.of("create_rc:item/fpv_goggles_bound"), overrides("fpv_goggles"));
-        assertStateReads("fpv_goggles");
+        assertStateReads("fpv_goggles_icon");
+        // As the transmitters, a sprite in the inventory and the model in the hand.
+        for (String suffix : List.of("", "_bound")) {
+            Map<String, Object> item = asObject(readJson(ASSETS.resolve("models/item/fpv_goggles" + suffix + ".json")));
+            assertEquals("create_rc:item/fpv_goggles_worn_full" + suffix, asObject(item.get("base")).get("parent"));
+            assertEquals("create_rc:item/fpv_goggles_icon" + suffix,
+                    asObject(asObject(item.get("perspectives")).get("gui")).get("parent"));
+        }
     }
 
     /** Everything a model, a blockstate or an item names is in the mod, and nothing is left of the previews. */
@@ -595,7 +639,7 @@ final class AssetsTest {
         for (String language : List.of("en_us", "pt_br")) {
             var texts = asObject(readJson(ASSETS.resolve("lang/" + language + ".json")));
             var described = texts.keySet().stream().filter(key -> key.endsWith(".tooltip.condition1")).toList();
-            assertEquals(11, described.size());
+            assertEquals(12, described.size());
             for (String key : described) {
                 Object summary = texts.get(key.replace("condition1", "summary"));
                 assertTrue(summary != null, language + " " + key);

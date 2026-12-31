@@ -118,6 +118,10 @@ public final class ModContent {
     public static final DeferredItem<GpsModuleItem> GPS_MODULE =
             ITEMS.register("gps_module", () -> new GpsModuleItem(new Item.Properties().stacksTo(1)));
 
+    /** Names the signal of a Redstone Link. */
+    public static final DeferredItem<Item> LABEL_GUN =
+            ITEMS.registerSimpleItem("label_gun", new Item.Properties().stacksTo(1));
+
     /** The transitional item of the brass antenna's sequenced assembly. Not meant to be obtained. */
     public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_BRASS_ANTENNA = ITEMS.register(
             "incomplete_brass_antenna", () -> new SequencedAssemblyItem(new Item.Properties()));
@@ -159,6 +163,7 @@ public final class ModContent {
                         output.accept(DISH_ANTENNA);
                         output.accept(ENDER_ANTENNA);
                         output.accept(GPS_MODULE);
+                        output.accept(LABEL_GUN);
                     })
                     .build());
 
