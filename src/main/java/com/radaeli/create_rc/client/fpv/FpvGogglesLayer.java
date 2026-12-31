@@ -43,7 +43,6 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
     private static final ModelResourceLocation STRAP = model("fpv_goggles_worn_strap");
     private static final ModelResourceLocation STRAP_BOUND = model("fpv_goggles_worn_strap_bound");
     private static final ModelResourceLocation OPTIC = model("fpv_goggles_worn_optic");
-    private static final ModelResourceLocation OPTIC_BOUND = model("fpv_goggles_worn_optic_bound");
     /** The lenses, a part of their own: lit while over the eyes. */
     private static final ModelResourceLocation LENS = model("fpv_goggles_worn_lens");
     private static final ModelResourceLocation LENS_LIVE = model("fpv_goggles_worn_lens_live");
@@ -62,7 +61,6 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         event.register(STRAP);
         event.register(STRAP_BOUND);
         event.register(OPTIC);
-        event.register(OPTIC_BOUND);
         event.register(LENS);
         event.register(LENS_LIVE);
     }
@@ -132,7 +130,7 @@ public final class FpvGogglesLayer extends RenderLayer<AbstractClientPlayer, Pla
         poseStack.translate(0.0F, (GogglesRig.PIVOT_Y + GogglesRig.lift(hinge)) / 16.0F, (GogglesRig.PIVOT_Z - GogglesRig.forward(hinge)) / 16.0F);
         poseStack.mulPose(Axis.XP.rotationDegrees(GogglesRig.angleDegrees(hinge)));
         poseStack.translate(0.0F, -GogglesRig.PIVOT_Y / 16.0F, -GogglesRig.PIVOT_Z / 16.0F);
-        draw(poseStack, consumer, manager.getModel(bound ? OPTIC_BOUND : OPTIC), packedLight);
+        draw(poseStack, consumer, manager.getModel(OPTIC), packedLight);
         boolean live = putOn == null && hinge >= 1.0F;
         draw(poseStack, consumer, manager.getModel(live ? LENS_LIVE : LENS), live ? LightTexture.FULL_BRIGHT : packedLight);
         poseStack.popPose();

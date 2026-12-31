@@ -11,10 +11,12 @@ import com.radaeli.create_rc.session.UseIntent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 
@@ -87,14 +89,17 @@ public final class PilotRedstoneTests {
                     PilotScene.startPilot(server, first, rig.rcuId());
                     PilotScene.startPilot(server, second, rig.rcuId());
                     expectSignal("two pilots", 15, powerNextTo(level, installed[0], rig));
+                    checkShownPilot(level, installed[0], rig, first);
                 })
                 .thenExecute(() -> {
                     PilotActivity.stop(first);
                     expectSignal("one pilot left", 15, powerNextTo(level, installed[0], rig));
+                    checkShownPilot(level, installed[0], rig, second);
                 })
                 .thenExecute(() -> {
                     PilotActivity.stop(second);
                     expectSignal("no pilot left", 0, powerNextTo(level, installed[0], rig));
+                    checkShownPilot(level, installed[0], rig, null);
                 })
                 .thenExecute(RcuScene::releaseAll)
                 .thenSucceed();
@@ -145,6 +150,13 @@ public final class PilotRedstoneTests {
     /** What a block next to the RCU reads from it, which is what Redstone passes on to its neighbours. */
     private static int powerNextTo(ServerLevel level, RcuScene.Vehicle vehicle, PilotScene.Rig rig) {
         return level.getBestNeighborSignal(vehicle.inPlot(rig.rcuPos()).above());
+    }
+
+    /** Whom clients are told the dish antenna is to follow; and they are told nothing else of what the RCU keeps. */
+    private static void checkShownPilot(ServerLevel level, RcuScene.Vehicle vehicle, PilotScene.Rig rig, @Nullable ServerPlayer pilot) {
+        CompoundTag sent = RcuScene.unit(level, vehicle.inPlot(rig.rcuPos())).getUpdateTag(level.registryAccess());
+        check(sent.getAllKeys().equals(Set.of("Pilot")), "clients are sent " + sent);
+        check(sent.getString("Pilot").equals(pilot == null ? "" : pilot.getUUID().toString()), "the pilot shown is " + sent);
     }
 
     private static boolean isRcuPowered(ServerLevel level, RcuScene.Vehicle vehicle, PilotScene.Rig rig) {

@@ -2,6 +2,7 @@
   "multipart": [
     {
       "when": {
+        "facing": "up",
         "powered": "false"
       },
       "apply": {
@@ -10,6 +11,60 @@
     },
     {
       "when": {
+        "facing": "down",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
         "powered": "true"
       },
       "apply": {
@@ -18,10 +73,117 @@
     },
     {
       "when": {
+        "facing": "down",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit_powered",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit_powered",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit_powered",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit_powered",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/remote_control_unit_powered",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
         "gps": "true"
       },
       "apply": {
         "model": "create_rc:block/rcu_gps"
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "gps": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/rcu_gps",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "gps": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/rcu_gps",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "gps": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/rcu_gps",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "gps": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/rcu_gps",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "gps": "true"
+      },
+      "apply": {
+        "model": "create_rc:block/rcu_gps",
+        "x": 90,
+        "y": 270
       }
     }
   ]

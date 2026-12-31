@@ -2,6 +2,7 @@ package com.radaeli.create_rc.pilot;
 
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
+import com.radaeli.create_rc.session.Session;
 import com.radaeli.create_rc.session.SessionRegistry;
 import com.radaeli.create_rc.session.SessionState;
 import net.minecraft.core.BlockPos;
@@ -11,6 +12,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -46,16 +49,27 @@ public final class PilotOutput {
     }
 
     private static boolean piloted(RemoteControlUnitBlockEntity unit) {
-        UUID rcuId = unit.rcuId();
-        return rcuId != null && SessionRegistry.pilot().anyMatch(
-                session -> session.state() == SessionState.ACTIVE && rcuId.equals(session.intent().rcuId()));
+        return pilotOf(unit) != null;
     }
 
-    /** Whether the block at {@code pos} is an RCU whose powered state no longer matches its pilots. */
+    /** The player piloting through {@code unit}, the first to connect when there are several; null without one. */
+    @Nullable
+    private static UUID pilotOf(RemoteControlUnitBlockEntity unit) {
+        UUID rcuId = unit.rcuId();
+        return rcuId == null ? null : SessionRegistry.pilot().sessions().stream()
+                .filter(session -> session.state() == SessionState.ACTIVE && rcuId.equals(session.intent().rcuId()))
+                .min(Comparator.comparingLong(Session::stateSince))
+                .map(session -> session.intent().playerId()).orElse(null);
+    }
+
+    /** Whether the block at {@code pos} is an RCU that no longer shows who pilots it. */
     public static boolean isStale(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
+        RemoteControlUnitBlockEntity unit = unitAt(level, pos);
+        UUID pilot = unit == null ? null : pilotOf(unit);
         return state.hasProperty(RemoteControlUnitBlock.POWERED)
-                && state.getValue(RemoteControlUnitBlock.POWERED) != piloted(level, pos);
+                && (state.getValue(RemoteControlUnitBlock.POWERED) != (pilot != null)
+                || unit != null && !Objects.equals(unit.pilot(), pilot));
     }
 
     /**
@@ -67,10 +81,20 @@ public final class PilotOutput {
         if (!state.hasProperty(RemoteControlUnitBlock.POWERED)) {
             return;
         }
-        if (isStale(level, pos)) {
-            level.setBlock(pos, state.setValue(RemoteControlUnitBlock.POWERED, piloted(level, pos)), Block.UPDATE_ALL);
-        } else {
-            level.updateNeighborsAt(pos, state.getBlock());
+        RemoteControlUnitBlockEntity unit = unitAt(level, pos);
+        UUID pilot = unit == null ? null : pilotOf(unit);
+        boolean changedHands = unit != null && !Objects.equals(unit.pilot(), pilot);
+        if (changedHands) {
+            unit.setPilot(pilot);
         }
+        if (state.getValue(RemoteControlUnitBlock.POWERED) != (pilot != null)) {
+            // The block's change takes the pilot along to the clients.
+            level.setBlock(pos, state.setValue(RemoteControlUnitBlock.POWERED, pilot != null), Block.UPDATE_ALL);
+            return;
+        }
+        if (changedHands) {
+            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        }
+        level.updateNeighborsAt(pos, state.getBlock());
     }
 }

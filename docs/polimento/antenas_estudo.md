@@ -70,7 +70,7 @@ A T3 passa o orçamento de 12 cubos porque se move em três estágios: base para
 
 Regras em `rcu/AntennaMotion` (puro, com testes); desenho em `RcuAntennaRenderer`.
 
-- **T3, mira.** Aponta para os olhos do jogador mais próximo que não esteja em espectador. Procura a direção uma vez por segundo e só com o prato parado. Cada RCU procura em um tick diferente. Inclina no máximo 8° para cima ou para baixo.
+- **T3, mira.** Aponta para os olhos de quem pilota por aquele RCU; sem piloto, volta ao descanso (desde 31/12/2026; antes seguia o jogador mais próximo). Procura a direção uma vez por segundo e só com o prato parado. Cada RCU procura em um tick diferente. Inclina no máximo 8° para cima ou para baixo.
 - **T3, varredura.** Parte e chega sem tranco, passa até 3° do ponto e assenta. Leva de 10 a 36 ticks conforme o ângulo, então uma volta grande pula uma busca. Correções menores que 1° são ignoradas.
 - **T3 em veículo.** A direção é calculada nos eixos do veículo, com posição e rotação.
 - **T4, aro.** Ganha velocidade ao encaixar, 2° por tick em repouso e 5,5° com piloto, com transição suave.

@@ -42,7 +42,7 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 
 - **What it does:** The heart of the vehicle. Controllers and goggles link to it, and your signals reach every **Redstone Link** receiver on board. Click the title on its screen to give it a name.
 - **Highlights:** Signals also reach parts joined to the vehicle by a **swivel bearing**, **spring**, **rope** or **docking connector**, such as tilting wings · other vehicles nearby do not hear them.
-- **Controls:** **Right-Click** opens its screen, with the antenna and GPS slots, who can connect (**everyone**, **only the owner**, or **a list of players**) and an optional redstone output while someone is piloting.
+- **Controls:** **Right-Click** opens its screen, with the antenna and GPS slots, who can connect (**everyone**, **only the owner**, or **a list of players**) and an optional redstone output while someone is piloting. It goes on floors, walls and ceilings, and **Sneak + Right-Click** with Create's **Wrench** picks it up.
 - **Crafting:** On a **Crafting Table**, with no brass needed.
 
 <p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/in-game/rcu_screen.png" alt="Screen of an RCU named Skyhook with a Brass Antenna and a GPS Module installed" width="440"></p>

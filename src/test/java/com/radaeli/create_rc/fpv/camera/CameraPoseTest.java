@@ -6,6 +6,7 @@ import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CameraPoseTest {
     private static final double EPS = 1e-9;
@@ -64,6 +65,22 @@ class CameraPoseTest {
                         CameraAngle.pitch(facingY, CameraAngle.MAX));
                 assertVec(new Vector3d(h[0], 0, h[1]), view.transform(new Vector3d(0, 0, -1)));
                 assertVec(new Vector3d(0, 1, 0), view.transform(new Vector3d(0, 1, 0)));
+            }
+        }
+    }
+
+    /** At any angle, forward or back, on a floor or a ceiling, the top of the picture is never below its bottom. */
+    @Test
+    void theImageIsNeverUpsideDown() {
+        for (int facingY : new int[]{-1, 0, 1}) {
+            for (int angle = -CameraAngle.MAX; angle <= CameraAngle.MAX; angle += CameraAngle.STEP) {
+                int pitch = CameraAngle.pitch(facingY, angle);
+                Quaterniond view = CameraPose.viewRotation(CameraPose.mount(0, facingY, facingY == 0 ? -1 : 0, 0, 1), pitch);
+                boolean inverted = CameraAngle.invertsImage(facingY, pitch);
+                assertEquals(facingY != 0 && angle < 0, inverted, facingY + " at " + angle);
+                Quaterniond image = CameraPose.imageRotation(view, inverted);
+                assertTrue(image.transform(new Vector3d(0, 1, 0)).y > -EPS, facingY + " at " + angle);
+                assertVec(view.transform(new Vector3d(0, 0, -1)), image.transform(new Vector3d(0, 0, -1)));
             }
         }
     }

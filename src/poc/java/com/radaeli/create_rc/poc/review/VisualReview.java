@@ -183,6 +183,10 @@ public final class VisualReview {
             rcu();
         } else if (PIECE.equals("rcu_antennas")) {
             antennas();
+        } else if (PIECE.equals("rcu_mounts")) {
+            mounts();
+        } else if (PIECE.equals("fpv_angles")) {
+            fpvAngles();
         } else if (PIECE.equals("rcu_selection")) {
             selection();
         } else if (PIECE.equals("fpv_camera")) {
@@ -1324,8 +1328,8 @@ public final class VisualReview {
     }
 
     /**
-     * The four antennas; then the dish following the player, once from a vehicle at an odd angle, and
-     * the ender antenna fitting, at rest and piloted. The player flies in creative: the dish ignores spectators.
+     * The four antennas; then the dish at rest and following the player once they pilot, also from a vehicle at an odd
+     * angle, and the ender antenna fitting, at rest and piloted.
      */
     private static void antennas() {
         client(() -> Minecraft.getInstance().options.hideGui = true);
@@ -1366,8 +1370,13 @@ public final class VisualReview {
         pause(62);
         shot("conjunto");
         view("quatro-blocos", x + 3.5, Y + 1.62, -4.5, x + 3.5, Y + 1.1, .5);
-        // Always from where the player is: a dish that aims shows its face in every one of these.
+        // Nobody pilots yet: the dish keeps to its rest however near the player is.
         server(p -> look(p, dish - 1.6, Y + 1.9, -1.2, dish + .5, Y + 1.6, .5));
+        pause(62);
+        shot("prato-em-repouso");
+        // From here on, always from where the pilot is: a dish that aims shows its face in every one of these.
+        server(p -> RcuRegistry.indexOf(p.server).entries().forEach(entry ->
+                pilot(new BlockPos(entry.location().x(), entry.location().y(), entry.location().z()), true)));
         pause(62);
         shot("mira-noroeste");
         server(p -> look(p, dish + 2.4, Y + 1.9, 2.2, dish + .5, Y + 1.6, .5));
@@ -1406,6 +1415,138 @@ public final class VisualReview {
             shot("menu-" + (unit == dish ? "t3" : "t4"));
             server(ServerPlayer::closeContainer);
             pause(5);
+        }
+    }
+
+    /** Tells this client alone that the player pilots through the RCU at {@code pos}, or that nobody does. */
+    private static void pilot(BlockPos pos, boolean on) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.level.getBlockEntity(pos) instanceof RemoteControlUnitBlockEntity unit) {
+                unit.setPilot(on ? mc.player.getUUID() : null);
+            } else {
+                System.out.println("REVIEW NO RCU " + pos);
+            }
+        });
+    }
+
+    /**
+     * The RCU on the six faces of a block, bare and with each antenna and the GPS; its outline; the dish aiming from
+     * every face; and, on a vehicle, the dish at rest, aiming once a real session of a T1 is open, and back at rest.
+     */
+    private static void mounts() {
+        String[][] fitted = {{}, {"copper_antenna", "gps_module"}, {"brass_antenna"}, {"dish_antenna", "gps_module"}, {"ender_antenna"}};
+        int apart = 5;
+        int high = Y + 4;
+        BlockPos raft = new BlockPos(10, Y + 3, 9);
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        server(p -> {
+            fly(p);
+            look(p, 10, high + 1, -8, 10, high, 0);
+            ServerLevel l = p.serverLevel();
+            for (int i = 0; i < fitted.length; i++) {
+                BlockPos middle = new BlockPos(apart * i, high, 0);
+                l.setBlock(middle, Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                for (Direction face : Direction.values()) {
+                    l.setBlock(middle.relative(face), state(RCU, "facing=" + face.getName()), Block.UPDATE_ALL);
+                }
+            }
+            raft(l, raft, false, RCU, "dish_antenna");
+        });
+        pause(10);
+        server(p -> {
+            for (int i = 0; i < fitted.length; i++) {
+                for (Direction face : Direction.values()) {
+                    for (String upgrade : fitted[i]) {
+                        install(p.serverLevel(), new BlockPos(apart * i, high, 0).relative(face), upgrade);
+                    }
+                }
+            }
+        });
+        pause(60);
+        for (int i = 0; i < fitted.length; i++) {
+            double x = apart * i + .5;
+            view("faces-" + i + "-de-cima", x - 2.0, high + 2.8, -2.6, x, high + .5, .5);
+            view("faces-" + i + "-de-baixo", x + 2.0, high - 1.6, 3.4, x, high + .5, .5);
+        }
+        double dish = apart * 3 + .5;
+        server(p -> {
+            for (Direction face : Direction.values()) {
+                pilot(new BlockPos(apart * 3, high, 0).relative(face), true);
+            }
+        });
+        view("mira-de-cima", dish - 2.0, high + 2.8, -2.6, dish, high + .5, .5);
+        pause(60);
+        shot("mira-de-cima-virada");
+        view("mira-de-baixo", dish + 2.0, high - 1.6, 3.4, dish, high + .5, .5);
+        pause(60);
+        shot("mira-de-baixo-virada");
+        server(p -> {
+            RcuEntry entry = RcuRegistry.indexOf(p.server).entries().stream().filter(each -> each.sublevelId() != null).findFirst().orElseThrow();
+            ItemStack transmitter = item("create_rc:basic_controller");
+            transmitter.set(ModContent.RCU_BINDING.get(), new RcuBinding(entry.id()));
+            p.setItemSlot(EquipmentSlot.CHEST, transmitter);
+        });
+        view("veiculo-1-em-repouso", 12.6, Y + 4.0, 7.0, 10.5, Y + 2.6, 9.5);
+        press(InputConstants.KEY_U);
+        pause(90);
+        shot("veiculo-2-pilotando");
+        view("veiculo-3-pilotando-do-outro-lado", 8.2, Y + 4.0, 11.8, 10.5, Y + 2.6, 9.5);
+        pause(60);
+        shot("veiculo-4-ja-virado");
+        press(InputConstants.KEY_U);
+        pause(90);
+        shot("veiculo-5-desligado");
+        client(() -> Minecraft.getInstance().options.hideGui = false);
+        server(p -> p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY));
+        view("contorno-na-parede", dish + 1.8, high + 1.6, -3.0, dish, high + .5, -1.0);
+        view("contorno-no-teto", dish + 1.4, high - 2.0, -1.6, dish, high - .9, .5);
+    }
+
+    /** What a camera on the floor and one on the ceiling show in FPV on both sides of upright: the sky is always up. */
+    private static void fpvAngles() {
+        client(() -> Minecraft.getInstance().options.hideGui = true);
+        String[] mounts = {"facing=up,heading=north", "facing=down,heading=north", "facing=north"};
+        String[] names = {"chao", "teto", "parede"};
+        int[] angles = {60, 5, -5, -60};
+        BlockPos unit = new BlockPos(0, Y, 6);
+        BlockPos[] cameras = {new BlockPos(4, Y, 2), new BlockPos(8, Y + 4, 2), new BlockPos(12, Y + 1, 2)};
+        UUID[] rcu = new UUID[1];
+        server(p -> {
+            fly(p);
+            look(p, 2, Y + 5, 10, 4, Y + 1, 2);
+            ServerLevel l = p.serverLevel();
+            l.setBlock(unit, state(RCU), Block.UPDATE_ALL);
+            for (int i = 0; i < cameras.length; i++) {
+                l.setBlock(cameras[i], state("create_rc:fpv_camera", mounts[i].split(",")), Block.UPDATE_ALL);
+                // A tree on each side, so that upside down can be told at a glance.
+                for (int z : new int[]{-8, 12}) {
+                    for (int y = 0; y < 6; y++) {
+                        l.setBlock(new BlockPos(cameras[i].getX(), Y + y, z), (y < 3 ? Blocks.OAK_LOG : Blocks.OAK_LEAVES)
+                                .defaultBlockState(), 2);
+                    }
+                }
+            }
+        });
+        pause(10);
+        server(p -> rcu[0] = RcuRegistry.unitAt(p.serverLevel(), unit).rcuId());
+        for (int i = 0; i < cameras.length; i++) {
+            BlockPos camera = cameras[i];
+            server(p -> {
+                for (BlockPos each : cameras) {
+                    ((FpvCameraBlockEntity) p.serverLevel().getBlockEntity(each)).setLinkedRcu(each.equals(camera) ? rcu[0] : null);
+                }
+            });
+            pause(5);
+            server(p -> System.out.println("REVIEW FPV " + FpvService.start(p.server, p, rcu[0], 0, true)));
+            pause(50);
+            for (int angle : angles) {
+                server(p -> ((FpvCameraBlockEntity) p.serverLevel().getBlockEntity(camera)).setAngle(angle));
+                pause(20);
+                shot(names[i] + "-" + (angle < 0 ? "tras-" : "frente-") + Math.abs(angle));
+            }
+            server(p -> FpvService.stop(p));
+            pause(20);
         }
     }
 

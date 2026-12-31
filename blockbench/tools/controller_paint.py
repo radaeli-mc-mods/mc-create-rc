@@ -6,14 +6,14 @@
 The .bbmodel is the source: painting it again drops what was painted by hand in Blockbench, hence the --force. The
 T3 is a case of its own, painted in its .bbmodel. strap paints the neck strap's texture.
 
-Light comes from the north-west, as on the T3's case: the lid, the walls and the cheeks have a lit edge, a dark one and
-wide bands of the same material, and every control drops a soft contact shadow to its right and below. No noise, and
-no dark recess behind the keys. The lid has no screen; the bound texture differs from the other only in the two lit
-texels.
+The lid, the boards and the cheeks are the materials of materials.py, the same as on the blocks and on the T3's case.
+Light comes from the north-west and every control drops a soft contact shadow to its right and below, with no dark
+recess behind the keys. The lid has no screen; the bound texture differs from the other only in the two lit texels.
 """
-import base64, io, json, math, sys
+import base64, io, json, sys
 from pathlib import Path
 from PIL import Image
+from materials import *
 
 ROOT = Path(__file__).resolve().parents[2]
 C = dict(Y='#5F6360', b='#686C68', c='#707570', q='#797E7A', d='#828784', e='#8F9691', f='#9AA49D', X='#A8B3AB',     # andesite
@@ -27,67 +27,55 @@ SIDES = ('north', 'east', 'south', 'west')
 LED_Z = 5  # the two texels of the connection light, at x 7 and 8 of the model
 
 
-RAMP = 'XfedqcbY'  # andesite, light to dark
-def darker(k, n=1): return RAMP[min(len(RAMP) - 1, RAMP.index(k) + n)]
-
-
-def deck(box, controls):
-    """The body's top seen from above. The light falls from the lit rim behind to the dark one in front in three wide
-    bands; the middle plate stands one step up, with its own lit edge; every control drops a shadow one tone darker."""
+def lid(box, controls):
+    """The body's top: andesite alloy, with the middle plate one step up and a contact shadow by every control."""
     (x0, _, z0), (x1, _, z1) = box; w, h = int(x1 - x0), int(z1 - z0)
-    band = lambda z: 'd' if z < h * .4 else 'q' if z < h - 2 else 'c'
-    g = [[band(z)] * w for z in range(h)]
-    foot = int(z1 - z0) - 3
-    for z in range(int(LED_Z - z0), foot + 1):
-        a = int(6 - x0)
-        g[z][a:a + 5] = 'f' + ('d' if z == foot else 'e') * 3 + darker(band(z))     # its edge, itself, its shadow
-    stands = {(int(x - x0), int(z - z0)) for a, b in controls for x in range(math.floor(a[0]), math.ceil(b[0])) for z in range(math.floor(a[2]), math.ceil(b[2]))}
-    shade = {(x + dx, z + dz) for x, z in stands for dx, dz in ((1, 0), (0, 1))} - stands
-    for x, z in shade:
-        if x < w and z < h: g[z][x] = darker(g[z][x])
-    for x in range(w): g[0][x] = 'f'; g[-1][x] = 'b'
-    for z in range(h): g[z][0] = 'f' if z < h * .6 else 'e'; g[z][-1] = 'c' if z < h * .6 else 'b'
-    for x in range(3): g[0][x] = 'X'                                                 # the one short reflection
-    g[1][0] = 'X'; g[0][-1] = g[-1][0] = 'd'; g[-1][-1] = 'Y'
-    for x in (7, 8): g[int(LED_Z - z0)][int(x - x0)] = 'R'
-    return [''.join(r) for r in g]
+    face = deck((w, h), footprint(controls, (x0, z0), 4), (int(6 - x0), int(LED_Z - z0), h - 3))
+    for x in (7, 8): face[int(LED_Z - z0)][int(x - x0)] = C['R']
+    return face
 
 
 def wall(n):
-    """A side: the lid's rim, then wood between andesite posts in three bands, lit above and dark at the foot."""
-    return ['X' + 'f' * (n - 2) + 'e', *(a + c * (n - 2) + b for a, c, b in ('eGc', 'dkb', 'cjY'))]
+    """A side: the lid's rim, then a casing's boards between andesite posts, dimmer under the rim and at the foot."""
+    k = lambda c: tone(ALLOY, c); face = ring(flat(n, 4, None), 0, k('A'), k('9'), None, k('6'), (k('C'), k('8'), k('6'), k('4')))
+    for x in range(1, n // 3): face[0][x] = k('B')
+    boards = wood(n - 2, 3, shaded=False)
+    return put(face, 1, 1, [*darker(WOOD, boards[:1], 1, 1), boards[1], *darker(WOOD, boards[2:], 2, 1)])
 
 
 def bottom(w, h):
-    """Boards along the body, each with its joint."""
-    return [('J' if z % 4 else 'i') * w for z in range(h)]
+    """The casing's boards, lying along the body."""
+    return darker(WOOD, lying(wood(h, w, shaded=False)), 1)
 
 
-def cheek(hi, top, mid, low):
-    """A 1 px plate: a lit corner, wide bands, a dark foot."""
-    def side(n): return [hi * 2 + top * (n - 2), top + mid * (n - 1), mid * (n - 1) + low, low * n]
-    return dict(up=lambda w, h: [hi] * 2 + [top] * (h - 3) + [mid], down=low, east=lambda w, h: side(w), west=lambda w, h: side(w), north=(top, mid, mid, low), south=(top, mid, mid, low))
+def cheek(ramp, plate):
+    """A 1 px plate of copper or brass, as Create's caps: a lit bevel and one slanted streak, its edge a rod."""
+    bright = min(len(ramp) - 1, 11); end = lambda w, h: [[ramp[c]] for c in (bright, bright - 1, bright - 3, 2)]
+    side = lambda w, h: plate(w, h, outline=False)
+    return dict(up=lambda w, h: [[c] for c in round_row(ramp, h, '4', '%X' % bright, .25)], down=lambda w, h: flat(w, h, ramp[1]), east=side, west=side, north=end, south=end)
 
 
 def solid(up, side=None, down=None): return dict(up=up, down=down or side or up, **dict.fromkeys(SIDES, side or up))
 
 
-BRASS = dict(up='W', down='s', north=('u', 's'), south=('v', 't'), west=('v', 't'), east=('t', 's'))
+TOGGLE = dict(up='W', down='s', north=('u', 's'), south=('v', 't'), west=('v', 't'), east=('t', 's'))
 SMALL = solid('D', 'B', 'A')
 CAP = dict(up=['Mmp', 'mFp', 'pon'], down='n', north='o', west='p', south='o', east='n')
 STEM = dict(up='z', down='y', north=('y', 'z'), south=('y', 'z'), east=('y', 'y'), west=('z', 'x'))
-SECTION = {'up': list('uvvvvs'), 'down': list('sttttt'), 'east': ['suuuuu'], 'west': ['uuuuus'], 'north': 'u', 'south': 's'}  # one dark ring where it leaves the one before
-MAST = dict(up=lambda w, h: ['m' * 3 + 'M' * 3 + 'm' * (w - 6)], down='n', north='o', south='p', east='o', west='o')
+TUBE = '289864'  # one tube of the telescopic antenna: a dark ring where it leaves the one before, then its own light
+SECTION = dict(up=lambda w, h: keys(BRASS, *reversed('29A986')), down=lambda w, h: keys(BRASS, *reversed('134432')), east=lambda w, h: keys(BRASS, TUBE), west=lambda w, h: keys(BRASS, TUBE[::-1]), north='u', south='s')
+PIPE = '27886556753'      # the folding mast, tip to hinge: a copper pipe with one joint
+MAST = dict(up=lambda w, h: keys(COPPER, PIPE), down=lambda w, h: darker(COPPER, keys(COPPER, PIPE), 4), north=lambda w, h: darker(COPPER, keys(COPPER, PIPE[::-1]), 1), south=lambda w, h: darker(COPPER, keys(COPPER, PIPE), 1), east='o', west='o')
 BLOCK = dict(up='m', down='n', north=('p', 'o'), south=('m', 'p'), west=('m', 'p'), east=('o', 'n'))
 
 
 def paint(tier, el):
     """Part name -> face -> one key (flat), one key per row, the rows themselves, or a function of the face's size."""
     out = {}
-    controls = [(e['from'], e['to']) for n, e in el.items() if e['from'][1] == 4 and n not in ('body',)]
+    controls = [e for n, e in el.items() if n != 'body']
     for n, e in el.items():
-        if n == 'body': f = {**dict.fromkeys(SIDES, lambda w, h: wall(w)), 'up': deck((e['from'], e['to']), controls), 'down': bottom}
-        elif n.startswith('cheek'): f = cheek(*('Mmpo' if tier == 1 else 'wvut'))
+        if n == 'body': f = {**dict.fromkeys(SIDES, lambda w, h: wall(w)), 'up': lambda w, h, e=e: lid((e['from'], e['to']), controls), 'down': bottom}
+        elif n.startswith('cheek'): f = cheek(COPPER, copper_plate) if tier == 1 else cheek(BRASS, brass_plate)
         elif n.endswith('_cap'): f = CAP
         elif n.endswith('_stem'): f = STEM
         elif n.startswith('trig'): f = dict(up='x', down='y', north=('x', 'z'), south='y', east=('z', 'y'), west=('x', 'z'))
@@ -97,7 +85,7 @@ def paint(tier, el):
         elif n.endswith('_tip'): f = solid('W', 'v', 't') if tier == 1 else solid('M', 'm', 'o')
         elif n in ('btn_w', 'btn_a', 'btn_s', 'btn_d') or 'dpad' in n or 'face' in n: f = SMALL
         elif n in ('btn_select', 'btn_start'): f = solid('v', 'u', 's')
-        elif n.startswith('btn_'): f = BRASS
+        elif n.startswith('btn_'): f = TOGGLE
         else: raise SystemExit(f'no paint for {n}')
         out[n] = f
     return out
@@ -110,7 +98,7 @@ def fill(px, uv, spec):
     rows = [r * w if len(r) == 1 else r for r in spec]
     assert len(rows) == h and all(len(r) == w for r in rows), (uv, rows)
     for y, r in enumerate(rows):
-        for x, k in enumerate(r): px[u0 + x, v0 + y] = rgb(k)
+        for x, k in enumerate(r): px[u0 + x, v0 + y] = rgb(k) if len(k) == 1 else tuple(int(k[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 
 
 def repaint(src, tier):

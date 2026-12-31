@@ -25,4 +25,13 @@ public final class CameraAngle {
     public static int pitch(int facingY, int angle) {
         return facingY > 0 ? -angle : angle;
     }
+
+    /**
+     * Whether a head at {@code pitch} ({@link #pitch}) sees the world upside down: on a floor or a ceiling, turned any
+     * way back from its heading. A camera on a wall never does.
+     */
+    public static boolean invertsImage(int facingY, int pitch) {
+        int angle = pitch(facingY, pitch); // turning the sign twice gives the angle back
+        return facingY != 0 && angle < 0;
+    }
 }

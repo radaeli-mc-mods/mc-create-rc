@@ -22,10 +22,11 @@ Este guia reúne o que já foi decidido em outros mods e adapta ao RC:
 
 | Material | Função no RC | Rampa, do escuro ao claro |
 | --- | --- | --- |
-| Andesito | Estrutura de bloco e chassi básico | `#505351 #60635F #686C68 #707570 #828784 #8F9691 #9AA49D #A8B3AB` |
-| Madeira escura | Miolo e empunhadura, o tom quente do Create | `#301E0E #3A2411 #442B15 #4F3118 #53381A #5A3E1E` |
-| Cobre | Radiofrequência: bobina, dipolo, antena | `#904931 #9A5038 #A75A40 #B26247 #C26B4C #C87456 #D67B5B #E3826C` |
-| Latão | Precisão e nível avançado: chaves, ponteiras, aros | `#592424 #724731 #9E6947 #BF8E55 #CEA05A #E4B763 #F7CB6C #FFEB8C` |
+| Andesito | Estrutura de bloco e chassi básico. Lembra o bloco de Andesite Alloy | `#353B39 #404543 #494C4A #505351 #585B58 #60635F #686C68 #707570 #828784 #8F9691 #9AA49D #A8B3AB #B4C1B8` |
+| Madeira | Miolo, empunhadura e a maleta do T3. É a do Andesite Casing | `#3D2914 #553A1F #5A4424 #614B2E #70522E #7A5A34 #82613A #886539` |
+| Couro | Só a alça dos óculos e a do controle | `#301E0E #3A2411 #442B15 #4F3118 #5A3E1E #70522E` |
+| Cobre | Radiofrequência: bobina, dipolo, antena | `#793B2B #904931 #9A5038 #A75A40 #B26247 #C26B4C #C87456 #D67B5B #E3826C` |
+| Latão | Precisão e nível avançado: chaves, ponteiras, aros | `#592424 #724731 #9E6947 #AF794F #BF8E55 #C79758 #CEA05A #D7AA5E #E4B763 #EEC168 #F7CB6C #FBDC7D #FFEB8C #FFF9C7` |
 | Ferro industrial | Peça pesada e carcaça óptica | `#2B2B2E #353438 #3F3E42 #444444 #494848 #4F4F4F #595858 #676161 #757171` |
 | Lente | Só vidro e tela | `#13161D #171B23 #20232A #282C37 #333846 #464C5F`, reflexo `#5059AB #5371C6` |
 | Redstone | Só estado | Apagado `#460000 #500101 #580101`, aceso `#970000 #AE0000 #CD0000 #FD0000` |
@@ -34,6 +35,18 @@ Este guia reúne o que já foi decidido em outros mods e adapta ao RC:
 A cor especial do mod é a do ender pearl, sempre em peça pequena. O quartzo rosa não entra mais em peça nenhuma. Tons: `#0B4D42 #105E51 #258474 #349988 #2CCDB1 #8CF4E2`: na gema da tampa e nas pontas das antenas do controle T3, no cristal da Antena Ender e na ponta da antena de prato.
 
 ## 3. Pintura
+
+Os quatro materiais comuns estão escritos uma vez só, em `blockbench/tools/materials.py`. `piece_paint.py` (blocos, antenas, GPS, óculos, etiquetadora e T3) e `controller_paint.py` (T1 e T2) aplicam a mesma receita. Os tons e o jeito de sombrear seguem o Create. Os padrões são nossos, escritos à mão no módulo, nunca copiados dos arquivos dele nem sorteados.
+
+| Material | Receita | Referência no Create |
+| --- | --- | --- |
+| Andesito | Contorno de 1 px mais escuro, bisel claro por dentro, veios verticais que escorregam um pouco para o lado | Bloco de Andesite Alloy |
+| Madeira | Tábuas de 1 a 3 px com junta escura, a primeira linha na sombra da moldura | Andesite Casing |
+| Latão | Centro em `#CEA05A` e `#D7AA5E`, puxado para o bronze; sombra em `#9E6947` e `#724731`; um brilho curto em `#FFEB8C`, com no máximo um texel de `#FFF9C7` | Bloco de latão no corpo, lingote no brilho |
+| Cobre | Cilindro: ponta escura, centro claro. Faixas separadas por sulco de 1 px em `#904931`. Chapa com bisel e um veio inclinado | Fluid Pipe e Fluid Tank, e também Hose Pulley, Item Drain e Spout |
+
+- **Contorno escuro do andesito:** só no RCU inteiro e na base da câmera, um tom mais suave que o do Create. O resto da câmera e os itens ficam só com o bisel. Em peça pequena, com muitas arestas juntas, o contorno vira grade.
+- O latão não fica mais claro que `#F7CB6C` fora do brilho. Amarelo claro em área grande foi o que deixou as peças lavadas na rodada de 23/12/2026.
 
 - Luz de cima e da esquerda. Uma superfície contínua recebe **um** reflexo curto, mesmo quando é feita de vários cubos.
 - Simplificar a textura não é apagar o brilho. Na primeira rodada das horns o latão ficou chapado e o brilho teve de voltar. O latão precisa chegar aos tons `#F7CB6C` e `#FFEB8C` em um trecho curto.
@@ -45,9 +58,9 @@ A cor especial do mod é a do ender pearl, sempre em peça pequena. O quartzo ro
 
 - 1 texel = 1 unidade em todas as faces, inclusive nas antenas e no GPS.
 - Tecla e stick ficam direto na superfície, sem rebaixo escuro pintado em volta.
-- Superfície grande (tampa, laterais, fundo) não fica chapada: faixas largas do mesmo material, um tom mais claro na aresta de cima e à esquerda, um mais escuro embaixo e onde outra peça encosta. É sombra de contato, não textura aleatória. Aprendido na maleta do T3, em 23/12/2026.
+- Superfície grande (tampa, laterais, fundo) não fica chapada: recebe o padrão do material, um tom mais claro na aresta de cima e à esquerda e um mais escuro embaixo e onde outra peça encosta. É sombra de contato, não textura aleatória. As faixas largas e lisas de 23/12/2026 ficaram planas demais ao lado do Create; os veios entraram em 31/12/2026.
 - Botões do mesmo material lado a lado se separam por uma fresta fina e escura e por um canto claro em cada um, senão viram um bloco só.
-- Peça de 1 a 3 px por lado leva um tom só por face. Degradê nesse tamanho vira ponto solto, e o jogo já sombreia cada face. Aprendido nos controles, em 23/12/2026.
+- Botão ou tecla de 1 a 3 px por lado leva um tom só por face. Degradê nesse tamanho vira ponto solto, e o jogo já sombreia cada face. Aprendido nos controles, em 23/12/2026. Haste, aro e barra de metal são exceção: ali o degradê segue o comprimento da peça, como num cano.
 - Coordenadas inteiras. Meia unidade só para centrar peça móvel. Nada mais fino que 1 px em peça vista a distância.
 - Rotação só em 22,5° ou 45°, em peça mecânica.
 - Omitir a face que encosta em outro cubo. Face escondida que aparece durante a animação fica.
@@ -74,7 +87,7 @@ Mudou a geometria, muda junto:
 
 | Peça | Contrato |
 | --- | --- |
-| RCU | `RcuOutline` (contorno e colisão, comparados com os modelos no `AssetsTest`), `RcuAntennaRenderer.SOCKET` (8, 14, 8), `DipoleMotion` |
+| RCU | Modelado em pé; `RcuMount` o vira para parede e teto, igual ao blockstate (conferido no `AssetsTest`), e tudo que o `RcuAntennaRenderer` desenha passa por ele. `RcuOutline` (contorno e colisão, comparados com os modelos no `AssetsTest`), `RcuAntennaRenderer.SOCKET` (8, 14, 8), `DipoleMotion` |
 | GPS | Anel de 4 a 12 px em X e Z, de 12 a 13 px de altura; marcas giram em torno do centro do bloco, `CompassMotion` |
 | Antena de prato | Prato modelado de frente para o norte e sem inclinação; `RcuAntennaRenderer.DISH_PIVOT`, `AntennaMotion` |
 | Antena de éter | `RcuAntennaRenderer.CRYSTAL_MIDDLE`, `AntennaMotion`, 1 px livre entre cristal e aro |
@@ -85,7 +98,7 @@ Mudou a geometria, muda junto:
 
 ## 8. Fonte e licença
 
-- A fonte é o `.bbmodel`. Nos ícones, `blockbench/tools/icons.py`; na pintura comum dos controles, `controller_paint.py`, que repinta o `.bbmodel` e descarta retoques feitos à mão.
+- A fonte é o `.bbmodel`. Nos ícones, `blockbench/tools/icons.py`; na pintura, `piece_paint.py` e `controller_paint.py`, que repintam o `.bbmodel` e descartam retoques feitos à mão.
 - Assets do Create são All Rights Reserved. Não copiar textura, pixel ou modelo para o repositório. Pranchas com blocos do Create ficam em `runs/visual-review/`, fora do Git.
 
 ## 9. Checklist de entrega

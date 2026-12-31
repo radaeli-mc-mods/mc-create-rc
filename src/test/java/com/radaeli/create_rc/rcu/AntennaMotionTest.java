@@ -41,6 +41,17 @@ class AntennaMotionTest {
         assertTrue(aim.due(240, 0));
     }
 
+    /** Someone connecting is followed at once, not at the end of the second. */
+    @Test
+    void itCanBeHurried() {
+        AntennaMotion.Aim aim = new AntennaMotion.Aim();
+        assertTrue(aim.due(100, 0));
+        assertFalse(aim.due(101, 0));
+        aim.hurry();
+        assertTrue(aim.due(102, 0));
+        assertFalse(aim.due(103, 0));
+    }
+
     @Test
     void theSweepIsSmoothSettlesAndTakesTheShortWay() {
         AntennaMotion.Aim aim = new AntennaMotion.Aim();
