@@ -2,7 +2,7 @@
 
 An addon for **Create**, **Sable** and **Create Aeronautics**
 
-> **Alpha:** Create: RC is in early testing. Expect bugs and changes between versions, and back up your world before installing it.
+> **Beta:** Create: RC is in early development. Expect bugs and changes between versions, and back up your world before installing it.
 
 ---
 
