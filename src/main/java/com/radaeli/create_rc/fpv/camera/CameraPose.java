@@ -47,11 +47,19 @@ public final class CameraPose {
     }
 
     /**
-     * The rotation of the picture taken by a head at {@code view}: the head's own, or, where it hangs upside down
-     * ({@link CameraAngle#invertsImage}), rolled half a turn about the way it looks, so that the image is never inverted.
+     * The rotation of the picture taken by a head at {@code view}: the head's own, rolled by {@code roll} degrees about
+     * the way it looks ({@link #imageRoll}).
      */
-    public static Quaterniond imageRotation(Quaterniondc view, boolean inverted) {
-        return inverted ? new Quaterniond(view).rotateZ(Math.PI) : new Quaterniond(view);
+    public static Quaterniond imageRotation(Quaterniondc view, double roll) {
+        return new Quaterniond(view).rotateZ(Math.toRadians(roll));
+    }
+
+    /**
+     * Half a turn for a head that hangs upside down ({@link CameraAngle#invertsImage}), so that the image is never
+     * inverted, and none otherwise.
+     */
+    public static double imageRoll(int facingY, int pitch) {
+        return CameraAngle.invertsImage(facingY, pitch) ? 180 : 0;
     }
 
     /** The lens position in the holder's local (plot or world) coordinates. The pins are at the block's centre. */

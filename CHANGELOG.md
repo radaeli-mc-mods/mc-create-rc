@@ -2,6 +2,18 @@
 
 All notable player-facing changes to Create: RC are listed here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Changed the view of an FPV camera to turn smoothly to a new angle instead of cutting to it. Switching to another camera is still immediate.
+- Changed the required R-Ui Lib to 0.18.0 or newer.
+
+### Fixed
+
+- Fixed the head of the FPV camera jumping at the start of a turn, most of all at a low frame rate.
+- Fixed the antennas, the dipoles and the GPS marks of the RCU jumping on a server that lags.
+
 ## [0.2.3] - 2026-12-31
 
 ### Added

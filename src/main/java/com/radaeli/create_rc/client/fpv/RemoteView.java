@@ -3,7 +3,6 @@ package com.radaeli.create_rc.client.fpv;
 import com.mojang.blaze3d.platform.Window;
 import com.radaeli.create_rc.fpv.StreamCoverage;
 import com.radaeli.create_rc.fpv.FailureBudget;
-import com.radaeli.create_rc.fpv.camera.CameraAngle;
 import com.radaeli.create_rc.fpv.camera.CameraPose;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FovSteps;
@@ -16,6 +15,8 @@ import com.radaeli.create_rc.mixin.client.LevelRendererInvoker;
 import com.radaeli.create_rc.mixin.client.MinecraftAccessor;
 import com.radaeli.create_rc.mixin.client.SableRenderDataAccessor;
 import com.radaeli.create_rc.mixin.client.SectionRenderDispatcherAccessor;
+import com.radaeli.ruilib.client.animation.AnimatedValue;
+import com.radaeli.ruilib.client.animation.AnimationClock;
 import dev.ryanhcode.sable.api.sublevel.ClientSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -125,6 +126,23 @@ public final class RemoteView {
             this.camera = camera;
         }
     }
+
+    /**
+     * The head of the camera on screen, on its way to the angle the server last sent. It belongs to the camera and not
+     * to an {@link Active}, so a view that takes over halfway through a turn goes on with it.
+     */
+    private static final class Head {
+        private final UUID cameraId;
+        private final AnimatedValue pitch = new AnimatedValue(FpvCameraRenderer.TURN_TICKS);
+        private final AnimatedValue roll = new AnimatedValue(FpvCameraRenderer.TURN_TICKS);
+
+        private Head(UUID cameraId) {
+            this.cameraId = cameraId;
+        }
+    }
+
+    @Nullable
+    private static Head head;
 
     /** What a frame swapped, to put it back. */
     private record Swap(@Nullable ClientLevel level, @Nullable ClientLevel listening, @Nullable LevelRenderer renderer,
@@ -883,9 +901,20 @@ public final class RemoteView {
     @Nullable
     private static Pose pose(Active current, float partialTick) {
         FpvPayloads.CameraView camera = current.camera;
-        Quaterniond local = CameraPose.viewRotation(FpvCameraBlock.mount(camera.facing(), camera.heading()), camera.pitch());
+        double pitch = camera.pitch();
+        double roll = CameraPose.imageRoll(camera.facing().getStepY(), camera.pitch());
+        if (current == active) {
+            // Another camera is shown at its angle at once: only a turn of the same one is played.
+            if (head == null || !head.cameraId.equals(camera.cameraId())) {
+                head = new Head(camera.cameraId());
+            }
+            double now = AnimationClock.ticks();
+            pitch = head.pitch.follow(pitch, now);
+            roll = head.roll.follow(roll, now);
+        }
+        Quaterniond local = CameraPose.viewRotation(FpvCameraBlock.mount(camera.facing(), camera.heading()), pitch);
         Vector3d lens = CameraPose.lensPosition(camera.pos().getX(), camera.pos().getY(), camera.pos().getZ(), local);
-        Quaterniond image = CameraPose.imageRotation(local, CameraAngle.invertsImage(camera.facing().getStepY(), camera.pitch()));
+        Quaterniond image = CameraPose.imageRotation(local, roll);
         Vector3d world;
         Quaternionf rotation;
         if (camera.sublevel() == null) {
