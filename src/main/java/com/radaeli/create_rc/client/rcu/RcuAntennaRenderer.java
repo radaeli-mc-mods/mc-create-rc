@@ -10,6 +10,7 @@ import com.radaeli.create_rc.rcu.DipoleMotion;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlock;
 import com.radaeli.create_rc.rcu.RemoteControlUnitBlockEntity;
 import com.radaeli.create_rc.registry.ModContent;
+import com.radaeli.ruilib.client.animation.AnimationClock;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.client.Minecraft;
@@ -73,7 +74,7 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
 
     private static final Map<RemoteControlUnitBlockEntity, Fitting> FITTINGS = new WeakHashMap<>();
 
-    /** What this client last saw fitted on one RCU, and when it changed (game ticks). */
+    /** What this client last saw fitted on one RCU, and when it changed ({@link AnimationClock} ticks). */
     private static final class Fitting {
         int current;
         int previous;
@@ -130,7 +131,7 @@ public final class RcuAntennaRenderer implements BlockEntityRenderer<RemoteContr
         int tier = state.getValue(RemoteControlUnitBlock.ANTENNA);
         boolean gps = state.getValue(RemoteControlUnitBlock.GPS);
         boolean retracted = DipoleMotion.retracted(tier);
-        double now = unit.getLevel().getGameTime() + partialTick;
+        double now = AnimationClock.ticks();
         Fitting fitting = FITTINGS.computeIfAbsent(unit, key -> new Fitting(tier, retracted, gps));
         if (fitting.current != tier) {
             fitting.previous = fitting.current;

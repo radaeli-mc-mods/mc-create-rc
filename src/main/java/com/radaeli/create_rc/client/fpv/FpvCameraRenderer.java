@@ -5,6 +5,8 @@ import com.mojang.math.Axis;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlock;
 import com.radaeli.create_rc.fpv.camera.FpvCameraBlockEntity;
 import com.radaeli.create_rc.neoforge.CreateRcMod;
+import com.radaeli.ruilib.client.animation.AnimatedValue;
+import com.radaeli.ruilib.client.animation.AnimationClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -28,14 +30,9 @@ import java.util.WeakHashMap;
  * already there.
  */
 public final class FpvCameraRenderer implements BlockEntityRenderer<FpvCameraBlockEntity> {
-    /** The part of the way left that is covered in one tick. */
-    private static final double CLOSING = 0.35;
-    private static final Map<FpvCameraBlockEntity, Turn> TURNS = new WeakHashMap<>();
-
-    private static final class Turn {
-        double pitch;
-        double at;
-    }
+    /** Ticks a turn to a new angle takes, here and in the camera's own image ({@link RemoteView}). */
+    static final double TURN_TICKS = 8;
+    private static final Map<FpvCameraBlockEntity, AnimatedValue> TURNS = new WeakHashMap<>();
 
     public FpvCameraRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -50,19 +47,9 @@ public final class FpvCameraRenderer implements BlockEntityRenderer<FpvCameraBlo
         event.register(model(true));
     }
 
-    private static double pitch(FpvCameraBlockEntity camera, float partialTick) {
-        double now = camera.getLevel() == null ? 0 : camera.getLevel().getGameTime() + partialTick;
-        Turn turn = TURNS.get(camera);
-        if (turn == null) {
-            turn = new Turn();
-            turn.pitch = camera.pitch();
-            TURNS.put(camera, turn);
-        } else {
-            double left = (camera.pitch() - turn.pitch) * Math.pow(1 - CLOSING, Math.max(0, now - turn.at));
-            turn.pitch = Math.abs(left) < 0.05 ? camera.pitch() : camera.pitch() - left;
-        }
-        turn.at = now;
-        return turn.pitch;
+    private static double pitch(FpvCameraBlockEntity camera) {
+        return TURNS.computeIfAbsent(camera, key -> new AnimatedValue(TURN_TICKS))
+                .follow(camera.pitch(), AnimationClock.ticks());
     }
 
     @Override
@@ -76,7 +63,7 @@ public final class FpvCameraRenderer implements BlockEntityRenderer<FpvCameraBlo
         poseStack.translate(0.5F, 0.5F, 0.5F);
         poseStack.mulPose(new Quaternionf(FpvCameraBlock.mount(state.getValue(FpvCameraBlock.FACING),
                 state.getValue(FpvCameraBlock.HEADING))));
-        poseStack.mulPose(Axis.XP.rotationDegrees((float) pitch(camera, partialTick)));
+        poseStack.mulPose(Axis.XP.rotationDegrees((float) pitch(camera)));
         poseStack.translate(-0.5F, -0.5F, -0.5F);
         BakedModel head = Minecraft.getInstance().getModelManager().getModel(model(state.getValue(FpvCameraBlock.OBSERVING)));
         Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(poseStack.last(),

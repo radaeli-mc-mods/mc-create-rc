@@ -78,7 +78,7 @@ class CameraPoseTest {
                 Quaterniond view = CameraPose.viewRotation(CameraPose.mount(0, facingY, facingY == 0 ? -1 : 0, 0, 1), pitch);
                 boolean inverted = CameraAngle.invertsImage(facingY, pitch);
                 assertEquals(facingY != 0 && angle < 0, inverted, facingY + " at " + angle);
-                Quaterniond image = CameraPose.imageRotation(view, inverted);
+                Quaterniond image = CameraPose.imageRotation(view, CameraPose.imageRoll(facingY, pitch));
                 assertTrue(image.transform(new Vector3d(0, 1, 0)).y > -EPS, facingY + " at " + angle);
                 assertVec(view.transform(new Vector3d(0, 0, -1)), image.transform(new Vector3d(0, 0, -1)));
             }
