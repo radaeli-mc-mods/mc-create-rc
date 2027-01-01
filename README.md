@@ -54,7 +54,7 @@ The mod adds **3 wearable transmitters**, **FPV cameras and goggles**, **4 anten
 - **Controls:** **`Y`** turns the view on or off · **`←`** / **`→`** change camera · **`-`** / **`=`** / **`0`** change the field of view · **`H`** edits the HUD while you are watching · **Sneak** while placing a camera to flip its base, for example to stand it on the floor.
 - **Crafting:** The camera and the goggles on a **Crafting Table**, with no brass needed. The goggles are made from **Engineer's Goggles**.
 
-<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/in-game/fpv_hud.png" alt="The view from the camera of a vehicle over a cherry grove, with the HUD, the compass and the controls being held" width="1000"></p>
+<p align="center" style="text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-create-rc/main/docs/gallery/in-game/fpv_hud.png" alt="The view from the camera of a vehicle over a cherry grove beside a river, with the HUD, the compass and the controls being held" width="1000"></p>
 
 ### Label Gun
 

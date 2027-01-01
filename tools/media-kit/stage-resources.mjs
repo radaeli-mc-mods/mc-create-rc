@@ -116,8 +116,7 @@ export async function stage() {
     fpv_goggles: ["strap_bound", "optic", "lens_live"].flatMap((name) => part(`item/fpv_goggles_worn_${name}`)),
     label_gun: part("item/label_gun_held"),
   };
-  for (const name of ["copper_antenna", "brass_antenna", "dish_antenna", "ender_antenna", "gps_module"])
-    models[`${name}_item`] = await icon(name);
+  models.gps_module_item = await icon("gps_module");
 
   for (const [name, elements] of Object.entries(models)) {
     // The renderer takes textures by key: one key per texture the parts use.

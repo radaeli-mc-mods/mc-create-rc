@@ -11,40 +11,13 @@
       "aside": "Please return to sender.",
       "lineup": [
         {
-          "image": "../assets/renders/brass_antenna.png",
-          "alt": "Remote Control Unit with a Brass Antenna",
-          "x": 170,
-          "floor": 385,
-          "width": 205,
-          "row": 0,
-          "tint": "#DBEAF5"
-        },
-        {
-          "image": "../assets/renders/intermediate_controller.png",
-          "alt": "Intermediate transmitter with its antenna out",
-          "x": 555,
-          "floor": 385,
-          "width": 410,
+          "image": "../assets/renders/hero_group.png",
+          "alt": "A Remote Control Unit with a Brass Antenna between a small transmitter lying on the floor and a briefcase transmitter, open, with both antennas out",
+          "x": 410,
+          "floor": 536,
+          "width": 720,
           "row": 0,
           "tint": "#F6E3C8"
-        },
-        {
-          "image": "../assets/renders/fpv_goggles.png",
-          "alt": "FPV Goggles",
-          "x": 310,
-          "floor": 500,
-          "width": 235,
-          "row": 1,
-          "tint": "#F6E3C8"
-        },
-        {
-          "image": "../assets/renders/fpv_camera.png",
-          "alt": "FPV Camera",
-          "x": 600,
-          "floor": 502,
-          "width": 215,
-          "row": 1,
-          "tint": "#DBEAF5"
         }
       ],
       "scale": 2
@@ -77,26 +50,22 @@
         {
           "title": "Copper Antenna",
           "image": "../assets/renders/copper_antenna.png",
-          "description": "Your first step past the airfield fence.",
-          "backdrop": "../assets/renders/copper_antenna_item.png"
+          "description": "Your first step past the airfield fence."
         },
         {
           "title": "Brass Antenna",
           "image": "../assets/renders/brass_antenna.png",
-          "description": "For flights well beyond the horizon.",
-          "backdrop": "../assets/renders/brass_antenna_item.png"
+          "description": "For flights well beyond the horizon."
         },
         {
           "title": "Dish Antenna",
           "image": "../assets/renders/dish_antenna.png",
-          "description": "Follows its pilot, and reaches even farther.",
-          "backdrop": "../assets/renders/dish_antenna_item.png"
+          "description": "Follows its pilot, and reaches even farther."
         },
         {
           "title": "Ender Antenna",
           "image": "../assets/renders/ender_antenna.png",
-          "description": "No limit at all. Not even the dimension you are in.",
-          "backdrop": "../assets/renders/ender_antenna_item.png"
+          "description": "No limit at all. Not even the dimension you are in."
         }
       ]
     },
@@ -249,54 +218,6 @@
         "rotation": [
           15,
           60,
-          0
-        ]
-      }
-    },
-    {
-      "id": "copper_antenna_item",
-      "model": "create_rc:media_kit/copper_antenna_item",
-      "output": "../assets/renders/copper_antenna_item.png",
-      "view": {
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "brass_antenna_item",
-      "model": "create_rc:media_kit/brass_antenna_item",
-      "output": "../assets/renders/brass_antenna_item.png",
-      "view": {
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "dish_antenna_item",
-      "model": "create_rc:media_kit/dish_antenna_item",
-      "output": "../assets/renders/dish_antenna_item.png",
-      "view": {
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      }
-    },
-    {
-      "id": "ender_antenna_item",
-      "model": "create_rc:media_kit/ender_antenna_item",
-      "output": "../assets/renders/ender_antenna_item.png",
-      "view": {
-        "rotation": [
-          0,
-          0,
           0
         ]
       }

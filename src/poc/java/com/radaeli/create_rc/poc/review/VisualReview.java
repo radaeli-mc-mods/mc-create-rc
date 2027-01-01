@@ -95,12 +95,14 @@ import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -121,7 +123,13 @@ public final class VisualReview {
     private record Step(int tick, Runnable client, Consumer<ServerPlayer> server) {
     }
 
+    /** The walk waits before the step at this tick until the condition holds, for so many ticks at most. */
+    private record Gate(int timeout, BooleanSupplier ready) {
+    }
+
     private static final List<Step> STEPS = new ArrayList<>();
+    private static final Map<Integer, Gate> GATES = new HashMap<>();
+    private static int waited;
     private static int cursor;
     private static int wall;
     private static int t;
@@ -134,6 +142,11 @@ public final class VisualReview {
 
     private static void pause(int ticks) {
         cursor += ticks;
+    }
+
+    private static void until(int timeout, BooleanSupplier ready) {
+        pause(1);
+        GATES.put(cursor, new Gate(timeout, ready));
     }
 
     private static void client(Runnable action) {
@@ -243,9 +256,9 @@ public final class VisualReview {
         server(p -> {
             fly(p);
             BlockPos meadow = p.serverLevel().findClosestBiome3d(biome -> biome.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE),
-                    new BlockPos(0, Y, 0), 6400, 32, 64).getFirst();
+                    new BlockPos(0, Y, 0), 6400, 32, 64).getFirst().east(75); // the grove, a river and a cave on its south
             at[0] = meadow.atY(p.serverLevel().getChunk(meadow).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
-                    meadow.getX(), meadow.getZ()) + 24);
+                    meadow.getX(), meadow.getZ()) + 32);
             System.out.println("REVIEW AT " + at[0]);
             p.serverLevel().setDayTime(2500);
             p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, p.server);
@@ -272,6 +285,8 @@ public final class VisualReview {
                     entry.location().y(), entry.location().z()));
             unit.setOwner(p.getUUID());
             RcuRegistry.rename(p.server, unit, "Skyhook");
+            // Turned down a little: more land than sky.
+            ((FpvCameraBlockEntity) p.serverLevel().getBlockEntity(unit.getBlockPos().south())).setAngle(-10);
             TransmitterBindings bindings = TransmitterBindings.EMPTY;
             for (int i = 0; i < layout.slots().size(); i++) {
                 bindings = bindings.withPair(layout, layout.slots().get(i), FrequencyPair.of(new ItemStack(marks.get(i % marks.size())),
@@ -300,15 +315,58 @@ public final class VisualReview {
         pause(20);
         shot("transmitter_screen");
         client(() -> Minecraft.getInstance().setScreen(null));
-        pause(5);
+        int[] before = new int[1];
+        client(() -> {
+            before[0] = Minecraft.getInstance().options.renderDistance().get();
+            renderDistance(MEDIA_KIT_DISTANCE);
+        });
+        pause(20);
+        until(12000, VisualReview::landSettled);
         press(InputConstants.KEY_Y);
         pause(80);
         press(InputConstants.KEY_U);
         pause(140);
+        until(1200, VisualReview::landSettled);
         client(() -> hold(true, InputConstants.KEY_W, InputConstants.KEY_D));
         pause(10);
         shot("fpv_hud");
-        client(() -> hold(false, InputConstants.KEY_W, InputConstants.KEY_D));
+        client(() -> {
+            hold(false, InputConstants.KEY_W, InputConstants.KEY_D);
+            renderDistance(before[0]);
+        });
+    }
+
+    /** How far the view of the project page reaches, in chunks: with less the land ends in the middle of the picture. */
+    private static final int MEDIA_KIT_DISTANCE = 32;
+    private static int settled;
+
+    /** Sets the render distance, which the integrated server follows, without saving the options of the other reviews. */
+    private static void renderDistance(int chunks) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.renderDistance().set(chunks);
+        mc.options.broadcastOptions();
+    }
+
+    /** Whether every chunk in view has arrived and every section in it is drawn, and has been for two seconds. */
+    private static boolean landSettled() {
+        Minecraft mc = Minecraft.getInstance();
+        int radius = mc.options.getEffectiveRenderDistance();
+        net.minecraft.world.level.ChunkPos centre = mc.player.chunkPosition();
+        int missing = 0;
+        for (int x = centre.x - radius; x <= centre.x + radius; x++) {
+            for (int z = centre.z - radius; z <= centre.z + radius; z++) {
+                if (net.minecraft.server.level.ChunkTrackingView.isInViewDistance(centre.x, centre.z, radius, x, z)
+                        && !mc.level.getChunkSource().hasChunk(x, z)) {
+                    missing++;
+                }
+            }
+        }
+        boolean drawn = mc.levelRenderer.hasRenderedAllSections();
+        settled = missing == 0 && drawn ? settled + 1 : 0;
+        if (waited % 200 == 0) {
+            System.out.println("REVIEW LAND " + missing + " chunks to come, sections " + (drawn ? "drawn" : "to draw"));
+        }
+        return settled >= 40;
     }
 
     /** The inventory: every item, then the ones that bind bound to an RCU beside Create's items; the same on the hotbar. */
@@ -2142,6 +2200,15 @@ public final class VisualReview {
         if (server == null || mc.player == null || mc.getOverlay() != null || t < 9 && mc.screen != null) {
             return;
         }
+        Gate gate = GATES.get(t + 1);
+        if (gate != null && !gate.ready().getAsBoolean()) {
+            wall--; // the gate has its own limit
+            if (++waited < gate.timeout()) {
+                return;
+            }
+            System.out.println("REVIEW WAITED TOO LONG at tick " + (t + 1));
+        }
+        waited = 0;
         int now = ++t;
         for (Step step : STEPS) {
             if (step.tick() != now) {

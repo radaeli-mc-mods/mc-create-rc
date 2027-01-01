@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The mod's logo and icon: the T1 transmitter, connected, with its mast out, rendered from its exported models.
+"""The mod's icon: the T1 transmitter, connected, with its mast out, rendered from its exported models.
 
     python blockbench/tools/logo.py
 
-Writes docs/gallery/logo.png (1024, for the CurseForge page) and assets/create_rc/icon.png (512, the mod list).
+Writes assets/create_rc/icon.png (512, the mod list). The logo of the project pages, docs/gallery/logo.png, is another
+picture, made by tools/media-kit/render-logo.mjs.
 Needs Pillow, Node and the shared media kit engine: MEDIA_KIT_HOME, ../mc-mods-media-kit or ../media-kit.
 """
 import json
@@ -80,12 +81,9 @@ def centred(image):
 
 def main():
     with tempfile.TemporaryDirectory() as folder:
-        logo = centred(render(Path(folder)))
-    page = ROOT / "docs/gallery/logo.png"
-    page.parent.mkdir(parents=True, exist_ok=True)
-    logo.save(page, optimize=True)
-    logo.resize((512, 512), Image.LANCZOS).save(ASSETS / "icon.png", optimize=True)
-    print(f"Wrote {page.relative_to(ROOT)} and {(ASSETS / 'icon.png').relative_to(ROOT)}")
+        icon = centred(render(Path(folder)))
+    icon.resize((512, 512), Image.LANCZOS).save(ASSETS / "icon.png", optimize=True)
+    print(f"Wrote {(ASSETS / 'icon.png').relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
