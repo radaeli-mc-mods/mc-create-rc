@@ -1,0 +1,10 @@
+node_modules/
+out/
+.remotion/
+# Recordings, as they come out of the recorder and as npm run clips leaves them
+raw/
+public/footage/*
+!public/footage/.gitkeep
+# The track has its own licence
+public/music/*
+!public/music/.gitkeep
